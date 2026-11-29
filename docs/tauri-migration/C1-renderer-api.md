@@ -4,7 +4,7 @@
 
 - [x] Tạo host API typed cho renderer (`src/renderer/src/tauri-host/`), thay thế preload hiện tại.
 - [x] Tạo adapter runtime: `installTauriPreloadApiIfPresent()` — no-op khi chạy trên Electron/Web, chỉ cài `window.api` khi `window.__TAURI_INTERNALS__` có mặt; gọi từ đầu `src/renderer/src/main.tsx`.
-- [ ] Di chuyển từng preload namespace sang host (mỗi PR giữ consumer render không đổi). Đã migrate: `platform.get`, `stats.getSummary`, `settings.get`, `ui.get`.
+- [ ] Di chuyển từng preload namespace sang host (mỗi PR giữ consumer render không đổi). Đã migrate: `platform.get`, `stats.getSummary`, `settings.get`, `ui.get`, kênh event `settings.onChanged` và `ui.onStateChanged` (hạ tầng `hostSubscribe`).
 - [ ] Xóa preload export Electron ngay khi nhóm tương ứng không còn consumer.
 - [ ] Validate input ở boundary; chuẩn hóa lỗi và retry/cancellation.
 - [ ] Test contract TS/Rust cho các API đã chuyển.
@@ -21,6 +21,7 @@
 - `src/renderer/tauri-smoke.html` + `src/renderer/src/tauri-host/bridge-smoke.ts`: cài bridge trên trang thật, assert `platform.get()` (sync), `stats.getSummary()` (`host_call`), `pty.open()` reject `HostMethodNotMigratedError` → `SMOKE OK` (xem B1, mode `ORCA_TAURI_SMOKE=1`).
 - `src/renderer/src/main.tsx` bootstrap thật: `installTauriPreloadApiIfPresent()` chạy, `window.api` tồn tại, `stats.getSummary` đọc đúng file thật, app render được → `SMOKE OK` (mode `ORCA_TAURI_SMOKE=app`). Lệnh + kết quả chi tiết ở [B1](B1-tauri-host.md).
 - Slice `settings.get` + `ui.get` (2026-11-29): `pnpm exec vite build --config config/vite.tauri.config.ts` → `TAURI_CONFIG='{"build":{"devUrl":null}}' cargo build --release --manifest-path native/orca-tauri/Cargo.toml` → `node native/orca-tauri/scripts/smoke.mjs --release` trả `SMOKE OK` với `settingsKeys: 266`, `workspaceDir: "/Users/thanhtu1/orca/workspaces"`, `uiKeys: 120`, `activeView: "terminal"`, `settings.set` và `pty.open` reject `HostMethodNotMigratedError`.
+- Event bus (2026-11-29): `hostSubscribe` + `awaitHostEventRegistration` trong `host-events.ts` chứng minh bằng round-trip event `host:echo` (payload `"event-ping"`); `settings.onChanged` và `ui.onStateChanged` đã map lên `host:settings:changed` / `host:ui:stateChanged`.
 
 ## Hoàn tất khi
 

@@ -1,4 +1,5 @@
 import { createUnmigratedNamespaceProxy, requireTauriInvoke } from './host-call'
+import { hostSubscribe, awaitHostEventRegistration } from './host-events'
 import { installTauriPreloadApiIfPresent } from './tauri-preload-api'
 
 // Why: this page exists only to prove the renderer bridge against the real host, so it reports
@@ -46,6 +47,28 @@ async function run(): Promise<void> {
     if (rejection?.name !== 'HostMethodNotMigratedError') {
       throw new Error(`unmigrated namespace did not reject loudly: ${String(rejection)}`)
     }
+    const pingPayload = 'event-ping'
+    const echoEvent = await new Promise<unknown>((resolve, reject) => {
+      const timer = window.setTimeout(
+        () => reject(new Error('hostSubscribe did not receive host:echo within 2000ms')),
+        2000
+      )
+      const unsubscribe = hostSubscribe<string>('echo', (payload) => {
+        window.clearTimeout(timer)
+        unsubscribe()
+        resolve(payload)
+      })
+      void awaitHostEventRegistration('echo')
+        .then(() => invoke('host_echo', { request: { message: pingPayload } }))
+        .catch((error: unknown) => {
+          window.clearTimeout(timer)
+          unsubscribe()
+          reject(error instanceof Error ? error : new Error(String(error)))
+        })
+    })
+    if (echoEvent !== pingPayload) {
+      throw new Error(`hostSubscribe payload mismatch: ${JSON.stringify(echoEvent)}`)
+    }
     await report(
       'OK',
       JSON.stringify({
@@ -56,6 +79,7 @@ async function run(): Promise<void> {
         workspaceDir: settings.workspaceDir,
         uiKeys: Object.keys(ui).length,
         activeView: ui.activeView,
+        echoEvent,
         partialError: partialRejection.message,
         unmigratedError: rejection.message
       })
