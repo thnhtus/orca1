@@ -144,6 +144,7 @@ fn host_call(
         "stats.getSummary" => to_host_value(stats_get_summary(app)?),
         "settings.get" => storage::read_profile_state_domain(&app, "settings"),
         "ui.get" => storage::read_profile_state_domain(&app, "ui"),
+        "onboarding.get" => storage::read_onboarding_state(&app),
         other => Err(format!("unknown host method: {other}")),
     }
 }

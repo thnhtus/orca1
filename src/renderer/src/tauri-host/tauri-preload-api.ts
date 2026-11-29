@@ -49,6 +49,9 @@ export function createTauriPreloadApi(target: Window = window): PreloadApi {
     ui: createMergedNamespaceProxy<PreloadApi['ui']>('ui', {
       get: () => hostCall<Awaited<ReturnType<PreloadApi['ui']['get']>>>('ui.get'),
       onStateChanged: (listener) => hostSubscribe('ui:stateChanged', listener)
+    }),
+    onboarding: createMergedNamespaceProxy<PreloadApi['onboarding']>('onboarding', {
+      get: () => hostCall<Awaited<ReturnType<PreloadApi['onboarding']['get']>>>('onboarding.get')
     })
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: every unmigrated namespace is handled by the proxy and migrated namespaces match PreloadApi.

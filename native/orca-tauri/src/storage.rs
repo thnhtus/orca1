@@ -80,3 +80,148 @@ pub fn read_profile_state_domain(app: &tauri::AppHandle, domain: &str) -> Result
     serde_json::from_str(&payload)
         .map_err(|error| format!("parse profile state domain '{domain}': {error}"))
 }
+
+const ONBOARDING_FINAL_STEP: i64 = 5;
+const ONBOARDING_FLOW_VERSION: i64 = 4;
+
+/// Mirrors `normalizeLoadedOnboardingState` in
+/// `src/main/persistence/applying-settings/onboarding-normalization.ts`: a stored payload is
+/// clamped and merged over defaults, and a missing payload marks onboarding completed because it
+/// belongs to an upgrade user who must not see the wizard again.
+pub fn read_onboarding_state(app: &tauri::AppHandle) -> Result<Value, String> {
+    let defaults = default_onboarding_state();
+    match read_profile_state_domain(app, "onboarding") {
+        Ok(stored) => Ok(normalize_onboarding_state(stored, defaults)),
+        Err(error) if error.starts_with("missing profile state domain 'onboarding'") => {
+            let mut upgraded = defaults;
+            upgraded["closedAt"] = Value::from(now_millis());
+            upgraded["outcome"] = Value::from("completed");
+            upgraded["lastCompletedStep"] = Value::from(ONBOARDING_FINAL_STEP);
+            Ok(upgraded)
+        }
+        Err(error) => Err(error),
+    }
+}
+
+fn now_millis() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+fn default_onboarding_state() -> Value {
+    let mut checklist = serde_json::Map::new();
+    for key in [
+        "addedRepo",
+        "choseAgent",
+        "ranFirstAgent",
+        "ranSecondAgentOnSameTask",
+        "triedCmdJ",
+        "shapedSidebar",
+        "reviewedDiff",
+        "openedPr",
+        "addedFolder",
+        "openedFile",
+        "ranAgentOnFile",
+        "dismissed",
+    ] {
+        checklist.insert(key.to_string(), Value::Bool(false));
+    }
+    serde_json::json!({
+        "flowVersion": ONBOARDING_FLOW_VERSION,
+        "closedAt": Value::Null,
+        "outcome": Value::Null,
+        "lastCompletedStep": -1,
+        "checklist": Value::Object(checklist),
+    })
+}
+
+fn normalize_onboarding_state(stored: Value, mut merged: Value) -> Value {
+    let Some(raw) = stored.as_object() else {
+        return merged;
+    };
+
+    if let Some(closed_at) = raw.get("closedAt") {
+        match closed_at {
+            Value::Null => merged["closedAt"] = Value::Null,
+            // Nonfinite timestamps serialize to null and would reopen the wizard.
+            Value::Number(number) if number.as_f64().is_some_and(|value| value >= 0.0) => {
+                merged["closedAt"] = closed_at.clone();
+            }
+            _ => {}
+        }
+    }
+
+    match raw.get("outcome") {
+        Some(Value::String(outcome)) if outcome == "completed" || outcome == "dismissed" => {
+            merged["outcome"] = Value::String(outcome.clone());
+        }
+        Some(Value::Null) => merged["outcome"] = Value::Null,
+        _ => {}
+    }
+
+    if let Some(flow_version) = raw
+        .get("flowVersion")
+        .and_then(Value::as_i64)
+        .filter(|version| (1..=ONBOARDING_FLOW_VERSION).contains(version))
+    {
+        merged["flowVersion"] = Value::from(flow_version);
+    }
+
+    if let Some(step) = raw.get("lastCompletedStep").and_then(Value::as_i64) {
+        let is_legacy = raw.get("flowVersion").and_then(Value::as_i64) != Some(ONBOARDING_FLOW_VERSION);
+        let normalized = if is_legacy && step >= 0 {
+            remap_legacy_onboarding_step(step, raw)
+        } else {
+            step
+        };
+        if step >= -1 && normalized <= ONBOARDING_FINAL_STEP {
+            merged["lastCompletedStep"] = Value::from(normalized);
+        }
+    }
+
+    if let (Some(Value::Object(checklist)), Some(Value::Object(target))) =
+        (raw.get("checklist"), merged.get_mut("checklist"))
+    {
+        // Partial updates must not reset omitted items; only keys present in defaults count.
+        for (key, value) in checklist {
+            if let Value::Bool(flag) = value {
+                if target.contains_key(key) {
+                    target.insert(key.clone(), Value::Bool(*flag));
+                }
+            }
+        }
+    }
+
+    merged["flowVersion"] = Value::from(ONBOARDING_FLOW_VERSION);
+
+    // Recover closure from the outcome so a corrupt timestamp cannot reopen onboarding.
+    if !merged["closedAt"].is_number() && !merged["outcome"].is_null() {
+        merged["closedAt"] = Value::from(now_millis());
+    }
+
+    merged
+}
+
+fn remap_legacy_onboarding_step(step: i64, raw: &serde_json::Map<String, Value>) -> i64 {
+    let outcome_completed = raw.get("outcome").and_then(Value::as_str) == Some("completed");
+    if outcome_completed && step >= 4 {
+        return ONBOARDING_FINAL_STEP;
+    }
+    match raw.get("flowVersion").and_then(Value::as_i64) {
+        // v3 step 4 meant notifications, before the Windows terminal step was inserted.
+        Some(3) => step.min(4),
+        // v2 step 4 was agent setup, before integrations replaced it.
+        Some(2) => match step {
+            3 => 2,
+            _ if step >= 4 => 3,
+            other => other,
+        },
+        _ => match step {
+            3 | 4 => 2,
+            _ if step >= 5 => 3,
+            other => other,
+        },
+    }
+}

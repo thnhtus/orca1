@@ -29,6 +29,23 @@ async function run(): Promise<void> {
     if (typeof ui.activeView !== 'string') {
       throw new Error(`window.api.ui.get(): ${JSON.stringify(ui).slice(0, 200)}`)
     }
+    const onboarding = await window.api.onboarding.get()
+    if (
+      typeof onboarding.flowVersion !== 'number' ||
+      typeof onboarding.lastCompletedStep !== 'number' ||
+      typeof onboarding.checklist !== 'object'
+    ) {
+      throw new Error(`window.api.onboarding.get(): ${JSON.stringify(onboarding).slice(0, 200)}`)
+    }
+    const onboardingWriteRejection = await window.api.onboarding.update({}).then(
+      () => null,
+      (error: Error) => error
+    )
+    if (onboardingWriteRejection?.name !== 'HostMethodNotMigratedError') {
+      throw new Error(
+        `onboarding.update did not reject loudly: ${String(onboardingWriteRejection)}`
+      )
+    }
     const partialRejection = await window.api.settings.set({}).then(
       () => null,
       (error: Error) => error
@@ -79,6 +96,10 @@ async function run(): Promise<void> {
         workspaceDir: settings.workspaceDir,
         uiKeys: Object.keys(ui).length,
         activeView: ui.activeView,
+        onboardingFlowVersion: onboarding.flowVersion,
+        onboardingLastCompletedStep: onboarding.lastCompletedStep,
+        onboardingOutcome: onboarding.outcome,
+        onboardingKeys: Object.keys(onboarding.checklist ?? {}).length,
         echoEvent,
         partialError: partialRejection.message,
         unmigratedError: rejection.message
