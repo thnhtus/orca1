@@ -2,6 +2,7 @@
 import './diagnostics/react-commits/react-devtools-commit-hook-shim'
 import './diagnostics/react-commits/react-commit-cascade-observer'
 import './assets/main.css'
+import { installTauriPreloadApiIfPresent } from './tauri-host/tauri-preload-api'
 
 import { StrictMode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -46,6 +47,9 @@ installTypingLatencyDiagnostic()
 installFocusedHostGestureWake()
 installAppKeyboardRouter()
 installAutomationHostDiagnostic()
+// Under Tauri the renderer bootstraps its own typed `window.api` from the host instead of
+// Electron's preload. Under Electron/Web nothing happens here.
+installTauriPreloadApiIfPresent()
 // Track from startup: a browser page can take focus before the lazy terminal chunk mounts.
 trackPageFocusLossForTerminalIme()
 trackWindowActivationForTerminalDragRegions()

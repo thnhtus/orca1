@@ -1,0 +1,7247 @@
+[
+  {
+    "file": "src/main/browser-passwords/browser-password-guest-service.ts",
+    "line": 138,
+    "method": "on",
+    "channel": "channels.typed",
+    "domain": "channels.typed"
+  },
+  {
+    "file": "src/main/browser-passwords/browser-password-guest-service.ts",
+    "line": 145,
+    "method": "on",
+    "channel": "channels.submitted",
+    "domain": "channels.submitted"
+  },
+  {
+    "file": "src/main/browser-passwords/browser-password-guest-service.ts",
+    "line": 152,
+    "method": "on",
+    "channel": "channels.formGone",
+    "domain": "channels.formGone"
+  },
+  {
+    "file": "src/main/browser-passwords/browser-password-guest-service.ts",
+    "line": 159,
+    "method": "on",
+    "channel": "channels.pageForms",
+    "domain": "channels.pageForms"
+  },
+  {
+    "file": "src/main/browser-passwords/browser-password-guest-service.ts",
+    "line": 166,
+    "method": "on",
+    "channel": "channels.fieldFocused",
+    "domain": "channels.fieldFocused"
+  },
+  {
+    "file": "src/main/browser-passwords/browser-password-guest-service.ts",
+    "line": 173,
+    "method": "on",
+    "channel": "channels.fieldBlurred",
+    "domain": "channels.fieldBlurred"
+  },
+  {
+    "file": "src/main/browser-passwords/browser-password-guest-service.ts",
+    "line": 187,
+    "method": "on",
+    "channel": "channels.fillResult",
+    "domain": "channels.fillResult"
+  },
+  {
+    "file": "src/main/host/electron-utility-worker-hosts.ts",
+    "line": 101,
+    "method": "handle",
+    "channel": "BACKGROUND_WORKER_RETRY_CHANNEL",
+    "domain": "BACKGROUND_WORKER_RETRY_CHANNEL"
+  },
+  {
+    "file": "src/main/host/electron-utility-worker-hosts.ts",
+    "line": 103,
+    "method": "handle",
+    "channel": "BACKGROUND_WORKER_IS_PAUSED_CHANNEL",
+    "domain": "BACKGROUND_WORKER_IS_PAUSED_CHANNEL"
+  },
+  {
+    "file": "src/main/backend-desktop/backend-supervisor.ts",
+    "line": 50,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/host/native-chat-visual-guest-theme.ts",
+    "line": 92,
+    "method": "on",
+    "channel": "NATIVE_CHAT_VISUAL_GUEST_THEME_PUBLISH",
+    "domain": "NATIVE_CHAT_VISUAL_GUEST_THEME_PUBLISH"
+  },
+  {
+    "file": "src/main/host/native-chat-visual-guest-theme.ts",
+    "line": 93,
+    "method": "on",
+    "channel": "NATIVE_CHAT_VISUAL_GUEST_THEME_READ",
+    "domain": "NATIVE_CHAT_VISUAL_GUEST_THEME_READ"
+  },
+  {
+    "file": "src/main/ssh/legacy-relay/bridge/legacy-relay-bridge-ipc.ts",
+    "line": 56,
+    "method": "handle",
+    "channel": "CHANNELS.listPanes",
+    "domain": "CHANNELS.listPanes"
+  },
+  {
+    "file": "src/main/ssh/legacy-relay/bridge/legacy-relay-bridge-ipc.ts",
+    "line": 57,
+    "method": "handle",
+    "channel": "CHANNELS.attach",
+    "domain": "CHANNELS.attach"
+  },
+  {
+    "file": "src/main/ssh/legacy-relay/bridge/legacy-relay-bridge-ipc.ts",
+    "line": 63,
+    "method": "handle",
+    "channel": "CHANNELS.close",
+    "domain": "CHANNELS.close"
+  },
+  {
+    "file": "src/main/ssh/legacy-relay/bridge/legacy-relay-bridge-ipc.ts",
+    "line": 72,
+    "method": "on",
+    "channel": "CHANNELS.write",
+    "domain": "CHANNELS.write"
+  },
+  {
+    "file": "src/main/ssh/legacy-relay/bridge/legacy-relay-bridge-ipc.ts",
+    "line": 78,
+    "method": "on",
+    "channel": "CHANNELS.resize",
+    "domain": "CHANNELS.resize"
+  },
+  {
+    "file": "src/main/ssh/legacy-relay/bridge/legacy-relay-bridge-ipc.ts",
+    "line": 84,
+    "method": "on",
+    "channel": "CHANNELS.setOutputPaused",
+    "domain": "CHANNELS.setOutputPaused"
+  },
+  {
+    "file": "src/main/ssh/legacy-relay/bridge/legacy-relay-bridge-ipc.ts",
+    "line": 90,
+    "method": "on",
+    "channel": "CHANNELS.detach",
+    "domain": "CHANNELS.detach"
+  },
+  {
+    "file": "src/main/avatar-generation/avatar-generation-ipc.ts",
+    "line": 56,
+    "method": "handle",
+    "channel": "'avatarGeneration:capability'",
+    "domain": "avatarGeneration"
+  },
+  {
+    "file": "src/main/avatar-generation/avatar-generation-ipc.ts",
+    "line": 64,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/avatar-generation/avatar-generation-ipc.ts",
+    "line": 124,
+    "method": "handle",
+    "channel": "'avatarGeneration:cancel'",
+    "domain": "avatarGeneration"
+  },
+  {
+    "file": "src/main/star-nag/service.ts",
+    "line": 69,
+    "method": "handle",
+    "channel": "'star-nag:dismiss'",
+    "domain": "star-nag"
+  },
+  {
+    "file": "src/main/star-nag/service.ts",
+    "line": 70,
+    "method": "handle",
+    "channel": "'star-nag:later'",
+    "domain": "star-nag"
+  },
+  {
+    "file": "src/main/star-nag/service.ts",
+    "line": 71,
+    "method": "handle",
+    "channel": "'star-nag:complete'",
+    "domain": "star-nag"
+  },
+  {
+    "file": "src/main/star-nag/service.ts",
+    "line": 72,
+    "method": "handle",
+    "channel": "'star-nag:disable'",
+    "domain": "star-nag"
+  },
+  {
+    "file": "src/main/star-nag/service.ts",
+    "line": 73,
+    "method": "handle",
+    "channel": "'star-nag:openWeb'",
+    "domain": "star-nag"
+  },
+  {
+    "file": "src/main/star-nag/service.ts",
+    "line": 74,
+    "method": "handle",
+    "channel": "'star-nag:starOrca'",
+    "domain": "star-nag"
+  },
+  {
+    "file": "src/main/star-nag/service.ts",
+    "line": 75,
+    "method": "handle",
+    "channel": "'star-nag:forceShow'",
+    "domain": "star-nag"
+  },
+  {
+    "file": "src/main/star-nag/service.ts",
+    "line": 76,
+    "method": "handle",
+    "channel": "'star-nag:agentValueMoment'",
+    "domain": "star-nag"
+  },
+  {
+    "file": "src/main/star-nag/service.ts",
+    "line": 77,
+    "method": "handle",
+    "channel": "'star-nag:showAgentValueMoment'",
+    "domain": "star-nag"
+  },
+  {
+    "file": "src/main/star-nag/service.ts",
+    "line": 78,
+    "method": "handle",
+    "channel": "'star-nag:onboardingCompleted'",
+    "domain": "star-nag"
+  },
+  {
+    "file": "src/main/browser/webauthn/browser-passkey-requests.ts",
+    "line": 72,
+    "method": "on",
+    "channel": "BROWSER_PASSKEY_REQUEST_PENDING_CHANNEL",
+    "domain": "BROWSER_PASSKEY_REQUEST_PENDING_CHANNEL"
+  },
+  {
+    "file": "src/main/browser/extensions/api-runtime/browser-extension-api-host.ts",
+    "line": 67,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/browser/extensions/web-store/browser-extension-webstore-bridge-host.ts",
+    "line": 154,
+    "method": "handle",
+    "channel": "BROWSER_EXTENSION_WEB_STORE_CHANNEL",
+    "domain": "BROWSER_EXTENSION_WEB_STORE_CHANNEL"
+  },
+  {
+    "file": "src/main/startup/main-process-ipc-bootstrap.ts",
+    "line": 22,
+    "method": "handle",
+    "channel": "'app:awaitFirstWindowStartupServices'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/startup/main-process-ipc-bootstrap.ts",
+    "line": 29,
+    "method": "handle",
+    "channel": "'app:awaitGitEnvironmentStartupBarrier'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/startup/main-process-ipc-bootstrap.ts",
+    "line": 32,
+    "method": "handle",
+    "channel": "'app:prepareTerminalStartupRestoration'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/startup/main-process-ipc-bootstrap.ts",
+    "line": 40,
+    "method": "handle",
+    "channel": "'app:holdsStructuredAgentSessions'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/startup/main-process-ipc-bootstrap.ts",
+    "line": 54,
+    "method": "handle",
+    "channel": "'app:recoverLegacyWorkerTerminalsForRendererStartup'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/startup/main-process-ipc-bootstrap.ts",
+    "line": 84,
+    "method": "handle",
+    "channel": "'ui:consumePendingOpenSettings'",
+    "domain": "ui"
+  },
+  {
+    "file": "src/main/startup/main-process-ipc-bootstrap.ts",
+    "line": 87,
+    "method": "handle",
+    "channel": "'ui:consumePendingSkillShare'",
+    "domain": "ui"
+  },
+  {
+    "file": "src/main/startup/main-process-ipc-bootstrap.ts",
+    "line": 88,
+    "method": "handle",
+    "channel": "'ui:consumePendingBotLink'",
+    "domain": "ui"
+  },
+  {
+    "file": "src/main/startup/main-process-ipc-bootstrap.ts",
+    "line": 120,
+    "method": "handle",
+    "channel": "'ui:consumePendingQuitAndStopAllSessions'",
+    "domain": "ui"
+  },
+  {
+    "file": "src/main/startup/main-process-ipc-bootstrap.ts",
+    "line": 123,
+    "method": "handle",
+    "channel": "'ui:quitAfterStoppingAllSessions'",
+    "domain": "ui"
+  },
+  {
+    "file": "src/main/startup/main-process-ipc-bootstrap.ts",
+    "line": 126,
+    "method": "handle",
+    "channel": "'ui:consumePendingPluginInstallLink'",
+    "domain": "ui"
+  },
+  {
+    "file": "src/main/startup/main-process-ipc-bootstrap.ts",
+    "line": 128,
+    "method": "handle",
+    "channel": "'ui:consumePendingMarkdownFileOpens'",
+    "domain": "ui"
+  },
+  {
+    "file": "src/main/startup/main-process-ipc-bootstrap.ts",
+    "line": 139,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/browser/desktop-browser-bridge/desktop-browser-bridge-renderer-scope.ts",
+    "line": 62,
+    "method": "on",
+    "channel": "'browser:remoteCliScopeReply'",
+    "domain": "browser"
+  },
+  {
+    "file": "src/main/updater/lifecycle/main-window-updater.ts",
+    "line": 229,
+    "method": "handle",
+    "channel": "'updater:getStatus'",
+    "domain": "updater"
+  },
+  {
+    "file": "src/main/updater/lifecycle/main-window-updater.ts",
+    "line": 230,
+    "method": "handle",
+    "channel": "'updater:getVersion'",
+    "domain": "updater"
+  },
+  {
+    "file": "src/main/updater/lifecycle/main-window-updater.ts",
+    "line": 231,
+    "method": "handle",
+    "channel": "'updater:check'",
+    "domain": "updater"
+  },
+  {
+    "file": "src/main/updater/lifecycle/main-window-updater.ts",
+    "line": 235,
+    "method": "handle",
+    "channel": "'updater:download'",
+    "domain": "updater"
+  },
+  {
+    "file": "src/main/updater/lifecycle/main-window-updater.ts",
+    "line": 236,
+    "method": "handle",
+    "channel": "'updater:quitAndInstall'",
+    "domain": "updater"
+  },
+  {
+    "file": "src/main/updater/lifecycle/main-window-updater.ts",
+    "line": 237,
+    "method": "handle",
+    "channel": "'updater:dismissNudge'",
+    "domain": "updater"
+  },
+  {
+    "file": "src/main/updater/lifecycle/main-window-updater.ts",
+    "line": 238,
+    "method": "handle",
+    "channel": "'updater:dismissAvailableUpdate'",
+    "domain": "updater"
+  },
+  {
+    "file": "src/main/updater/lifecycle/main-window-updater.ts",
+    "line": 239,
+    "method": "handle",
+    "channel": "'updater:snoozeRequiredUpdate'",
+    "domain": "updater"
+  },
+  {
+    "file": "src/main/updater/lifecycle/main-window-updater.ts",
+    "line": 244,
+    "method": "handle",
+    "channel": "'updater:getLinuxPackageInstallInstructions'",
+    "domain": "updater"
+  },
+  {
+    "file": "src/main/updater/lifecycle/main-window-updater.ts",
+    "line": 248,
+    "method": "handle",
+    "channel": "'updater:showLinuxPackage'",
+    "domain": "updater"
+  },
+  {
+    "file": "src/main/updater/lifecycle/main-window-updater.ts",
+    "line": 252,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/browser/guest-lifecycle/page-activity/browser-agent-activity.ts",
+    "line": 302,
+    "method": "on",
+    "channel": "BROWSER_AGENT_CURSOR_ARRIVED_CHANNEL",
+    "domain": "BROWSER_AGENT_CURSOR_ARRIVED_CHANNEL"
+  },
+  {
+    "file": "src/main/browser/guest-lifecycle/prompts/browser-system-dialogs.ts",
+    "line": 41,
+    "method": "on",
+    "channel": "BROWSER_AGENT_LEAD_QUERY_CHANNEL",
+    "domain": "BROWSER_AGENT_LEAD_QUERY_CHANNEL"
+  },
+  {
+    "file": "src/main/browser/guest-lifecycle/prompts/browser-system-dialogs.ts",
+    "line": 45,
+    "method": "on",
+    "channel": "BROWSER_PRINT_REFUSED_CHANNEL",
+    "domain": "BROWSER_PRINT_REFUSED_CHANNEL"
+  },
+  {
+    "file": "src/main/browser/guest-lifecycle/visibility/browser-guest-page-visibility.ts",
+    "line": 15,
+    "method": "on",
+    "channel": "BROWSER_GUEST_PAGE_VISIBILITY_CHANNEL",
+    "domain": "BROWSER_GUEST_PAGE_VISIBILITY_CHANNEL"
+  },
+  {
+    "file": "src/main/browser/client-pages/renderer/browser-client-page-renderer-runtime.ts",
+    "line": 41,
+    "method": "on",
+    "channel": "BROWSER_CLIENT_PAGE_RENDERER_REPLY_CHANNEL",
+    "domain": "BROWSER_CLIENT_PAGE_RENDERER_REPLY_CHANNEL"
+  },
+  {
+    "file": "src/main/ipc/workspace-space/workspace-space-window.ts",
+    "line": 29,
+    "method": "handle",
+    "channel": "'workspaceSpace:openWindow'",
+    "domain": "workspaceSpace"
+  },
+  {
+    "file": "src/main/ipc/workspace-space/workspace-space-window.ts",
+    "line": 34,
+    "method": "handle",
+    "channel": "'workspaceSpace:publishWindowState'",
+    "domain": "workspaceSpace"
+  },
+  {
+    "file": "src/main/ipc/workspace-space/workspace-space-window.ts",
+    "line": 39,
+    "method": "handle",
+    "channel": "'workspaceSpace:requestWindowState'",
+    "domain": "workspaceSpace"
+  },
+  {
+    "file": "src/main/ipc/workspace-space/workspace-space-window.ts",
+    "line": 44,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/workspace-space/workspace-space-window.ts",
+    "line": 73,
+    "method": "handle",
+    "channel": "'workspaceSpace:requestWorktreeRefresh'",
+    "domain": "workspaceSpace"
+  },
+  {
+    "file": "src/main/ipc/workspace-space/workspace-space-window.ts",
+    "line": 79,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/workspace-space/workspace-space-window.ts",
+    "line": 99,
+    "method": "handle",
+    "channel": "'workspaceSpace:publishWindowAnalysis'",
+    "domain": "workspaceSpace"
+  },
+  {
+    "file": "src/main/ipc/workspace-space/workspace-space.ts",
+    "line": 32,
+    "method": "handle",
+    "channel": "'workspaceSpace:analyze'",
+    "domain": "workspaceSpace"
+  },
+  {
+    "file": "src/main/ipc/workspace-space/workspace-space.ts",
+    "line": 115,
+    "method": "handle",
+    "channel": "'workspaceSpace:getCachedAnalysis'",
+    "domain": "workspaceSpace"
+  },
+  {
+    "file": "src/main/ipc/workspace-space/workspace-space.ts",
+    "line": 119,
+    "method": "handle",
+    "channel": "'workspaceSpace:cancel'",
+    "domain": "workspaceSpace"
+  },
+  {
+    "file": "src/main/ipc/preflight/preflight.ts",
+    "line": 50,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/preflight/preflight.ts",
+    "line": 61,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/preflight/preflight.ts",
+    "line": 71,
+    "method": "handle",
+    "channel": "'preflight:zcodeInteractiveCapability'",
+    "domain": "preflight"
+  },
+  {
+    "file": "src/main/ipc/preflight/preflight.ts",
+    "line": 75,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/preflight/preflight.ts",
+    "line": 85,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/preflight/preflight.ts",
+    "line": 91,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/keyboard/macos-symbolic-hotkeys-probe.ts",
+    "line": 21,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/terminal-views/terminal-render-desync-evidence.ts",
+    "line": 20,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/terminal-views/terminal-preview.ts",
+    "line": 88,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/terminal-views/terminal-preview.ts",
+    "line": 164,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/terminal-views/terminal-preview.ts",
+    "line": 178,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/terminal-views/terminal-preview.ts",
+    "line": 196,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/terminal-views/terminal-preview.ts",
+    "line": 248,
+    "method": "handle",
+    "channel": "'terminalPreview:unsubscribe'",
+    "domain": "terminalPreview"
+  },
+  {
+    "file": "src/main/ipc/ephemeral-vm/ephemeral-vm.ts",
+    "line": 86,
+    "method": "handle",
+    "channel": "'ephemeralVm:listRecipes'",
+    "domain": "ephemeralVm"
+  },
+  {
+    "file": "src/main/ipc/ephemeral-vm/ephemeral-vm.ts",
+    "line": 90,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ephemeral-vm/ephemeral-vm.ts",
+    "line": 97,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ephemeral-vm/ephemeral-vm.ts",
+    "line": 117,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ephemeral-vm/ephemeral-vm.ts",
+    "line": 291,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ephemeral-vm/ephemeral-vm-runtime-handlers.ts",
+    "line": 86,
+    "method": "handle",
+    "channel": "'ephemeralVm:publishPendingCheckouts'",
+    "domain": "ephemeralVm"
+  },
+  {
+    "file": "src/main/ipc/ephemeral-vm/ephemeral-vm-runtime-handlers.ts",
+    "line": 104,
+    "method": "handle",
+    "channel": "'ephemeralVm:listPendingCheckouts'",
+    "domain": "ephemeralVm"
+  },
+  {
+    "file": "src/main/ipc/ephemeral-vm/ephemeral-vm-runtime-handlers.ts",
+    "line": 122,
+    "method": "handle",
+    "channel": "'ephemeralVm:listCredentialEnvNames'",
+    "domain": "ephemeralVm"
+  },
+  {
+    "file": "src/main/ipc/ephemeral-vm/ephemeral-vm-runtime-handlers.ts",
+    "line": 126,
+    "method": "handle",
+    "channel": "'ephemeralVm:listRuntimes'",
+    "domain": "ephemeralVm"
+  },
+  {
+    "file": "src/main/ipc/ephemeral-vm/ephemeral-vm-runtime-handlers.ts",
+    "line": 130,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ephemeral-vm/ephemeral-vm-runtime-handlers.ts",
+    "line": 141,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ephemeral-vm/ephemeral-vm-runtime-handlers.ts",
+    "line": 148,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ephemeral-vm/ephemeral-vm-runtime-handlers.ts",
+    "line": 177,
+    "method": "handle",
+    "channel": "'ephemeralVm:forgetRuntime'",
+    "domain": "ephemeralVm"
+  },
+  {
+    "file": "src/main/ipc/ephemeral-vm/ephemeral-vm-runtime-handlers.ts",
+    "line": 181,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/browser/cdp/input/agent-input-focus-guard.ts",
+    "line": 67,
+    "method": "on",
+    "channel": "AGENT_INPUT_FOCUS_GUARD_READY_CHANNEL",
+    "domain": "AGENT_INPUT_FOCUS_GUARD_READY_CHANNEL"
+  },
+  {
+    "file": "src/main/ipc/notifications/notifications.ts",
+    "line": 44,
+    "method": "handle",
+    "channel": "'notifications:getDesktopAwayState'",
+    "domain": "notifications"
+  },
+  {
+    "file": "src/main/ipc/notifications/notifications.ts",
+    "line": 50,
+    "method": "handle",
+    "channel": "'notifications:openSystemSettings'",
+    "domain": "notifications"
+  },
+  {
+    "file": "src/main/ipc/notifications/notifications.ts",
+    "line": 61,
+    "method": "handle",
+    "channel": "'notifications:getPermissionStatus'",
+    "domain": "notifications"
+  },
+  {
+    "file": "src/main/ipc/notifications/notifications.ts",
+    "line": 62,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/notifications/notifications.ts",
+    "line": 173,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/notifications/notifications.ts",
+    "line": 183,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/notifications/notifications.ts",
+    "line": 282,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/notifications/notifications.ts",
+    "line": 302,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/stats.ts",
+    "line": 5,
+    "method": "handle",
+    "channel": "'stats:summary'",
+    "domain": "stats"
+  },
+  {
+    "file": "src/main/ipc/notifications/notification-sound-ipc.ts",
+    "line": 20,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/notifications/notification-sound-ipc.ts",
+    "line": 40,
+    "method": "handle",
+    "channel": "'notifications:loadSound'",
+    "domain": "notifications"
+  },
+  {
+    "file": "src/main/ipc/app.ts",
+    "line": 130,
+    "method": "handle",
+    "channel": "'app:isProfileStateSaveDelayed'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/ipc/app.ts",
+    "line": 131,
+    "method": "handle",
+    "channel": "'app:getSystemLanguageDetection'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/ipc/app.ts",
+    "line": 148,
+    "method": "handle",
+    "channel": "'app:getWindowsAdministratorStatus'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/ipc/app.ts",
+    "line": 149,
+    "method": "handle",
+    "channel": "'app:getMacosUpgradeSupport'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/ipc/app.ts",
+    "line": 153,
+    "method": "handle",
+    "channel": "'app:getFeatureWallAssetBaseUrl'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/ipc/app.ts",
+    "line": 155,
+    "method": "handle",
+    "channel": "'app:getIdentity'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/ipc/app.ts",
+    "line": 169,
+    "method": "handle",
+    "channel": "'wsl:isAvailable'",
+    "domain": "wsl"
+  },
+  {
+    "file": "src/main/ipc/app.ts",
+    "line": 170,
+    "method": "handle",
+    "channel": "'wsl:listDistros'",
+    "domain": "wsl"
+  },
+  {
+    "file": "src/main/ipc/app.ts",
+    "line": 171,
+    "method": "handle",
+    "channel": "'wsl:resolveMappedDrivePath'",
+    "domain": "wsl"
+  },
+  {
+    "file": "src/main/ipc/app.ts",
+    "line": 174,
+    "method": "handle",
+    "channel": "'pwsh:isAvailable'",
+    "domain": "pwsh"
+  },
+  {
+    "file": "src/main/ipc/app.ts",
+    "line": 175,
+    "method": "handle",
+    "channel": "'gitBash:isAvailable'",
+    "domain": "gitBash"
+  },
+  {
+    "file": "src/main/ipc/app.ts",
+    "line": 178,
+    "method": "handle",
+    "channel": "'app:getKeyboardInputSourceId'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/ipc/app.ts",
+    "line": 193,
+    "method": "handle",
+    "channel": "'app:getKeyboardLayoutSnapshot'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/ipc/app.ts",
+    "line": 195,
+    "method": "handle",
+    "channel": "'app:setWindowMaterialSuppressed'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/ipc/app.ts",
+    "line": 204,
+    "method": "handle",
+    "channel": "'app:relaunch'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/ipc/app.ts",
+    "line": 216,
+    "method": "handle",
+    "channel": "'app:quit'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/ipc/app.ts",
+    "line": 218,
+    "method": "handle",
+    "channel": "'app:restart'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/ipc/app.ts",
+    "line": 227,
+    "method": "handle",
+    "channel": "'app:restartAsAdministrator'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/ipc/app.ts",
+    "line": 238,
+    "method": "handle",
+    "channel": "'app:getFloatingTerminalCwd'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/ipc/app.ts",
+    "line": 242,
+    "method": "handle",
+    "channel": "'app:getFloatingMarkdownDirectory'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/ipc/app.ts",
+    "line": 244,
+    "method": "handle",
+    "channel": "'app:pickFloatingMarkdownDocument'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/ipc/app.ts",
+    "line": 246,
+    "method": "handle",
+    "channel": "'app:pickFloatingWorkspaceDirectory'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/ipc/wsl/non-windows-wsl-ipc-stubs.ts",
+    "line": 38,
+    "method": "handle",
+    "channel": "channel",
+    "domain": "channel"
+  },
+  {
+    "file": "src/main/ipc/wsl/non-windows-wsl-ipc-stubs.ts",
+    "line": 41,
+    "method": "handle",
+    "channel": "channel",
+    "domain": "channel"
+  },
+  {
+    "file": "src/main/ipc/wsl/non-windows-wsl-ipc-stubs.ts",
+    "line": 44,
+    "method": "handle",
+    "channel": "channel",
+    "domain": "channel"
+  },
+  {
+    "file": "src/main/ipc/wsl/non-windows-wsl-ipc-stubs.ts",
+    "line": 46,
+    "method": "handle",
+    "channel": "'wslMove:recordStoreRewritten'",
+    "domain": "wslMove"
+  },
+  {
+    "file": "src/main/ipc/wsl/non-windows-wsl-ipc-stubs.ts",
+    "line": 50,
+    "method": "handle",
+    "channel": "'wslMove:preview'",
+    "domain": "wslMove"
+  },
+  {
+    "file": "src/main/ipc/wsl/non-windows-wsl-ipc-stubs.ts",
+    "line": 54,
+    "method": "handle",
+    "channel": "'wslMove:start'",
+    "domain": "wslMove"
+  },
+  {
+    "file": "src/main/ipc/wsl/non-windows-wsl-ipc-stubs.ts",
+    "line": 58,
+    "method": "handle",
+    "channel": "'wslMove:useProjectHereAgain'",
+    "domain": "wslMove"
+  },
+  {
+    "file": "src/main/ipc/wsl/non-windows-wsl-ipc-stubs.ts",
+    "line": 62,
+    "method": "handle",
+    "channel": "'wslMoveOrchestrator:userAction'",
+    "domain": "wslMoveOrchestrator"
+  },
+  {
+    "file": "src/main/ipc/wsl/non-windows-wsl-ipc-stubs.ts",
+    "line": 63,
+    "method": "handle",
+    "channel": "'wslDriveProject:preview'",
+    "domain": "wslDriveProject"
+  },
+  {
+    "file": "src/main/ipc/wsl/non-windows-wsl-ipc-stubs.ts",
+    "line": 66,
+    "method": "handle",
+    "channel": "'wslDriveProject:convert'",
+    "domain": "wslDriveProject"
+  },
+  {
+    "file": "src/main/ipc/wsl/non-windows-wsl-ipc-stubs.ts",
+    "line": 69,
+    "method": "handle",
+    "channel": "'wslDriveUnc:convert'",
+    "domain": "wslDriveUnc"
+  },
+  {
+    "file": "src/main/ipc/wsl/non-windows-wsl-ipc-stubs.ts",
+    "line": 72,
+    "method": "handle",
+    "channel": "'wslDriveUnc:recordStoreRewritten'",
+    "domain": "wslDriveUnc"
+  },
+  {
+    "file": "src/main/ipc/emulator/emulator-video-stream.ts",
+    "line": 33,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/emulator/emulator-video-stream.ts",
+    "line": 127,
+    "method": "handle",
+    "channel": "'emulator:videoStreamStop'",
+    "domain": "emulator"
+  },
+  {
+    "file": "src/main/ipc/emulator/emulator-scrcpy-touch.ts",
+    "line": 33,
+    "method": "on",
+    "channel": "'emulator:scrcpyTouch'",
+    "domain": "emulator"
+  },
+  {
+    "file": "src/main/ipc/wsl/wsl-move-handlers.ts",
+    "line": 72,
+    "method": "handle",
+    "channel": "'wslMove:listPendingRendererRewrites'",
+    "domain": "wslMove"
+  },
+  {
+    "file": "src/main/ipc/wsl/wsl-move-handlers.ts",
+    "line": 75,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/wsl/wsl-move-handlers.ts",
+    "line": 130,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/wsl/wsl-move-handlers.ts",
+    "line": 140,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/wsl/wsl-move-handlers.ts",
+    "line": 152,
+    "method": "handle",
+    "channel": "'wslMove:listUnfinished'",
+    "domain": "wslMove"
+  },
+  {
+    "file": "src/main/ipc/wsl/wsl-move-handlers.ts",
+    "line": 156,
+    "method": "handle",
+    "channel": "'wslMove:isRunning'",
+    "domain": "wslMove"
+  },
+  {
+    "file": "src/main/ipc/wsl/wsl-move-handlers.ts",
+    "line": 157,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/wsl/wsl-move-handlers.ts",
+    "line": 175,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/emulator/emulator-scrcpy-keyboard.ts",
+    "line": 47,
+    "method": "handle",
+    "channel": "'emulator:scrcpyKeyboard'",
+    "domain": "emulator"
+  },
+  {
+    "file": "src/main/ipc/emulator/emulator-frame-stream.ts",
+    "line": 30,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/emulator/emulator-frame-stream.ts",
+    "line": 81,
+    "method": "handle",
+    "channel": "'emulator:frameStreamStop'",
+    "domain": "emulator"
+  },
+  {
+    "file": "src/main/ipc/shell/shell-path-existence-handlers.ts",
+    "line": 14,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/shell/shell-path-existence-handlers.ts",
+    "line": 32,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/shell/forwarded-url-open-handler.ts",
+    "line": 9,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ports/workspace-ports.ts",
+    "line": 47,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ports/workspace-ports.ts",
+    "line": 72,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ports/workspace-ports.ts",
+    "line": 84,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/wsl/wsl-host-handlers.ts",
+    "line": 223,
+    "method": "handle",
+    "channel": "channel",
+    "domain": "channel"
+  },
+  {
+    "file": "src/main/ipc/ports/localhost-worktree-labels.ts",
+    "line": 17,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/shell/shell.ts",
+    "line": 155,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/shell/shell.ts",
+    "line": 163,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/shell/shell.ts",
+    "line": 169,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/shell/shell.ts",
+    "line": 177,
+    "method": "handle",
+    "channel": "'shell:openUrl'",
+    "domain": "shell"
+  },
+  {
+    "file": "src/main/ipc/shell/shell.ts",
+    "line": 192,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/shell/shell.ts",
+    "line": 203,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/shell/shell.ts",
+    "line": 214,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/shell/shell.ts",
+    "line": 233,
+    "method": "handle",
+    "channel": "'shell:pickAttachment'",
+    "domain": "shell"
+  },
+  {
+    "file": "src/main/ipc/shell/shell.ts",
+    "line": 247,
+    "method": "handle",
+    "channel": "'shell:pickAttachments'",
+    "domain": "shell"
+  },
+  {
+    "file": "src/main/ipc/shell/shell.ts",
+    "line": 257,
+    "method": "handle",
+    "channel": "'shell:pickImage'",
+    "domain": "shell"
+  },
+  {
+    "file": "src/main/ipc/shell/shell.ts",
+    "line": 276,
+    "method": "handle",
+    "channel": "'shell:pickRepoIconImage'",
+    "domain": "shell"
+  },
+  {
+    "file": "src/main/ipc/shell/shell.ts",
+    "line": 312,
+    "method": "handle",
+    "channel": "'shell:pickAudio'",
+    "domain": "shell"
+  },
+  {
+    "file": "src/main/ipc/wsl/wsl-drive-unc-conversion-handlers.ts",
+    "line": 53,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/wsl/wsl-drive-unc-conversion-handlers.ts",
+    "line": 96,
+    "method": "handle",
+    "channel": "'wslDriveUnc:lastOutcomes'",
+    "domain": "wslDriveUnc"
+  },
+  {
+    "file": "src/main/ipc/wsl/wsl-drive-unc-conversion-handlers.ts",
+    "line": 99,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/wsl/wsl-drive-unc-conversion-handlers.ts",
+    "line": 104,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/wsl/wsl-drive-project-handlers.ts",
+    "line": 29,
+    "method": "handle",
+    "channel": "'wslDriveProject:preview'",
+    "domain": "wslDriveProject"
+  },
+  {
+    "file": "src/main/ipc/wsl/wsl-drive-project-handlers.ts",
+    "line": 32,
+    "method": "handle",
+    "channel": "'wslDriveProject:convert'",
+    "domain": "wslDriveProject"
+  },
+  {
+    "file": "src/main/ipc/workspace-cleanup/workspace-cleanup.ts",
+    "line": 50,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/workspace-cleanup/workspace-cleanup.ts",
+    "line": 99,
+    "method": "handle",
+    "channel": "'workspaceCleanup:cancelScan'",
+    "domain": "workspaceCleanup"
+  },
+  {
+    "file": "src/main/ipc/workspace-cleanup/workspace-cleanup.ts",
+    "line": 109,
+    "method": "handle",
+    "channel": "'workspaceCleanup:getCachedScan'",
+    "domain": "workspaceCleanup"
+  },
+  {
+    "file": "src/main/ipc/workspace-cleanup/workspace-cleanup.ts",
+    "line": 113,
+    "method": "handle",
+    "channel": "'workspaceCleanup:dismiss'",
+    "domain": "workspaceCleanup"
+  },
+  {
+    "file": "src/main/ipc/workspace-cleanup/workspace-cleanup.ts",
+    "line": 144,
+    "method": "handle",
+    "channel": "'workspaceCleanup:clearDismissals'",
+    "domain": "workspaceCleanup"
+  },
+  {
+    "file": "src/main/ipc/workspace-cleanup/workspace-cleanup.ts",
+    "line": 148,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/workspace-cleanup/workspace-cleanup.ts",
+    "line": 157,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/workspace-cleanup/workspace-cleanup.ts",
+    "line": 171,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pets/pet.ts",
+    "line": 40,
+    "method": "handle",
+    "channel": "'pet:import'",
+    "domain": "pet"
+  },
+  {
+    "file": "src/main/ipc/pets/pet.ts",
+    "line": 107,
+    "method": "handle",
+    "channel": "'pet:importPetBundle'",
+    "domain": "pet"
+  },
+  {
+    "file": "src/main/ipc/pets/pet.ts",
+    "line": 111,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pets/pet.ts",
+    "line": 140,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/wsl/wsl-move-orchestrator-wiring.ts",
+    "line": 228,
+    "method": "handle",
+    "channel": "'wslMoveOrchestrator:list'",
+    "domain": "wslMoveOrchestrator"
+  },
+  {
+    "file": "src/main/ipc/wsl/wsl-move-orchestrator-wiring.ts",
+    "line": 232,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/wsl/wsl-move-orchestrator-wiring.ts",
+    "line": 245,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/wsl/wsl-move-orchestrator-wiring.ts",
+    "line": 272,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/doc-preview-grant-ipc.ts",
+    "line": 50,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/doc-preview-grant-ipc.ts",
+    "line": 78,
+    "method": "handle",
+    "channel": "DOC_PREVIEW_REVOKE_GRANT_CHANNEL",
+    "domain": "DOC_PREVIEW_REVOKE_GRANT_CHANNEL"
+  },
+  {
+    "file": "src/main/ipc/doc-preview-grant-ipc.ts",
+    "line": 82,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/doc-preview-grant-ipc.ts",
+    "line": 92,
+    "method": "on",
+    "channel": "DOC_PREVIEW_LINK_CLICK_CHANNEL",
+    "domain": "DOC_PREVIEW_LINK_CLICK_CHANNEL"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugins.ts",
+    "line": 115,
+    "method": "handle",
+    "channel": "'plugins:list'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugins.ts",
+    "line": 116,
+    "method": "handle",
+    "channel": "'plugins:takeRequiredPluginFailures'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugins.ts",
+    "line": 117,
+    "method": "handle",
+    "channel": "'plugins:getInstalledManifest'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugins.ts",
+    "line": 122,
+    "method": "handle",
+    "channel": "channel",
+    "domain": "channel"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugins.ts",
+    "line": 139,
+    "method": "handle",
+    "channel": "'plugins:consent'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugins.ts",
+    "line": 152,
+    "method": "handle",
+    "channel": "'plugins:setEnabled'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugins.ts",
+    "line": 171,
+    "method": "handle",
+    "channel": "'plugins:readNewFileTemplate'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugins.ts",
+    "line": 178,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugins.ts",
+    "line": 190,
+    "method": "handle",
+    "channel": "'plugins:panelState'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugins.ts",
+    "line": 203,
+    "method": "handle",
+    "channel": "'plugins:panelImage'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugins.ts",
+    "line": 215,
+    "method": "handle",
+    "channel": "'plugins:invokeCommand'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugins.ts",
+    "line": 224,
+    "method": "handle",
+    "channel": "'plugins:resolveGitSource'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugins.ts",
+    "line": 228,
+    "method": "handle",
+    "channel": "'plugins:install'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugins.ts",
+    "line": 260,
+    "method": "handle",
+    "channel": "'plugins:remove'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugins.ts",
+    "line": 275,
+    "method": "handle",
+    "channel": "'plugins:getLogs'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugins.ts",
+    "line": 280,
+    "method": "handle",
+    "channel": "'plugins:refresh'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugin-settings-ipc.ts",
+    "line": 24,
+    "method": "handle",
+    "channel": "'plugins:getSettings'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugin-settings-ipc.ts",
+    "line": 28,
+    "method": "handle",
+    "channel": "'plugins:setSetting'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugin-editor-save-hook-ipc.ts",
+    "line": 12,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugin-status-bar-ipc.ts",
+    "line": 9,
+    "method": "handle",
+    "channel": "'plugins:statusBarState'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugin-frame-entry-ipc.ts",
+    "line": 68,
+    "method": "handle",
+    "channel": "'plugins:readPanelEntry'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugin-frame-entry-ipc.ts",
+    "line": 78,
+    "method": "handle",
+    "channel": "'plugins:readCustomEditorEntry'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugin-panel-push-ipc.ts",
+    "line": 20,
+    "method": "handle",
+    "channel": "'plugins:openPanelPush'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugin-panel-push-ipc.ts",
+    "line": 46,
+    "method": "handle",
+    "channel": "'plugins:closePanelPush'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugin-marketplaces.ts",
+    "line": 84,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugin-marketplaces.ts",
+    "line": 127,
+    "method": "handle",
+    "channel": "'plugins:listMarketplaces'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugin-marketplaces.ts",
+    "line": 131,
+    "method": "handle",
+    "channel": "'plugins:addMarketplace'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugin-marketplaces.ts",
+    "line": 135,
+    "method": "handle",
+    "channel": "'plugins:removeMarketplace'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugin-marketplaces.ts",
+    "line": 140,
+    "method": "handle",
+    "channel": "'plugins:refreshMarketplaces'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugin-marketplaces.ts",
+    "line": 146,
+    "method": "handle",
+    "channel": "'plugins:listMarketplacePlugins'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugin-marketplaces.ts",
+    "line": 150,
+    "method": "handle",
+    "channel": "'plugins:previewMarketplacePlugin'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugin-marketplaces.ts",
+    "line": 154,
+    "method": "handle",
+    "channel": "'plugins:installMarketplacePlugin'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugin-marketplaces.ts",
+    "line": 168,
+    "method": "handle",
+    "channel": "'plugins:previewMarketplaceUpdate'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugin-marketplaces.ts",
+    "line": 180,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugin-marketplaces.ts",
+    "line": 185,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugin-marketplaces.ts",
+    "line": 190,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugin-marketplaces.ts",
+    "line": 195,
+    "method": "handle",
+    "channel": "'plugins:getRollbackVersion'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/plugins/plugin-marketplaces.ts",
+    "line": 199,
+    "method": "handle",
+    "channel": "'plugins:rollbackMarketplacePlugin'",
+    "domain": "plugins"
+  },
+  {
+    "file": "src/main/ipc/profiles/orca-profile-org-members-handlers.ts",
+    "line": 81,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/profiles/orca-profile-org-members-handlers.ts",
+    "line": 90,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/profiles/orca-profile-org-members-handlers.ts",
+    "line": 99,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/profiles/orca-profile-org-members-handlers.ts",
+    "line": 108,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/profiles/orca-profile-org-members-handlers.ts",
+    "line": 120,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/profiles/orca-profiles.ts",
+    "line": 151,
+    "method": "handle",
+    "channel": "'orcaProfiles:list'",
+    "domain": "orcaProfiles"
+  },
+  {
+    "file": "src/main/ipc/profiles/orca-profiles.ts",
+    "line": 156,
+    "method": "handle",
+    "channel": "'orcaProfiles:authStatus'",
+    "domain": "orcaProfiles"
+  },
+  {
+    "file": "src/main/ipc/profiles/orca-profiles.ts",
+    "line": 165,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/profiles/orca-profiles.ts",
+    "line": 174,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/profiles/orca-profiles.ts",
+    "line": 194,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/profiles/orca-profiles.ts",
+    "line": 241,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/profiles/orca-profiles.ts",
+    "line": 250,
+    "method": "handle",
+    "channel": "'orcaProfiles:connectCurrent'",
+    "domain": "orcaProfiles"
+  },
+  {
+    "file": "src/main/ipc/profiles/orca-profiles.ts",
+    "line": 254,
+    "method": "handle",
+    "channel": "'orcaProfiles:signInProgress'",
+    "domain": "orcaProfiles"
+  },
+  {
+    "file": "src/main/ipc/profiles/orca-profiles.ts",
+    "line": 258,
+    "method": "handle",
+    "channel": "'orcaProfiles:cancelSignIn'",
+    "domain": "orcaProfiles"
+  },
+  {
+    "file": "src/main/ipc/profiles/orca-profiles.ts",
+    "line": 260,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/profiles/orca-profiles.ts",
+    "line": 271,
+    "method": "handle",
+    "channel": "'orcaProfiles:refreshAuth'",
+    "domain": "orcaProfiles"
+  },
+  {
+    "file": "src/main/ipc/profiles/orca-profiles.ts",
+    "line": 275,
+    "method": "handle",
+    "channel": "'orcaProfiles:signOutCurrent'",
+    "domain": "orcaProfiles"
+  },
+  {
+    "file": "src/main/ipc/profiles/orca-profiles.ts",
+    "line": 279,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/profiles/orca-profiles.ts",
+    "line": 285,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/google-setup.ts",
+    "line": 84,
+    "method": "handle",
+    "channel": "'googleSetup:pickClientFile'",
+    "domain": "googleSetup"
+  },
+  {
+    "file": "src/main/ipc/google-setup.ts",
+    "line": 86,
+    "method": "handle",
+    "channel": "'googleSetup:saveAppFile'",
+    "domain": "googleSetup"
+  },
+  {
+    "file": "src/main/ipc/google-setup.ts",
+    "line": 88,
+    "method": "handle",
+    "channel": "'googleSetup:watchDownloads'",
+    "domain": "googleSetup"
+  },
+  {
+    "file": "src/main/ipc/google-setup.ts",
+    "line": 90,
+    "method": "handle",
+    "channel": "'googleSetup:stopWatchingDownloads'",
+    "domain": "googleSetup"
+  },
+  {
+    "file": "src/main/ipc/google-setup.ts",
+    "line": 94,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/skills/skill-ipc-main-window.ts",
+    "line": 8,
+    "method": "handle",
+    "channel": "channel",
+    "domain": "channel"
+  },
+  {
+    "file": "src/main/ipc/memory.ts",
+    "line": 14,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/memory.ts",
+    "line": 21,
+    "method": "handle",
+    "channel": "'memory:readPerfNoticeSignals'",
+    "domain": "memory"
+  },
+  {
+    "file": "src/main/ipc/memory.ts",
+    "line": 22,
+    "method": "handle",
+    "channel": "'memory:countHiddenBrowserPages'",
+    "domain": "memory"
+  },
+  {
+    "file": "src/main/ipc/memory.ts",
+    "line": 25,
+    "method": "handle",
+    "channel": "'memory:resourceWindowVisible'",
+    "domain": "memory"
+  },
+  {
+    "file": "src/main/ipc/ui.ts",
+    "line": 65,
+    "method": "handle",
+    "channel": "'ui:getJiraQuickFilters'",
+    "domain": "ui"
+  },
+  {
+    "file": "src/main/ipc/ui.ts",
+    "line": 68,
+    "method": "handle",
+    "channel": "'ui:setJiraQuickFilters'",
+    "domain": "ui"
+  },
+  {
+    "file": "src/main/ipc/ui.ts",
+    "line": 73,
+    "method": "handle",
+    "channel": "'ui:getJiraSavedFilters'",
+    "domain": "ui"
+  },
+  {
+    "file": "src/main/ipc/ui.ts",
+    "line": 76,
+    "method": "handle",
+    "channel": "'ui:mutateJiraSavedFilters'",
+    "domain": "ui"
+  },
+  {
+    "file": "src/main/ipc/ui.ts",
+    "line": 82,
+    "method": "handle",
+    "channel": "'ui:get'",
+    "domain": "ui"
+  },
+  {
+    "file": "src/main/ipc/ui.ts",
+    "line": 86,
+    "method": "handle",
+    "channel": "'ui:set'",
+    "domain": "ui"
+  },
+  {
+    "file": "src/main/ipc/ui.ts",
+    "line": 93,
+    "method": "handle",
+    "channel": "'ui:recordFeatureInteraction'",
+    "domain": "ui"
+  },
+  {
+    "file": "src/main/ipc/ui.ts",
+    "line": 101,
+    "method": "on",
+    "channel": "'ui:performNativePaste'",
+    "domain": "ui"
+  },
+  {
+    "file": "src/main/ipc/ui.ts",
+    "line": 115,
+    "method": "on",
+    "channel": "'ui:performNativeSelectionAction'",
+    "domain": "ui"
+  },
+  {
+    "file": "src/main/ipc/keybindings.ts",
+    "line": 21,
+    "method": "handle",
+    "channel": "'keybindings:get'",
+    "domain": "keybindings"
+  },
+  {
+    "file": "src/main/ipc/keybindings.ts",
+    "line": 23,
+    "method": "handle",
+    "channel": "'keybindings:ensureFile'",
+    "domain": "keybindings"
+  },
+  {
+    "file": "src/main/ipc/keybindings.ts",
+    "line": 30,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/keybindings.ts",
+    "line": 40,
+    "method": "handle",
+    "channel": "'keybindings:reload'",
+    "domain": "keybindings"
+  },
+  {
+    "file": "src/main/ipc/keybindings.ts",
+    "line": 47,
+    "method": "handle",
+    "channel": "'keybindings:openFile'",
+    "domain": "keybindings"
+  },
+  {
+    "file": "src/main/ipc/keybindings.ts",
+    "line": 56,
+    "method": "handle",
+    "channel": "'keybindings:revealFile'",
+    "domain": "keybindings"
+  },
+  {
+    "file": "src/main/ipc/link-preview.ts",
+    "line": 7,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/diagnostics.ts",
+    "line": 205,
+    "method": "handle",
+    "channel": "'diagnostics:getStatus'",
+    "domain": "diagnostics"
+  },
+  {
+    "file": "src/main/ipc/diagnostics.ts",
+    "line": 209,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/diagnostics.ts",
+    "line": 235,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/diagnostics.ts",
+    "line": 270,
+    "method": "handle",
+    "channel": "'diagnostics:openBundlePreview'",
+    "domain": "diagnostics"
+  },
+  {
+    "file": "src/main/ipc/diagnostics.ts",
+    "line": 282,
+    "method": "handle",
+    "channel": "'diagnostics:discardBundlePreview'",
+    "domain": "diagnostics"
+  },
+  {
+    "file": "src/main/ipc/diagnostics.ts",
+    "line": 286,
+    "method": "handle",
+    "channel": "'diagnostics:deleteBundle'",
+    "domain": "diagnostics"
+  },
+  {
+    "file": "src/main/ipc/custom-app-icon.ts",
+    "line": 18,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/custom-app-icon.ts",
+    "line": 47,
+    "method": "handle",
+    "channel": "'appIcon:readCustomPreview'",
+    "domain": "appIcon"
+  },
+  {
+    "file": "src/main/ipc/custom-app-icon.ts",
+    "line": 49,
+    "method": "handle",
+    "channel": "'appIcon:removeCustom'",
+    "domain": "appIcon"
+  },
+  {
+    "file": "src/main/ipc/onboarding.ts",
+    "line": 13,
+    "method": "handle",
+    "channel": "'onboarding:get'",
+    "domain": "onboarding"
+  },
+  {
+    "file": "src/main/ipc/onboarding.ts",
+    "line": 15,
+    "method": "handle",
+    "channel": "'onboarding:update'",
+    "domain": "onboarding"
+  },
+  {
+    "file": "src/main/ipc/onboarding.ts",
+    "line": 19,
+    "method": "handle",
+    "channel": "'onboarding:getChatUiLaunchTipVariant'",
+    "domain": "onboarding"
+  },
+  {
+    "file": "src/main/ipc/session-desktop-relays.ts",
+    "line": 137,
+    "method": "handle",
+    "channel": "'session:desktop-relays-version'",
+    "domain": "session"
+  },
+  {
+    "file": "src/main/ipc/session-desktop-relays.ts",
+    "line": 139,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/mobile.ts",
+    "line": 70,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/mobile.ts",
+    "line": 80,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/mobile.ts",
+    "line": 126,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/mobile.ts",
+    "line": 157,
+    "method": "handle",
+    "channel": "'mobile:listDevices'",
+    "domain": "mobile"
+  },
+  {
+    "file": "src/main/ipc/mobile.ts",
+    "line": 175,
+    "method": "handle",
+    "channel": "'mobile:listRuntimeAccessGrants'",
+    "domain": "mobile"
+  },
+  {
+    "file": "src/main/ipc/mobile.ts",
+    "line": 190,
+    "method": "handle",
+    "channel": "'mobile:revokeDevice'",
+    "domain": "mobile"
+  },
+  {
+    "file": "src/main/ipc/mobile.ts",
+    "line": 198,
+    "method": "handle",
+    "channel": "'mobile:revokeRuntimeAccess'",
+    "domain": "mobile"
+  },
+  {
+    "file": "src/main/ipc/mobile.ts",
+    "line": 206,
+    "method": "handle",
+    "channel": "'mobile:getWindowsFirewallStatus'",
+    "domain": "mobile"
+  },
+  {
+    "file": "src/main/ipc/mobile.ts",
+    "line": 211,
+    "method": "handle",
+    "channel": "'mobile:repairWindowsFirewall'",
+    "domain": "mobile"
+  },
+  {
+    "file": "src/main/ipc/mobile.ts",
+    "line": 220,
+    "method": "handle",
+    "channel": "'mobile:openWindowsNetworkSettings'",
+    "domain": "mobile"
+  },
+  {
+    "file": "src/main/ipc/mobile.ts",
+    "line": 231,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/mobile.ts",
+    "line": 236,
+    "method": "handle",
+    "channel": "'mobile:consumePendingUnpairedDeviceAuthFailure'",
+    "domain": "mobile"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/write.ts",
+    "line": 27,
+    "method": "on",
+    "channel": "'pty:noteUserInput'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/write.ts",
+    "line": 33,
+    "method": "on",
+    "channel": "'pty:write'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/write.ts",
+    "line": 44,
+    "method": "handle",
+    "channel": "'pty:writeAccepted'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/write.ts",
+    "line": 55,
+    "method": "on",
+    "channel": "'pty:claimViewport'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/resize-visibility.ts",
+    "line": 47,
+    "method": "on",
+    "channel": "'pty:resize'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/resize-visibility.ts",
+    "line": 76,
+    "method": "on",
+    "channel": "'pty:reportGeometry'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/resize-visibility.ts",
+    "line": 82,
+    "method": "on",
+    "channel": "'pty:ackColdRestore'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/resize-visibility.ts",
+    "line": 90,
+    "method": "on",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/resize-visibility.ts",
+    "line": 104,
+    "method": "on",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/resize-visibility.ts",
+    "line": 127,
+    "method": "on",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/resize-visibility.ts",
+    "line": 156,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/resize-visibility.ts",
+    "line": 201,
+    "method": "on",
+    "channel": "'pty:rendererDispatcherReady'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/resize-visibility.ts",
+    "line": 217,
+    "method": "on",
+    "channel": "'pty:setActiveRendererPty'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/resize-visibility.ts",
+    "line": 234,
+    "method": "on",
+    "channel": "'pty:setRendererPtyVisible'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/resize-visibility.ts",
+    "line": 262,
+    "method": "on",
+    "channel": "'pty:setHiddenRendererPty'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/resize-visibility.ts",
+    "line": 269,
+    "method": "on",
+    "channel": "'pty:setPtyDeliveryInterest'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/resize-visibility.ts",
+    "line": 283,
+    "method": "on",
+    "channel": "'pty:signal'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/resize-visibility.ts",
+    "line": 290,
+    "method": "on",
+    "channel": "'pty:clearBuffer'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/resize-visibility.ts",
+    "line": 299,
+    "method": "on",
+    "channel": "'pty:resetInputModes'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/newer-daemon-hold.ts",
+    "line": 13,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/newer-daemon-hold.ts",
+    "line": 20,
+    "method": "handle",
+    "channel": "'pty:reopenNewerDaemonTerminals'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/terminal-attention.ts",
+    "line": 16,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/terminal-view-attributes-ipc.ts",
+    "line": 30,
+    "method": "on",
+    "channel": "'pty:terminalViewAttributes'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/inspect.ts",
+    "line": 53,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/inspect.ts",
+    "line": 74,
+    "method": "handle",
+    "channel": "'pty:getGoneSessionIds'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/inspect.ts",
+    "line": 96,
+    "method": "handle",
+    "channel": "'pty:hasPty'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/inspect.ts",
+    "line": 119,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/inspect.ts",
+    "line": 129,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/inspect.ts",
+    "line": 139,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/inspect.ts",
+    "line": 184,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/inspect.ts",
+    "line": 197,
+    "method": "handle",
+    "channel": "'pty:getCwd'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/inspect.ts",
+    "line": 206,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/inspect.ts",
+    "line": 223,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/inspect.ts",
+    "line": 233,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/inspect.ts",
+    "line": 249,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/inspect.ts",
+    "line": 260,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/spawn.ts",
+    "line": 12,
+    "method": "handle",
+    "channel": "'pty:spawn'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/serialize-buffer.ts",
+    "line": 24,
+    "method": "on",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/pty-management.ts",
+    "line": 129,
+    "method": "handle",
+    "channel": "'pty:management:asyncIoHealth'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/pty-management.ts",
+    "line": 148,
+    "method": "handle",
+    "channel": "'pty:management:severedDaemon'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/pty-management.ts",
+    "line": 151,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/pty-management.ts",
+    "line": 163,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/pty-management.ts",
+    "line": 181,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/pty-management.ts",
+    "line": 192,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/pty-management.ts",
+    "line": 201,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/pty-management.ts",
+    "line": 270,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/pty-management.ts",
+    "line": 295,
+    "method": "handle",
+    "channel": "'pty:management:restart'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/worktrees/removal/register-worktree-removal-handlers.ts",
+    "line": 39,
+    "method": "handle",
+    "channel": "'worktrees:previewNestedRemoval'",
+    "domain": "worktrees"
+  },
+  {
+    "file": "src/main/ipc/worktrees/removal/register-worktree-removal-handlers.ts",
+    "line": 138,
+    "method": "handle",
+    "channel": "'worktrees:remove'",
+    "domain": "worktrees"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/session-listing.ts",
+    "line": 26,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/snapshot.ts",
+    "line": 27,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/snapshot.ts",
+    "line": 91,
+    "method": "handle",
+    "channel": "'pty:sideEffectSnapshot'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/snapshot.ts",
+    "line": 99,
+    "method": "handle",
+    "channel": "'pty:getRendererDeliveryDebugSnapshot'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/pty/ipc/snapshot.ts",
+    "line": 102,
+    "method": "handle",
+    "channel": "'pty:resetRendererDeliveryDebug'",
+    "domain": "pty"
+  },
+  {
+    "file": "src/main/ipc/worktrees/removal/register-worktree-forget-handlers.ts",
+    "line": 49,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/worktrees/removal/register-worktree-forget-handlers.ts",
+    "line": 158,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/worktrees/metadata/register-branch-auto-rename-retry-handlers.ts",
+    "line": 47,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/worktrees/metadata/register-branch-auto-rename-retry-handlers.ts",
+    "line": 60,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/worktrees/metadata/register-branch-auto-rename-retry-handlers.ts",
+    "line": 73,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/worktrees/metadata/register-branch-auto-rename-retry-handlers.ts",
+    "line": 85,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/worktrees/metadata/register-worktree-metadata-handlers.ts",
+    "line": 33,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/worktrees/metadata/register-worktree-metadata-handlers.ts",
+    "line": 92,
+    "method": "handle",
+    "channel": "'worktrees:listLineage'",
+    "domain": "worktrees"
+  },
+  {
+    "file": "src/main/ipc/worktrees/metadata/register-worktree-metadata-handlers.ts",
+    "line": 101,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/worktrees/metadata/register-worktree-metadata-handlers.ts",
+    "line": 135,
+    "method": "handle",
+    "channel": "'worktrees:persistSortOrder'",
+    "domain": "worktrees"
+  },
+  {
+    "file": "src/main/ipc/worktrees/metadata/register-worktree-metadata-handlers.ts",
+    "line": 147,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/worktrees/create/register-worktree-prefetch-handler.ts",
+    "line": 11,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/worktrees/create/register-review-base-handlers.ts",
+    "line": 28,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/worktrees/create/register-review-base-handlers.ts",
+    "line": 103,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/worktrees/create/register-worktree-create-handlers.ts",
+    "line": 41,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/worktrees/create/register-worktree-create-handlers.ts",
+    "line": 123,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/worktrees/create/register-worktree-create-handlers.ts",
+    "line": 132,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/worktrees/listing/register-detected-worktree-handlers.ts",
+    "line": 39,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/worktrees/listing/register-detected-worktree-handlers.ts",
+    "line": 137,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/worktrees/listing/register-detected-worktree-handlers.ts",
+    "line": 146,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/worktrees/listing/register-host-catalog-handlers.ts",
+    "line": 36,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/worktrees/listing/register-host-catalog-handlers.ts",
+    "line": 95,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/worktrees/listing/register-worktree-catalog-handlers.ts",
+    "line": 9,
+    "method": "handle",
+    "channel": "'worktrees:listRetiredNames'",
+    "domain": "worktrees"
+  },
+  {
+    "file": "src/main/ipc/export.ts",
+    "line": 19,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/dashboard/dashboard-popout.ts",
+    "line": 56,
+    "method": "handle",
+    "channel": "'dashboardPopout:open'",
+    "domain": "dashboardPopout"
+  },
+  {
+    "file": "src/main/ipc/dashboard/dashboard-popout.ts",
+    "line": 65,
+    "method": "handle",
+    "channel": "'dashboard:publishSnapshot'",
+    "domain": "dashboard"
+  },
+  {
+    "file": "src/main/ipc/dashboard/dashboard-popout.ts",
+    "line": 87,
+    "method": "handle",
+    "channel": "'dashboard:requestSnapshot'",
+    "domain": "dashboard"
+  },
+  {
+    "file": "src/main/ipc/dashboard/dashboard-popout.ts",
+    "line": 97,
+    "method": "handle",
+    "channel": "'dashboard:getPopoutOpen'",
+    "domain": "dashboard"
+  },
+  {
+    "file": "src/main/ipc/dashboard/dashboard-popout.ts",
+    "line": 104,
+    "method": "handle",
+    "channel": "'dashboardPopout:ackAgent'",
+    "domain": "dashboardPopout"
+  },
+  {
+    "file": "src/main/ipc/dashboard/dashboard-popout.ts",
+    "line": 120,
+    "method": "handle",
+    "channel": "'dashboardPopout:revealAgent'",
+    "domain": "dashboardPopout"
+  },
+  {
+    "file": "src/main/ipc/runtime.ts",
+    "line": 43,
+    "method": "handle",
+    "channel": "'ephemeralVm:resumeWorkspace'",
+    "domain": "ephemeralVm"
+  },
+  {
+    "file": "src/main/ipc/runtime.ts",
+    "line": 47,
+    "method": "handle",
+    "channel": "'ephemeralVm:suspendWorkspace'",
+    "domain": "ephemeralVm"
+  },
+  {
+    "file": "src/main/ipc/runtime.ts",
+    "line": 54,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime.ts",
+    "line": 86,
+    "method": "handle",
+    "channel": "'runtime:syncAgentStatus'",
+    "domain": "runtime"
+  },
+  {
+    "file": "src/main/ipc/runtime.ts",
+    "line": 94,
+    "method": "handle",
+    "channel": "'runtime:getStatus'",
+    "domain": "runtime"
+  },
+  {
+    "file": "src/main/ipc/runtime.ts",
+    "line": 103,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime.ts",
+    "line": 142,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime.ts",
+    "line": 184,
+    "method": "on",
+    "channel": "'runtime:unsubscribe'",
+    "domain": "runtime"
+  },
+  {
+    "file": "src/main/ipc/runtime.ts",
+    "line": 191,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime.ts",
+    "line": 208,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime.ts",
+    "line": 217,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime.ts",
+    "line": 229,
+    "method": "handle",
+    "channel": "'runtime:getBrowserRemoteViewerPages'",
+    "domain": "runtime"
+  },
+  {
+    "file": "src/main/ipc/runtime.ts",
+    "line": 235,
+    "method": "handle",
+    "channel": "'runtime:getClientHostedBrowserRows'",
+    "domain": "runtime"
+  },
+  {
+    "file": "src/main/ipc/runtime.ts",
+    "line": 241,
+    "method": "handle",
+    "channel": "'runtime:restoreTerminalFit'",
+    "domain": "runtime"
+  },
+  {
+    "file": "src/main/ipc/runtime.ts",
+    "line": 273,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/worktrees/sleep/register-worktree-sleep-handlers.ts",
+    "line": 20,
+    "method": "handle",
+    "channel": "'worktrees:sleep'",
+    "domain": "worktrees"
+  },
+  {
+    "file": "src/main/ipc/worktrees/sleep/register-worktree-sleep-handlers.ts",
+    "line": 27,
+    "method": "handle",
+    "channel": "'worktrees:sleepReopened'",
+    "domain": "worktrees"
+  },
+  {
+    "file": "src/main/ipc/worktrees/sleep/register-worktree-sleep-handlers.ts",
+    "line": 31,
+    "method": "handle",
+    "channel": "'worktrees:resumeSleptPane'",
+    "domain": "worktrees"
+  },
+  {
+    "file": "src/main/ipc/worktrees/sleep/register-worktree-sleep-handlers.ts",
+    "line": 40,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/developer-permissions/developer-permissions.ts",
+    "line": 220,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/developer-permissions/developer-permissions.ts",
+    "line": 227,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/developer-permissions/developer-permissions.ts",
+    "line": 240,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/developer-permissions/developer-permissions.ts",
+    "line": 247,
+    "method": "handle",
+    "channel": "'developerPermissions:testLocalNetworkConnection'",
+    "domain": "developerPermissions"
+  },
+  {
+    "file": "src/main/ipc/feedback/feedback.ts",
+    "line": 215,
+    "method": "handle",
+    "channel": "'feedback:submit'",
+    "domain": "feedback"
+  },
+  {
+    "file": "src/main/ipc/hooks/register-worktree-hook-inspection-handler.ts",
+    "line": 19,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/hooks/register-worktree-hook-check-handler.ts",
+    "line": 18,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/hooks/register-worktree-hook-file-handlers.ts",
+    "line": 22,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/hooks/register-worktree-hook-file-handlers.ts",
+    "line": 60,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/renderer-shutdown-checkpoint.ts",
+    "line": 14,
+    "method": "on",
+    "channel": "'app:stage-before-unload-sync'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/ipc/renderer-shutdown-checkpoint.ts",
+    "line": 20,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ai-vault/ai-vault-resume.ts",
+    "line": 32,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ai-vault/ai-vault-resume.ts",
+    "line": 36,
+    "method": "handle",
+    "channel": "'aiVault:prepareSessionHandoff'",
+    "domain": "aiVault"
+  },
+  {
+    "file": "src/main/ipc/slack-hand-off.ts",
+    "line": 17,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/speech.ts",
+    "line": 43,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/speech.ts",
+    "line": 69,
+    "method": "handle",
+    "channel": "'speech:cancelDictationCleanup'",
+    "domain": "speech"
+  },
+  {
+    "file": "src/main/ipc/speech.ts",
+    "line": 75,
+    "method": "handle",
+    "channel": "'speech:getCatalog'",
+    "domain": "speech"
+  },
+  {
+    "file": "src/main/ipc/speech.ts",
+    "line": 79,
+    "method": "handle",
+    "channel": "'speech:getModelStates'",
+    "domain": "speech"
+  },
+  {
+    "file": "src/main/ipc/speech.ts",
+    "line": 83,
+    "method": "handle",
+    "channel": "'speech:getOpenAiApiKeyStatus'",
+    "domain": "speech"
+  },
+  {
+    "file": "src/main/ipc/speech.ts",
+    "line": 90,
+    "method": "handle",
+    "channel": "'speech:saveOpenAiApiKey'",
+    "domain": "speech"
+  },
+  {
+    "file": "src/main/ipc/speech.ts",
+    "line": 95,
+    "method": "handle",
+    "channel": "'speech:clearOpenAiApiKey'",
+    "domain": "speech"
+  },
+  {
+    "file": "src/main/ipc/speech.ts",
+    "line": 100,
+    "method": "handle",
+    "channel": "'speech:getOpenAiCompatibleProvider'",
+    "domain": "speech"
+  },
+  {
+    "file": "src/main/ipc/speech.ts",
+    "line": 108,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/speech.ts",
+    "line": 115,
+    "method": "handle",
+    "channel": "'speech:clearOpenAiCompatibleProvider'",
+    "domain": "speech"
+  },
+  {
+    "file": "src/main/ipc/speech.ts",
+    "line": 119,
+    "method": "handle",
+    "channel": "'speech:downloadModel'",
+    "domain": "speech"
+  },
+  {
+    "file": "src/main/ipc/speech.ts",
+    "line": 148,
+    "method": "handle",
+    "channel": "'speech:cancelDownload'",
+    "domain": "speech"
+  },
+  {
+    "file": "src/main/ipc/speech.ts",
+    "line": 152,
+    "method": "handle",
+    "channel": "'speech:deleteModel'",
+    "domain": "speech"
+  },
+  {
+    "file": "src/main/ipc/speech.ts",
+    "line": 170,
+    "method": "on",
+    "channel": "'speech:audioPort'",
+    "domain": "speech"
+  },
+  {
+    "file": "src/main/ipc/speech.ts",
+    "line": 177,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/speech.ts",
+    "line": 301,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/speech.ts",
+    "line": 324,
+    "method": "handle",
+    "channel": "'speech:stopDictation'",
+    "domain": "speech"
+  },
+  {
+    "file": "src/main/ipc/speech.ts",
+    "line": 325,
+    "method": "handle",
+    "channel": "'speech:cancelDictation'",
+    "domain": "speech"
+  },
+  {
+    "file": "src/main/ipc/source-control/bitbucket.ts",
+    "line": 38,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/bitbucket.ts",
+    "line": 54,
+    "method": "handle",
+    "channel": "'bitbucket:disconnect'",
+    "domain": "bitbucket"
+  },
+  {
+    "file": "src/main/ipc/source-control/bitbucket.ts",
+    "line": 59,
+    "method": "handle",
+    "channel": "'bitbucket:status'",
+    "domain": "bitbucket"
+  },
+  {
+    "file": "src/main/ipc/ai-vault/ai-vault-scan-progress-broadcast.ts",
+    "line": 12,
+    "method": "handle",
+    "channel": "'aiVault:getScanProgress'",
+    "domain": "aiVault"
+  },
+  {
+    "file": "src/main/ipc/notebook.ts",
+    "line": 66,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/notebook.ts",
+    "line": 80,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/notebook.ts",
+    "line": 85,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/notebook.ts",
+    "line": 139,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/notebook.ts",
+    "line": 145,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/notebook.ts",
+    "line": 159,
+    "method": "handle",
+    "channel": "'notebook:execute'",
+    "domain": "notebook"
+  },
+  {
+    "file": "src/main/ipc/notebook.ts",
+    "line": 163,
+    "method": "handle",
+    "channel": "'notebook:interrupt'",
+    "domain": "notebook"
+  },
+  {
+    "file": "src/main/ipc/notebook.ts",
+    "line": 167,
+    "method": "handle",
+    "channel": "'notebook:shutdownKernel'",
+    "domain": "notebook"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-project-view-handlers.ts",
+    "line": 52,
+    "method": "handle",
+    "channel": "'gh:listAccessibleProjects'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-project-view-handlers.ts",
+    "line": 55,
+    "method": "handle",
+    "channel": "'gh:resolveProjectRef'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-project-view-handlers.ts",
+    "line": 58,
+    "method": "handle",
+    "channel": "'gh:listProjectViews'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-project-view-handlers.ts",
+    "line": 61,
+    "method": "handle",
+    "channel": "'gh:getProjectViewTable'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-project-view-handlers.ts",
+    "line": 64,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-project-view-handlers.ts",
+    "line": 69,
+    "method": "handle",
+    "channel": "'gh:updateProjectItemField'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-project-view-handlers.ts",
+    "line": 72,
+    "method": "handle",
+    "channel": "'gh:clearProjectItemField'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-project-view-handlers.ts",
+    "line": 75,
+    "method": "handle",
+    "channel": "'gh:updateIssueBySlug'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-project-view-handlers.ts",
+    "line": 78,
+    "method": "handle",
+    "channel": "'gh:updatePullRequestBySlug'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-project-view-handlers.ts",
+    "line": 81,
+    "method": "handle",
+    "channel": "'gh:addIssueCommentBySlug'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-project-view-handlers.ts",
+    "line": 84,
+    "method": "handle",
+    "channel": "'gh:updateIssueCommentBySlug'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-project-view-handlers.ts",
+    "line": 87,
+    "method": "handle",
+    "channel": "'gh:deleteIssueCommentBySlug'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-project-view-handlers.ts",
+    "line": 90,
+    "method": "handle",
+    "channel": "'gh:listLabelsBySlug'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-project-view-handlers.ts",
+    "line": 93,
+    "method": "handle",
+    "channel": "'gh:listAssignableUsersBySlug'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-project-view-handlers.ts",
+    "line": 96,
+    "method": "handle",
+    "channel": "'gh:listIssueTypesBySlug'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-project-view-handlers.ts",
+    "line": 99,
+    "method": "handle",
+    "channel": "'gh:updateIssueTypeBySlug'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/rate-limits.ts",
+    "line": 17,
+    "method": "handle",
+    "channel": "'rateLimits:get'",
+    "domain": "rateLimits"
+  },
+  {
+    "file": "src/main/ipc/rate-limits.ts",
+    "line": 18,
+    "method": "handle",
+    "channel": "'rateLimits:refresh'",
+    "domain": "rateLimits"
+  },
+  {
+    "file": "src/main/ipc/rate-limits.ts",
+    "line": 19,
+    "method": "handle",
+    "channel": "'rateLimits:refreshOnOwnerReturn'",
+    "domain": "rateLimits"
+  },
+  {
+    "file": "src/main/ipc/rate-limits.ts",
+    "line": 20,
+    "method": "handle",
+    "channel": "'rateLimits:refreshCodexForTarget'",
+    "domain": "rateLimits"
+  },
+  {
+    "file": "src/main/ipc/rate-limits.ts",
+    "line": 24,
+    "method": "handle",
+    "channel": "'rateLimits:consumeCodexResetCredit'",
+    "domain": "rateLimits"
+  },
+  {
+    "file": "src/main/ipc/rate-limits.ts",
+    "line": 27,
+    "method": "handle",
+    "channel": "'rateLimits:refreshClaudeForTarget'",
+    "domain": "rateLimits"
+  },
+  {
+    "file": "src/main/ipc/rate-limits.ts",
+    "line": 30,
+    "method": "handle",
+    "channel": "'rateLimits:fetchInactiveClaudeAccounts'",
+    "domain": "rateLimits"
+  },
+  {
+    "file": "src/main/ipc/rate-limits.ts",
+    "line": 33,
+    "method": "handle",
+    "channel": "'rateLimits:fetchInactiveCodexAccounts'",
+    "domain": "rateLimits"
+  },
+  {
+    "file": "src/main/ipc/rate-limits.ts",
+    "line": 36,
+    "method": "handle",
+    "channel": "'rateLimits:refreshGrok'",
+    "domain": "rateLimits"
+  },
+  {
+    "file": "src/main/ipc/rate-limits.ts",
+    "line": 38,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-pr-read-handlers.ts",
+    "line": 20,
+    "method": "handle",
+    "channel": "'gh:repoSlug'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-pr-read-handlers.ts",
+    "line": 30,
+    "method": "handle",
+    "channel": "'gh:repoUpstream'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-pr-read-handlers.ts",
+    "line": 40,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-pr-read-handlers.ts",
+    "line": 77,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-pr-read-handlers.ts",
+    "line": 108,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-pr-read-handlers.ts",
+    "line": 132,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-pr-read-handlers.ts",
+    "line": 162,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ai-vault/ai-vault-delete.ts",
+    "line": 36,
+    "method": "handle",
+    "channel": "'aiVault:deleteSession'",
+    "domain": "aiVault"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-work-item-handlers.ts",
+    "line": 30,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-work-item-handlers.ts",
+    "line": 60,
+    "method": "handle",
+    "channel": "'gh:listIssues'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-work-item-handlers.ts",
+    "line": 71,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-work-item-handlers.ts",
+    "line": 94,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-work-item-handlers.ts",
+    "line": 130,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-work-item-handlers.ts",
+    "line": 150,
+    "method": "handle",
+    "channel": "'gh:workItem'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-work-item-handlers.ts",
+    "line": 155,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-work-item-handlers.ts",
+    "line": 182,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-work-item-handlers.ts",
+    "line": 213,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-work-item-handlers.ts",
+    "line": 238,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/crash-reporting/crash-reporting.ts",
+    "line": 39,
+    "method": "handle",
+    "channel": "'crashReports:getLatestPending'",
+    "domain": "crashReports"
+  },
+  {
+    "file": "src/main/ipc/crash-reporting/crash-reporting.ts",
+    "line": 42,
+    "method": "handle",
+    "channel": "'crashReports:getLatestReport'",
+    "domain": "crashReports"
+  },
+  {
+    "file": "src/main/ipc/crash-reporting/crash-reporting.ts",
+    "line": 48,
+    "method": "handle",
+    "channel": "'crashReports:dismiss'",
+    "domain": "crashReports"
+  },
+  {
+    "file": "src/main/ipc/crash-reporting/crash-reporting.ts",
+    "line": 60,
+    "method": "on",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/crash-reporting/crash-reporting.ts",
+    "line": 71,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/crash-reporting/crash-reporting.ts",
+    "line": 95,
+    "method": "handle",
+    "channel": "'crashReports:recordRendererError'",
+    "domain": "crashReports"
+  },
+  {
+    "file": "src/main/ipc/crash-reporting/crash-reporting.ts",
+    "line": 105,
+    "method": "handle",
+    "channel": "'crashReports:submit'",
+    "domain": "crashReports"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab.ts",
+    "line": 25,
+    "method": "handle",
+    "channel": "'gitlab:viewer'",
+    "domain": "gitlab"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab.ts",
+    "line": 29,
+    "method": "handle",
+    "channel": "'gitlab:diagnoseAuth'",
+    "domain": "gitlab"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab.ts",
+    "line": 31,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab.ts",
+    "line": 37,
+    "method": "handle",
+    "channel": "'gitlab:projectSlug'",
+    "domain": "gitlab"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab.ts",
+    "line": 49,
+    "method": "handle",
+    "channel": "'gitlab:todos'",
+    "domain": "gitlab"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-account-handlers.ts",
+    "line": 18,
+    "method": "handle",
+    "channel": "'gh:viewer'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-account-handlers.ts",
+    "line": 19,
+    "method": "handle",
+    "channel": "'gh:checkOrcaStarred'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-account-handlers.ts",
+    "line": 20,
+    "method": "handle",
+    "channel": "'gh:starOrca'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-account-handlers.ts",
+    "line": 32,
+    "method": "handle",
+    "channel": "'gh:rateLimit'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-account-handlers.ts",
+    "line": 36,
+    "method": "handle",
+    "channel": "'gh:diagnoseAuth'",
+    "domain": "gh"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-account-handlers.ts",
+    "line": 40,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-account-handlers.ts",
+    "line": 53,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ai-vault/ai-vault-search.ts",
+    "line": 62,
+    "method": "handle",
+    "channel": "'aiVault:searchSessions'",
+    "domain": "aiVault"
+  },
+  {
+    "file": "src/main/ipc/ai-vault/ai-vault-search.ts",
+    "line": 70,
+    "method": "handle",
+    "channel": "'aiVault:searchStatus'",
+    "domain": "aiVault"
+  },
+  {
+    "file": "src/main/ipc/ai-vault/ai-vault-search.ts",
+    "line": 74,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ai-vault/ai-vault-search.ts",
+    "line": 81,
+    "method": "handle",
+    "channel": "'aiVault:clearSearchIndex'",
+    "domain": "aiVault"
+  },
+  {
+    "file": "src/main/ipc/repos/repo-creation-handlers.ts",
+    "line": 47,
+    "method": "handle",
+    "channel": "'repos:isGitAvailable'",
+    "domain": "repos"
+  },
+  {
+    "file": "src/main/ipc/repos/repo-creation-handlers.ts",
+    "line": 48,
+    "method": "handle",
+    "channel": "'repos:getDefaultCreateProjectParent'",
+    "domain": "repos"
+  },
+  {
+    "file": "src/main/ipc/repos/repo-creation-handlers.ts",
+    "line": 52,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/repos/repo-creation-handlers.ts",
+    "line": 74,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ai-vault/ai-vault.ts",
+    "line": 235,
+    "method": "handle",
+    "channel": "'aiVault:listSessions'",
+    "domain": "aiVault"
+  },
+  {
+    "file": "src/main/ipc/ai-vault/ai-vault.ts",
+    "line": 255,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ai-vault/ai-vault.ts",
+    "line": 260,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ai-vault/ai-vault.ts",
+    "line": 269,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ai-vault/ai-vault.ts",
+    "line": 274,
+    "method": "handle",
+    "channel": "'aiVault:getFirstUserPrompt'",
+    "domain": "aiVault"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-pr-review-handlers.ts",
+    "line": 20,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-pr-review-handlers.ts",
+    "line": 67,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-pr-review-handlers.ts",
+    "line": 124,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/repos/repo-clone-lifecycle.ts",
+    "line": 105,
+    "method": "handle",
+    "channel": "'repos:cloneAbort'",
+    "domain": "repos"
+  },
+  {
+    "file": "src/main/ipc/repos/repo-clone-lifecycle.ts",
+    "line": 129,
+    "method": "handle",
+    "channel": "'repos:checkCloneTarget'",
+    "domain": "repos"
+  },
+  {
+    "file": "src/main/ipc/repos/repo-clone-lifecycle.ts",
+    "line": 133,
+    "method": "handle",
+    "channel": "'repos:clone'",
+    "domain": "repos"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-merge-request-query-handlers.ts",
+    "line": 26,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-merge-request-query-handlers.ts",
+    "line": 43,
+    "method": "handle",
+    "channel": "'gitlab:mr'",
+    "domain": "gitlab"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-merge-request-query-handlers.ts",
+    "line": 53,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-issue-mutation-handlers.ts",
+    "line": 20,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-issue-mutation-handlers.ts",
+    "line": 56,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-issue-mutation-handlers.ts",
+    "line": 102,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-issue-mutation-handlers.ts",
+    "line": 138,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/orca-uninstall.ts",
+    "line": 79,
+    "method": "handle",
+    "channel": "'orcaUninstall:getPlan'",
+    "domain": "orcaUninstall"
+  },
+  {
+    "file": "src/main/ipc/orca-uninstall.ts",
+    "line": 84,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/orca-uninstall.ts",
+    "line": 104,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-work-item-handlers.ts",
+    "line": 23,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-work-item-handlers.ts",
+    "line": 51,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-work-item-handlers.ts",
+    "line": 84,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/computer-use-permissions.ts",
+    "line": 12,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/computer-use-permissions.ts",
+    "line": 25,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/computer-use-permissions.ts",
+    "line": 29,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-merge-request-mutation-handlers.ts",
+    "line": 30,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-merge-request-mutation-handlers.ts",
+    "line": 45,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-merge-request-mutation-handlers.ts",
+    "line": 60,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-merge-request-mutation-handlers.ts",
+    "line": 79,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-merge-request-mutation-handlers.ts",
+    "line": 95,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-merge-request-mutation-handlers.ts",
+    "line": 121,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-merge-request-mutation-handlers.ts",
+    "line": 137,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-merge-request-mutation-handlers.ts",
+    "line": 163,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-issue-handlers.ts",
+    "line": 30,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-issue-handlers.ts",
+    "line": 43,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-issue-handlers.ts",
+    "line": 93,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-issue-handlers.ts",
+    "line": 108,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-issue-handlers.ts",
+    "line": 127,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-issue-handlers.ts",
+    "line": 143,
+    "method": "handle",
+    "channel": "'gitlab:listLabels'",
+    "domain": "gitlab"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-issue-handlers.ts",
+    "line": 153,
+    "method": "handle",
+    "channel": "'gitlab:listAssignableUsers'",
+    "domain": "gitlab"
+  },
+  {
+    "file": "src/main/ipc/repos/base-ref-query-handlers.ts",
+    "line": 27,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/repos/base-ref-query-handlers.ts",
+    "line": 58,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/repos/base-ref-query-handlers.ts",
+    "line": 68,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/hosted-review.ts",
+    "line": 117,
+    "method": "handle",
+    "channel": "'hostedReview:forBranch'",
+    "domain": "hostedReview"
+  },
+  {
+    "file": "src/main/ipc/source-control/hosted-review.ts",
+    "line": 159,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/hosted-review.ts",
+    "line": 181,
+    "method": "handle",
+    "channel": "'hostedReview:create'",
+    "domain": "hostedReview"
+  },
+  {
+    "file": "src/main/ipc/source-control/hosted-review.ts",
+    "line": 223,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/repos/project-host-setup-handlers.ts",
+    "line": 58,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/repos/project-host-setup-handlers.ts",
+    "line": 76,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/repos/project-host-setup-handlers.ts",
+    "line": 105,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/repos/project-host-setup-handlers.ts",
+    "line": 123,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/repos/folder-workspace-handlers.ts",
+    "line": 30,
+    "method": "handle",
+    "channel": "'folderWorkspaces:list'",
+    "domain": "folderWorkspaces"
+  },
+  {
+    "file": "src/main/ipc/repos/folder-workspace-handlers.ts",
+    "line": 32,
+    "method": "handle",
+    "channel": "'folderWorkspaces:getPathStatus'",
+    "domain": "folderWorkspaces"
+  },
+  {
+    "file": "src/main/ipc/repos/folder-workspace-handlers.ts",
+    "line": 41,
+    "method": "handle",
+    "channel": "'folderWorkspaces:create'",
+    "domain": "folderWorkspaces"
+  },
+  {
+    "file": "src/main/ipc/repos/folder-workspace-handlers.ts",
+    "line": 54,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/repos/folder-workspace-handlers.ts",
+    "line": 100,
+    "method": "handle",
+    "channel": "'folderWorkspaces:delete'",
+    "domain": "folderWorkspaces"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/browser-hosting/runtime-environment-browser-client-host-handler.ts",
+    "line": 13,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-pr-refresh-handlers.ts",
+    "line": 74,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-pr-refresh-handlers.ts",
+    "line": 150,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-pr-refresh-handlers.ts",
+    "line": 171,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-pr-refresh-handlers.ts",
+    "line": 190,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/repos/repo-folder-picker-handlers.ts",
+    "line": 35,
+    "method": "handle",
+    "channel": "'repos:pickFolder'",
+    "domain": "repos"
+  },
+  {
+    "file": "src/main/ipc/repos/repo-folder-picker-handlers.ts",
+    "line": 46,
+    "method": "handle",
+    "channel": "'repos:pickFolders'",
+    "domain": "repos"
+  },
+  {
+    "file": "src/main/ipc/repos/repo-folder-picker-handlers.ts",
+    "line": 58,
+    "method": "handle",
+    "channel": "'repos:pickDirectory'",
+    "domain": "repos"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/port-forwarding/runtime-environment-port-forward-handlers.ts",
+    "line": 87,
+    "method": "handle",
+    "channel": "'runtimeEnvironments:listPortForwards'",
+    "domain": "runtimeEnvironments"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/port-forwarding/runtime-environment-port-forward-handlers.ts",
+    "line": 88,
+    "method": "handle",
+    "channel": "'runtimeEnvironments:addPortForward'",
+    "domain": "runtimeEnvironments"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/port-forwarding/runtime-environment-port-forward-handlers.ts",
+    "line": 91,
+    "method": "handle",
+    "channel": "'runtimeEnvironments:updatePortForward'",
+    "domain": "runtimeEnvironments"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/port-forwarding/runtime-environment-port-forward-handlers.ts",
+    "line": 94,
+    "method": "handle",
+    "channel": "'runtimeEnvironments:removePortForward'",
+    "domain": "runtimeEnvironments"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/port-forwarding/runtime-environment-port-forward-handlers.ts",
+    "line": 97,
+    "method": "handle",
+    "channel": "'runtimeEnvironments:ensurePortForward'",
+    "domain": "runtimeEnvironments"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/port-forwarding/runtime-environment-port-forward-handlers.ts",
+    "line": 102,
+    "method": "handle",
+    "channel": "'runtimeEnvironments:takeRestoredPortForwardMoves'",
+    "domain": "runtimeEnvironments"
+  },
+  {
+    "file": "src/main/ipc/repos/nested-repo-import-handler.ts",
+    "line": 41,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/repos/repo-catalog-handlers.ts",
+    "line": 42,
+    "method": "handle",
+    "channel": "'repos:list'",
+    "domain": "repos"
+  },
+  {
+    "file": "src/main/ipc/repos/repo-catalog-handlers.ts",
+    "line": 50,
+    "method": "handle",
+    "channel": "'repos:listWslMoved'",
+    "domain": "repos"
+  },
+  {
+    "file": "src/main/ipc/repos/repo-catalog-handlers.ts",
+    "line": 55,
+    "method": "handle",
+    "channel": "'repos:listHostCatalogSnapshots'",
+    "domain": "repos"
+  },
+  {
+    "file": "src/main/ipc/repos/repo-catalog-handlers.ts",
+    "line": 64,
+    "method": "handle",
+    "channel": "'projects:list'",
+    "domain": "projects"
+  },
+  {
+    "file": "src/main/ipc/repos/repo-catalog-handlers.ts",
+    "line": 69,
+    "method": "handle",
+    "channel": "'projects:update'",
+    "domain": "projects"
+  },
+  {
+    "file": "src/main/ipc/repos/repo-catalog-handlers.ts",
+    "line": 80,
+    "method": "handle",
+    "channel": "'projectHostSetups:list'",
+    "domain": "projectHostSetups"
+  },
+  {
+    "file": "src/main/ipc/repos/repo-catalog-handlers.ts",
+    "line": 85,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/repos/repo-catalog-handlers.ts",
+    "line": 99,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/repos/repo-catalog-handlers.ts",
+    "line": 120,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/repos/sparse-preset-handlers.ts",
+    "line": 16,
+    "method": "handle",
+    "channel": "'sparsePresets:list'",
+    "domain": "sparsePresets"
+  },
+  {
+    "file": "src/main/ipc/repos/sparse-preset-handlers.ts",
+    "line": 20,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/repos/sparse-preset-handlers.ts",
+    "line": 60,
+    "method": "handle",
+    "channel": "'sparsePresets:remove'",
+    "domain": "sparsePresets"
+  },
+  {
+    "file": "src/main/ipc/repos/repo-update-handler.ts",
+    "line": 35,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/repos/project-group-handlers.ts",
+    "line": 34,
+    "method": "handle",
+    "channel": "'projectGroups:checkHooks'",
+    "domain": "projectGroups"
+  },
+  {
+    "file": "src/main/ipc/repos/project-group-handlers.ts",
+    "line": 42,
+    "method": "handle",
+    "channel": "'projectGroups:list'",
+    "domain": "projectGroups"
+  },
+  {
+    "file": "src/main/ipc/repos/project-group-handlers.ts",
+    "line": 44,
+    "method": "handle",
+    "channel": "'projectGroups:create'",
+    "domain": "projectGroups"
+  },
+  {
+    "file": "src/main/ipc/repos/project-group-handlers.ts",
+    "line": 61,
+    "method": "handle",
+    "channel": "'projectGroups:update'",
+    "domain": "projectGroups"
+  },
+  {
+    "file": "src/main/ipc/repos/project-group-handlers.ts",
+    "line": 74,
+    "method": "handle",
+    "channel": "'projectGroups:updateMany'",
+    "domain": "projectGroups"
+  },
+  {
+    "file": "src/main/ipc/repos/project-group-handlers.ts",
+    "line": 87,
+    "method": "handle",
+    "channel": "'projectGroups:delete'",
+    "domain": "projectGroups"
+  },
+  {
+    "file": "src/main/ipc/repos/project-group-handlers.ts",
+    "line": 100,
+    "method": "handle",
+    "channel": "'projectGroups:moveProject'",
+    "domain": "projectGroups"
+  },
+  {
+    "file": "src/main/ipc/repos/project-group-handlers.ts",
+    "line": 122,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/repos/project-group-handlers.ts",
+    "line": 134,
+    "method": "handle",
+    "channel": "'projectGroups:cancelNestedScan'",
+    "domain": "projectGroups"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-pr-mutation-handlers.ts",
+    "line": 34,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-pr-mutation-handlers.ts",
+    "line": 54,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-pr-mutation-handlers.ts",
+    "line": 80,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-pr-mutation-handlers.ts",
+    "line": 106,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-pr-mutation-handlers.ts",
+    "line": 137,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-pr-mutation-handlers.ts",
+    "line": 166,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-pr-mutation-handlers.ts",
+    "line": 195,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/github-pr-mutation-handlers.ts",
+    "line": 219,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-ci-job-handlers.ts",
+    "line": 15,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/source-control/gitlab-ci-job-handlers.ts",
+    "line": 38,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/settings/settings-import-handlers.ts",
+    "line": 9,
+    "method": "handle",
+    "channel": "'settings:previewGhosttyImport'",
+    "domain": "settings"
+  },
+  {
+    "file": "src/main/ipc/settings/settings-import-handlers.ts",
+    "line": 12,
+    "method": "handle",
+    "channel": "'settings:previewKittyImport'",
+    "domain": "settings"
+  },
+  {
+    "file": "src/main/ipc/settings/settings-import-handlers.ts",
+    "line": 15,
+    "method": "handle",
+    "channel": "'settings:previewWarpThemeImport'",
+    "domain": "settings"
+  },
+  {
+    "file": "src/main/ipc/settings/settings.ts",
+    "line": 70,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/settings/settings.ts",
+    "line": 93,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/settings/settings.ts",
+    "line": 98,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/settings/settings.ts",
+    "line": 112,
+    "method": "on",
+    "channel": "'settings:get-sync'",
+    "domain": "settings"
+  },
+  {
+    "file": "src/main/ipc/settings/settings.ts",
+    "line": 116,
+    "method": "handle",
+    "channel": "'settings:set'",
+    "domain": "settings"
+  },
+  {
+    "file": "src/main/ipc/settings/settings.ts",
+    "line": 295,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/settings/settings.ts",
+    "line": 312,
+    "method": "handle",
+    "channel": "'settings:listFonts'",
+    "domain": "settings"
+  },
+  {
+    "file": "src/main/ipc/settings/settings.ts",
+    "line": 316,
+    "method": "handle",
+    "channel": "'cache:getGitHub'",
+    "domain": "cache"
+  },
+  {
+    "file": "src/main/ipc/settings/settings.ts",
+    "line": 320,
+    "method": "handle",
+    "channel": "'cache:setGitHub'",
+    "domain": "cache"
+  },
+  {
+    "file": "src/main/ipc/accounts/claude-accounts.ts",
+    "line": 19,
+    "method": "handle",
+    "channel": "'claudeAccounts:list'",
+    "domain": "claudeAccounts"
+  },
+  {
+    "file": "src/main/ipc/accounts/claude-accounts.ts",
+    "line": 20,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/accounts/claude-accounts.ts",
+    "line": 25,
+    "method": "handle",
+    "channel": "'claudeAccounts:cancelPendingLogin'",
+    "domain": "claudeAccounts"
+  },
+  {
+    "file": "src/main/ipc/accounts/claude-accounts.ts",
+    "line": 26,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/accounts/claude-accounts.ts",
+    "line": 31,
+    "method": "handle",
+    "channel": "'claudeAccounts:waitForSignInLink'",
+    "domain": "claudeAccounts"
+  },
+  {
+    "file": "src/main/ipc/accounts/claude-accounts.ts",
+    "line": 32,
+    "method": "handle",
+    "channel": "'claudeAccounts:remove'",
+    "domain": "claudeAccounts"
+  },
+  {
+    "file": "src/main/ipc/accounts/claude-accounts.ts",
+    "line": 35,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/accounts/claude-accounts.ts",
+    "line": 40,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/accounts/claude-accounts.ts",
+    "line": 47,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/accounts/zcode-plan-credentials.ts",
+    "line": 10,
+    "method": "handle",
+    "channel": "'zcodePlanCredentials:getStatus'",
+    "domain": "zcodePlanCredentials"
+  },
+  {
+    "file": "src/main/ipc/accounts/zcode-plan-credentials.ts",
+    "line": 11,
+    "method": "handle",
+    "channel": "'zcodePlanCredentials:saveApiKey'",
+    "domain": "zcodePlanCredentials"
+  },
+  {
+    "file": "src/main/ipc/accounts/zcode-plan-credentials.ts",
+    "line": 14,
+    "method": "handle",
+    "channel": "'zcodePlanCredentials:clearApiKey'",
+    "domain": "zcodePlanCredentials"
+  },
+  {
+    "file": "src/main/ipc/agent-attachments/agent-session-attachment-upload-ipc.ts",
+    "line": 11,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/connectivity/runtime-environment-connectivity-handlers.ts",
+    "line": 62,
+    "method": "handle",
+    "channel": "'runtimeEnvironments:desktopCreatedChatIds'",
+    "domain": "runtimeEnvironments"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/connectivity/runtime-environment-connectivity-handlers.ts",
+    "line": 65,
+    "method": "handle",
+    "channel": "'runtimeEnvironments:getStatusSnapshots'",
+    "domain": "runtimeEnvironments"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/connectivity/runtime-environment-connectivity-handlers.ts",
+    "line": 68,
+    "method": "handle",
+    "channel": "'runtimeEnvironments:list'",
+    "domain": "runtimeEnvironments"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/connectivity/runtime-environment-connectivity-handlers.ts",
+    "line": 75,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/connectivity/runtime-environment-connectivity-handlers.ts",
+    "line": 87,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/connectivity/runtime-environment-connectivity-handlers.ts",
+    "line": 101,
+    "method": "handle",
+    "channel": "'runtimeEnvironments:resolve'",
+    "domain": "runtimeEnvironments"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/connectivity/runtime-environment-connectivity-handlers.ts",
+    "line": 105,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/connectivity/runtime-environment-connectivity-handlers.ts",
+    "line": 120,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/connectivity/runtime-environment-connectivity-handlers.ts",
+    "line": 149,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/connectivity/runtime-environment-connectivity-handlers.ts",
+    "line": 183,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/accounts/codex-config-sync.ts",
+    "line": 15,
+    "method": "handle",
+    "channel": "'codexConfigSync:status'",
+    "domain": "codexConfigSync"
+  },
+  {
+    "file": "src/main/ipc/accounts/opencode-go-credentials.ts",
+    "line": 33,
+    "method": "handle",
+    "channel": "'opencodeGoCredentials:getStatus'",
+    "domain": "opencodeGoCredentials"
+  },
+  {
+    "file": "src/main/ipc/accounts/opencode-go-credentials.ts",
+    "line": 34,
+    "method": "handle",
+    "channel": "'opencodeGoCredentials:saveApiKey'",
+    "domain": "opencodeGoCredentials"
+  },
+  {
+    "file": "src/main/ipc/accounts/opencode-go-credentials.ts",
+    "line": 42,
+    "method": "handle",
+    "channel": "'opencodeGoCredentials:clearApiKey'",
+    "domain": "opencodeGoCredentials"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/connectivity/runtime-environment-remove-handler.ts",
+    "line": 37,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/accounts/cursor-accounts.ts",
+    "line": 5,
+    "method": "handle",
+    "channel": "'cursorAccounts:getStatus'",
+    "domain": "cursorAccounts"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/connectivity/runtime-ssh-access-handlers.ts",
+    "line": 16,
+    "method": "handle",
+    "channel": "'runtimeEnvironments:linkSshAccess'",
+    "domain": "runtimeEnvironments"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/connectivity/runtime-ssh-access-handlers.ts",
+    "line": 31,
+    "method": "handle",
+    "channel": "'runtimeEnvironments:unlinkSshAccess'",
+    "domain": "runtimeEnvironments"
+  },
+  {
+    "file": "src/main/ipc/accounts/grok-accounts.ts",
+    "line": 5,
+    "method": "handle",
+    "channel": "'grokAccounts:getStatus'",
+    "domain": "grokAccounts"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/connectivity/runtime-environment-recovery-handler.ts",
+    "line": 9,
+    "method": "handle",
+    "channel": "RETRY_CONNECTIONS_NOW_CHANNEL",
+    "domain": "RETRY_CONNECTIONS_NOW_CHANNEL"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/subscriptions/runtime-environment-binary-payload.ts",
+    "line": 23,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/subscriptions/runtime-environment-binary-payload.ts",
+    "line": 40,
+    "method": "on",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/automations.ts",
+    "line": 61,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/automations.ts",
+    "line": 69,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/automations.ts",
+    "line": 75,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/automations.ts",
+    "line": 81,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/subscriptions/runtime-environment-subscription-handlers.ts",
+    "line": 13,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/pairing/runtime-environment-repair-handler.ts",
+    "line": 13,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/cli.ts",
+    "line": 114,
+    "method": "handle",
+    "channel": "'cli:getInstallStatus'",
+    "domain": "cli"
+  },
+  {
+    "file": "src/main/ipc/cli.ts",
+    "line": 152,
+    "method": "handle",
+    "channel": "'cli:install'",
+    "domain": "cli"
+  },
+  {
+    "file": "src/main/ipc/cli.ts",
+    "line": 157,
+    "method": "handle",
+    "channel": "'cli:remove'",
+    "domain": "cli"
+  },
+  {
+    "file": "src/main/ipc/cli.ts",
+    "line": 159,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/cli.ts",
+    "line": 187,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/cli.ts",
+    "line": 204,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/accounts/codex-accounts.ts",
+    "line": 18,
+    "method": "handle",
+    "channel": "'codexAccounts:listStalePanes'",
+    "domain": "codexAccounts"
+  },
+  {
+    "file": "src/main/ipc/accounts/codex-accounts.ts",
+    "line": 28,
+    "method": "handle",
+    "channel": "'codexAccounts:listRecordedPaneLanes'",
+    "domain": "codexAccounts"
+  },
+  {
+    "file": "src/main/ipc/accounts/codex-accounts.ts",
+    "line": 36,
+    "method": "handle",
+    "channel": "'codexAccounts:forgetStalePanes'",
+    "domain": "codexAccounts"
+  },
+  {
+    "file": "src/main/ipc/accounts/codex-accounts.ts",
+    "line": 42,
+    "method": "handle",
+    "channel": "'codexAccounts:list'",
+    "domain": "codexAccounts"
+  },
+  {
+    "file": "src/main/ipc/accounts/codex-accounts.ts",
+    "line": 43,
+    "method": "handle",
+    "channel": "'codexAccounts:add'",
+    "domain": "codexAccounts"
+  },
+  {
+    "file": "src/main/ipc/accounts/codex-accounts.ts",
+    "line": 46,
+    "method": "handle",
+    "channel": "'codexAccounts:cancelPendingLogin'",
+    "domain": "codexAccounts"
+  },
+  {
+    "file": "src/main/ipc/accounts/codex-accounts.ts",
+    "line": 47,
+    "method": "handle",
+    "channel": "'codexAccounts:pendingLoginUrl'",
+    "domain": "codexAccounts"
+  },
+  {
+    "file": "src/main/ipc/accounts/codex-accounts.ts",
+    "line": 51,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/accounts/codex-accounts.ts",
+    "line": 58,
+    "method": "handle",
+    "channel": "'codexAccounts:remove'",
+    "domain": "codexAccounts"
+  },
+  {
+    "file": "src/main/ipc/accounts/codex-accounts.ts",
+    "line": 61,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/accounts/codex-accounts.ts",
+    "line": 66,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/native-chat.ts",
+    "line": 311,
+    "method": "handle",
+    "channel": "'nativeChat:readSession'",
+    "domain": "nativeChat"
+  },
+  {
+    "file": "src/main/ipc/native-chat.ts",
+    "line": 314,
+    "method": "on",
+    "channel": "'nativeChat:subscribe'",
+    "domain": "nativeChat"
+  },
+  {
+    "file": "src/main/ipc/native-chat.ts",
+    "line": 317,
+    "method": "on",
+    "channel": "'nativeChat:unsubscribe'",
+    "domain": "nativeChat"
+  },
+  {
+    "file": "src/main/ipc/native-chat.ts",
+    "line": 321,
+    "method": "handle",
+    "channel": "'nativeChat:conversationNameFailureOutput'",
+    "domain": "nativeChat"
+  },
+  {
+    "file": "src/main/ipc/accounts/minimax-credentials.ts",
+    "line": 12,
+    "method": "handle",
+    "channel": "'minimaxCredentials:getStatus'",
+    "domain": "minimaxCredentials"
+  },
+  {
+    "file": "src/main/ipc/accounts/minimax-credentials.ts",
+    "line": 13,
+    "method": "handle",
+    "channel": "'minimaxCredentials:saveCookie'",
+    "domain": "minimaxCredentials"
+  },
+  {
+    "file": "src/main/ipc/accounts/minimax-credentials.ts",
+    "line": 16,
+    "method": "handle",
+    "channel": "'minimaxCredentials:clearCookie'",
+    "domain": "minimaxCredentials"
+  },
+  {
+    "file": "src/main/ipc/accounts/minimax-credentials.ts",
+    "line": 19,
+    "method": "handle",
+    "channel": "'minimaxCredentials:saveApiKey'",
+    "domain": "minimaxCredentials"
+  },
+  {
+    "file": "src/main/ipc/accounts/minimax-credentials.ts",
+    "line": 22,
+    "method": "handle",
+    "channel": "'minimaxCredentials:clearApiKey'",
+    "domain": "minimaxCredentials"
+  },
+  {
+    "file": "src/main/ipc/linear/issue-handlers.ts",
+    "line": 15,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/linear/issue-handlers.ts",
+    "line": 29,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/linear/issue-handlers.ts",
+    "line": 55,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/linear/issue-handlers.ts",
+    "line": 108,
+    "method": "handle",
+    "channel": "'linear:getIssue'",
+    "domain": "linear"
+  },
+  {
+    "file": "src/main/ipc/linear/issue-handlers.ts",
+    "line": 115,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/linear/issue-handlers.ts",
+    "line": 165,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/linear/issue-handlers.ts",
+    "line": 182,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/agent-hooks/agent-pane-authority-ipc.ts",
+    "line": 19,
+    "method": "on",
+    "channel": "'agentStatus:restorePaneAuthority'",
+    "domain": "agentStatus"
+  },
+  {
+    "file": "src/main/ipc/agent-hooks/agent-pane-authority-ipc.ts",
+    "line": 29,
+    "method": "on",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/agent-hooks/agent-pane-authority-ipc.ts",
+    "line": 49,
+    "method": "on",
+    "channel": "'agentStatus:transferPaneAuthority'",
+    "domain": "agentStatus"
+  },
+  {
+    "file": "src/main/ipc/linear/register-handlers.ts",
+    "line": 17,
+    "method": "handle",
+    "channel": "'linear:connect'",
+    "domain": "linear"
+  },
+  {
+    "file": "src/main/ipc/linear/register-handlers.ts",
+    "line": 28,
+    "method": "handle",
+    "channel": "'linear:disconnect'",
+    "domain": "linear"
+  },
+  {
+    "file": "src/main/ipc/linear/register-handlers.ts",
+    "line": 33,
+    "method": "handle",
+    "channel": "'linear:selectWorkspace'",
+    "domain": "linear"
+  },
+  {
+    "file": "src/main/ipc/linear/register-handlers.ts",
+    "line": 41,
+    "method": "handle",
+    "channel": "'linear:status'",
+    "domain": "linear"
+  },
+  {
+    "file": "src/main/ipc/linear/register-handlers.ts",
+    "line": 45,
+    "method": "handle",
+    "channel": "'linear:testConnection'",
+    "domain": "linear"
+  },
+  {
+    "file": "src/main/ipc/agent-hooks/agent-hooks.ts",
+    "line": 44,
+    "method": "handle",
+    "channel": "'agentStatus:getSnapshot'",
+    "domain": "agentStatus"
+  },
+  {
+    "file": "src/main/ipc/agent-hooks/agent-hooks.ts",
+    "line": 54,
+    "method": "handle",
+    "channel": "'agentStatus:inferInterrupt'",
+    "domain": "agentStatus"
+  },
+  {
+    "file": "src/main/ipc/agent-hooks/agent-hooks.ts",
+    "line": 60,
+    "method": "handle",
+    "channel": "'agentStatus:inferQuestionAnswered'",
+    "domain": "agentStatus"
+  },
+  {
+    "file": "src/main/ipc/agent-hooks/agent-hooks.ts",
+    "line": 66,
+    "method": "handle",
+    "channel": "'agentStatus:hasVerifiableAgentProcess'",
+    "domain": "agentStatus"
+  },
+  {
+    "file": "src/main/ipc/agent-hooks/agent-hooks.ts",
+    "line": 70,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/agent-hooks/agent-hooks.ts",
+    "line": 74,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/linear/project-handlers.ts",
+    "line": 19,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/linear/project-handlers.ts",
+    "line": 40,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/linear/project-handlers.ts",
+    "line": 106,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/linear/project-handlers.ts",
+    "line": 120,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/agent-hooks/agent-status-row-teardown-ipc.ts",
+    "line": 23,
+    "method": "on",
+    "channel": "'agentStatus:drop'",
+    "domain": "agentStatus"
+  },
+  {
+    "file": "src/main/ipc/agent-hooks/agent-status-row-teardown-ipc.ts",
+    "line": 39,
+    "method": "on",
+    "channel": "'agentStatus:dropPersisted'",
+    "domain": "agentStatus"
+  },
+  {
+    "file": "src/main/ipc/agent-hooks/agent-status-row-teardown-ipc.ts",
+    "line": 52,
+    "method": "on",
+    "channel": "'agentStatus:dropPersistedBatch'",
+    "domain": "agentStatus"
+  },
+  {
+    "file": "src/main/ipc/agent-hooks/agent-status-row-teardown-ipc.ts",
+    "line": 89,
+    "method": "on",
+    "channel": "'agentStatus:reconcileEndedProcess'",
+    "domain": "agentStatus"
+  },
+  {
+    "file": "src/main/ipc/agent-hooks/agent-status-row-teardown-ipc.ts",
+    "line": 102,
+    "method": "on",
+    "channel": "'agentStatus:dropByTabPrefix'",
+    "domain": "agentStatus"
+  },
+  {
+    "file": "src/main/ipc/linear/team-handlers.ts",
+    "line": 12,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/linear/team-handlers.ts",
+    "line": 19,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/linear/team-handlers.ts",
+    "line": 29,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/linear/team-handlers.ts",
+    "line": 39,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/linear/custom-view-handlers.ts",
+    "line": 18,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/linear/custom-view-handlers.ts",
+    "line": 39,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/linear/custom-view-handlers.ts",
+    "line": 62,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/linear/custom-view-handlers.ts",
+    "line": 81,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/session.ts",
+    "line": 49,
+    "method": "handle",
+    "channel": "'session:get'",
+    "domain": "session"
+  },
+  {
+    "file": "src/main/ipc/session.ts",
+    "line": 54,
+    "method": "handle",
+    "channel": "'session:list-host-ids'",
+    "domain": "session"
+  },
+  {
+    "file": "src/main/ipc/session.ts",
+    "line": 86,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/session.ts",
+    "line": 154,
+    "method": "handle",
+    "channel": "'session:patch'",
+    "domain": "session"
+  },
+  {
+    "file": "src/main/ipc/session.ts",
+    "line": 159,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/session.ts",
+    "line": 187,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/session.ts",
+    "line": 207,
+    "method": "handle",
+    "channel": "'session:flush'",
+    "domain": "session"
+  },
+  {
+    "file": "src/main/ipc/session.ts",
+    "line": 212,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/watchers/filesystem-watcher-handlers.ts",
+    "line": 11,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/watchers/filesystem-watcher-handlers.ts",
+    "line": 29,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/jira/issue-summary-generation.ts",
+    "line": 18,
+    "method": "handle",
+    "channel": "'jira:generateIssueSummary'",
+    "domain": "jira"
+  },
+  {
+    "file": "src/main/ipc/jira/issue-summary-generation.ts",
+    "line": 36,
+    "method": "handle",
+    "channel": "'jira:cancelGenerateIssueSummary'",
+    "domain": "jira"
+  },
+  {
+    "file": "src/main/ipc/filesystem/git-remote/compare-handlers.ts",
+    "line": 20,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/git-remote/compare-handlers.ts",
+    "line": 48,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/jira/register-handlers.ts",
+    "line": 37,
+    "method": "handle",
+    "channel": "'jira:connect'",
+    "domain": "jira"
+  },
+  {
+    "file": "src/main/ipc/jira/register-handlers.ts",
+    "line": 60,
+    "method": "handle",
+    "channel": "'jira:disconnect'",
+    "domain": "jira"
+  },
+  {
+    "file": "src/main/ipc/jira/register-handlers.ts",
+    "line": 65,
+    "method": "handle",
+    "channel": "'jira:selectSite'",
+    "domain": "jira"
+  },
+  {
+    "file": "src/main/ipc/jira/register-handlers.ts",
+    "line": 73,
+    "method": "handle",
+    "channel": "'jira:status'",
+    "domain": "jira"
+  },
+  {
+    "file": "src/main/ipc/jira/register-handlers.ts",
+    "line": 75,
+    "method": "handle",
+    "channel": "'jira:readStatus'",
+    "domain": "jira"
+  },
+  {
+    "file": "src/main/ipc/jira/register-handlers.ts",
+    "line": 77,
+    "method": "handle",
+    "channel": "'jira:testConnection'",
+    "domain": "jira"
+  },
+  {
+    "file": "src/main/ipc/jira/register-handlers.ts",
+    "line": 81,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/jira/register-handlers.ts",
+    "line": 101,
+    "method": "handle",
+    "channel": "'jira:cancelSearchIssues'",
+    "domain": "jira"
+  },
+  {
+    "file": "src/main/ipc/jira/register-handlers.ts",
+    "line": 105,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/jira/register-handlers.ts",
+    "line": 129,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/jira/register-handlers.ts",
+    "line": 144,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/jira/register-handlers.ts",
+    "line": 161,
+    "method": "handle",
+    "channel": "'jira:cancelIssueSummary'",
+    "domain": "jira"
+  },
+  {
+    "file": "src/main/ipc/jira/register-handlers.ts",
+    "line": 165,
+    "method": "handle",
+    "channel": "'jira:createIssue'",
+    "domain": "jira"
+  },
+  {
+    "file": "src/main/ipc/jira/register-handlers.ts",
+    "line": 189,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/jira/register-handlers.ts",
+    "line": 203,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/jira/register-handlers.ts",
+    "line": 216,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/jira/register-handlers.ts",
+    "line": 233,
+    "method": "handle",
+    "channel": "'jira:listFavouriteFilters'",
+    "domain": "jira"
+  },
+  {
+    "file": "src/main/ipc/jira/register-handlers.ts",
+    "line": 239,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/jira/register-handlers.ts",
+    "line": 253,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/git-remote/branch-mutation-handlers.ts",
+    "line": 20,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/git-remote/branch-mutation-handlers.ts",
+    "line": 66,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/git-remote/branch-mutation-handlers.ts",
+    "line": 107,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/git-remote/branch-mutation-handlers.ts",
+    "line": 148,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/jira/user-search.ts",
+    "line": 13,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/jira/user-search.ts",
+    "line": 27,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/jira/user-search.ts",
+    "line": 41,
+    "method": "handle",
+    "channel": "'jira:searchUsers'",
+    "domain": "jira"
+  },
+  {
+    "file": "src/main/ipc/filesystem/git-remote/sync-handlers.ts",
+    "line": 28,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/git-remote/sync-handlers.ts",
+    "line": 48,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/git-remote/sync-handlers.ts",
+    "line": 89,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/jira/project-metadata.ts",
+    "line": 13,
+    "method": "handle",
+    "channel": "'jira:listProjects'",
+    "domain": "jira"
+  },
+  {
+    "file": "src/main/ipc/jira/project-metadata.ts",
+    "line": 17,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/jira/project-metadata.ts",
+    "line": 27,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/jira/project-metadata.ts",
+    "line": 44,
+    "method": "handle",
+    "channel": "'jira:listPriorities'",
+    "domain": "jira"
+  },
+  {
+    "file": "src/main/ipc/filesystem/downloads/filesystem-download-handlers.ts",
+    "line": 28,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/downloads/filesystem-download-handlers.ts",
+    "line": 37,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/downloads/filesystem-download-handlers.ts",
+    "line": 46,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/downloads/filesystem-download-handlers.ts",
+    "line": 85,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/downloads/filesystem-download-handlers.ts",
+    "line": 158,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/downloads/filesystem-download-handlers.ts",
+    "line": 175,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/downloads/filesystem-download-handlers.ts",
+    "line": 203,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-url-handlers.ts",
+    "line": 13,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-url-handlers.ts",
+    "line": 38,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-diff-handlers.ts",
+    "line": 16,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-diff-handlers.ts",
+    "line": 57,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-status-handlers.ts",
+    "line": 53,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-status-handlers.ts",
+    "line": 120,
+    "method": "handle",
+    "channel": "'git:cancelStatus'",
+    "domain": "git"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-status-handlers.ts",
+    "line": 124,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-status-handlers.ts",
+    "line": 131,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-status-handlers.ts",
+    "line": 157,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-status-handlers.ts",
+    "line": 178,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-status-handlers.ts",
+    "line": 186,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-status-handlers.ts",
+    "line": 195,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-status-handlers.ts",
+    "line": 214,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-status-handlers.ts",
+    "line": 231,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-status-handlers.ts",
+    "line": 245,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-status-handlers.ts",
+    "line": 259,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-commit-generation-handlers.ts",
+    "line": 37,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-commit-generation-handlers.ts",
+    "line": 130,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ssh/plain-ssh-terminal-handlers.ts",
+    "line": 85,
+    "method": "on",
+    "channel": "write",
+    "domain": "write"
+  },
+  {
+    "file": "src/main/ipc/ssh/plain-ssh-terminal-handlers.ts",
+    "line": 88,
+    "method": "on",
+    "channel": "resize",
+    "domain": "resize"
+  },
+  {
+    "file": "src/main/ipc/ssh/plain-ssh-terminal-handlers.ts",
+    "line": 91,
+    "method": "on",
+    "channel": "close",
+    "domain": "close"
+  },
+  {
+    "file": "src/main/ipc/ssh/plain-ssh-terminal-handlers.ts",
+    "line": 94,
+    "method": "on",
+    "channel": "ack",
+    "domain": "ack"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-at-risk-local-files-handlers.ts",
+    "line": 16,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-at-risk-local-files-handlers.ts",
+    "line": 48,
+    "method": "handle",
+    "channel": "'git:cancelAtRiskLocalFiles'",
+    "domain": "git"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-history-handlers.ts",
+    "line": 16,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-history-handlers.ts",
+    "line": 29,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-history-handlers.ts",
+    "line": 59,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ssh/ssh.ts",
+    "line": 48,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ssh/ssh.ts",
+    "line": 57,
+    "method": "handle",
+    "channel": "channel",
+    "domain": "channel"
+  },
+  {
+    "file": "src/main/ipc/ssh/ssh.ts",
+    "line": 80,
+    "method": "handle",
+    "channel": "channel",
+    "domain": "channel"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-commit-handlers.ts",
+    "line": 14,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-commit-handlers.ts",
+    "line": 30,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-commit-handlers.ts",
+    "line": 54,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-commit-handlers.ts",
+    "line": 71,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-commit-handlers.ts",
+    "line": 94,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/ssh/ssh-browse.ts",
+    "line": 13,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-index-handlers.ts",
+    "line": 32,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-index-handlers.ts",
+    "line": 50,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-index-handlers.ts",
+    "line": 79,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-index-handlers.ts",
+    "line": 97,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-index-handlers.ts",
+    "line": 115,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-index-handlers.ts",
+    "line": 136,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-index-handlers.ts",
+    "line": 167,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-pull-request-generation-handlers.ts",
+    "line": 37,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-pull-request-generation-handlers.ts",
+    "line": 157,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-rebase-handlers.ts",
+    "line": 17,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-rebase-handlers.ts",
+    "line": 48,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/telemetry.ts",
+    "line": 80,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/telemetry.ts",
+    "line": 88,
+    "method": "handle",
+    "channel": "'telemetry:track'",
+    "domain": "telemetry"
+  },
+  {
+    "file": "src/main/ipc/telemetry.ts",
+    "line": 121,
+    "method": "handle",
+    "channel": "'telemetry:setOptIn'",
+    "domain": "telemetry"
+  },
+  {
+    "file": "src/main/ipc/telemetry.ts",
+    "line": 143,
+    "method": "handle",
+    "channel": "'telemetry:getConsentState'",
+    "domain": "telemetry"
+  },
+  {
+    "file": "src/main/ipc/telemetry.ts",
+    "line": 151,
+    "method": "handle",
+    "channel": "'telemetry:acknowledgeBanner'",
+    "domain": "telemetry"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/managed-orcad/orcad-runtime-maintenance-handlers.ts",
+    "line": 15,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/managed-orcad/orcad-runtime-maintenance-handlers.ts",
+    "line": 41,
+    "method": "handle",
+    "channel": "'runtimeEnvironments:rollbackOrcad'",
+    "domain": "runtimeEnvironments"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/managed-orcad/orcad-runtime-maintenance-handlers.ts",
+    "line": 44,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/managed-orcad/orcad-runtime-maintenance-handlers.ts",
+    "line": 49,
+    "method": "handle",
+    "channel": "'runtimeEnvironments:restartOrcad'",
+    "domain": "runtimeEnvironments"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/managed-orcad/orcad-runtime-maintenance-handlers.ts",
+    "line": 52,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/managed-orcad/orcad-runtime-maintenance-handlers.ts",
+    "line": 64,
+    "method": "handle",
+    "channel": "'runtimeEnvironments:stopOrcad'",
+    "domain": "runtimeEnvironments"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/managed-orcad/orcad-runtime-maintenance-handlers.ts",
+    "line": 67,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/managed-orcad/orcad-runtime-maintenance-handlers.ts",
+    "line": 72,
+    "method": "handle",
+    "channel": "'runtimeEnvironments:forgetOrcad'",
+    "domain": "runtimeEnvironments"
+  },
+  {
+    "file": "src/main/ipc/filesystem/source-control/filesystem-git-model-discovery-handlers.ts",
+    "line": 19,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/managed-orcad/orcad-leave-behind-handlers.ts",
+    "line": 7,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/desktop-browser-bridge-host-control.ts",
+    "line": 86,
+    "method": "handle",
+    "channel": "DESKTOP_BROWSER_BRIDGE_HOST_STOP_CHANNEL",
+    "domain": "DESKTOP_BROWSER_BRIDGE_HOST_STOP_CHANNEL"
+  },
+  {
+    "file": "src/main/ipc/browser/desktop-browser-bridge-host-control.ts",
+    "line": 91,
+    "method": "handle",
+    "channel": "DESKTOP_BROWSER_BRIDGE_HOST_DISALLOW_CHANNEL",
+    "domain": "DESKTOP_BROWSER_BRIDGE_HOST_DISALLOW_CHANNEL"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-cookie-clear-ipc.ts",
+    "line": 26,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-cookie-clear-ipc.ts",
+    "line": 38,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-cookie-clear-ipc.ts",
+    "line": 54,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-extensions.ts",
+    "line": 47,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-extensions.ts",
+    "line": 57,
+    "method": "handle",
+    "channel": "'browserExtensions:setEnabled'",
+    "domain": "browserExtensions"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-extensions.ts",
+    "line": 65,
+    "method": "handle",
+    "channel": "'browserExtensions:remove'",
+    "domain": "browserExtensions"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-extensions.ts",
+    "line": 72,
+    "method": "handle",
+    "channel": "'browserExtensions:loadUnpacked'",
+    "domain": "browserExtensions"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-extensions.ts",
+    "line": 79,
+    "method": "handle",
+    "channel": "'browserExtensions:reload'",
+    "domain": "browserExtensions"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-extensions.ts",
+    "line": 86,
+    "method": "handle",
+    "channel": "'browserExtensions:openOptions'",
+    "domain": "browserExtensions"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-extensions.ts",
+    "line": 93,
+    "method": "handle",
+    "channel": "'browserExtensions:reviewUpdate'",
+    "domain": "browserExtensions"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/managed-orcad/orcad-delta-move-handlers.ts",
+    "line": 26,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/managed-orcad/orcad-delta-move-handlers.ts",
+    "line": 35,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/managed-orcad/orcad-delta-move-handlers.ts",
+    "line": 77,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/managed-orcad/orcad-runtime-conversion-handlers.ts",
+    "line": 12,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/managed-orcad/orcad-runtime-conversion-handlers.ts",
+    "line": 25,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-grab-ipc.ts",
+    "line": 66,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-grab-ipc.ts",
+    "line": 106,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-grab-ipc.ts",
+    "line": 126,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-grab-ipc.ts",
+    "line": 150,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-grab-ipc.ts",
+    "line": 164,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-grab-ipc.ts",
+    "line": 187,
+    "method": "handle",
+    "channel": "'browser:cancelGrab'",
+    "domain": "browser"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-grab-ipc.ts",
+    "line": 199,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-grab-ipc.ts",
+    "line": 229,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/managed-orcad/orcad-runtime-lifecycle-handlers.ts",
+    "line": 9,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/runtime-environments/managed-orcad/orcad-runtime-lifecycle-handlers.ts",
+    "line": 18,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser.ts",
+    "line": 123,
+    "method": "handle",
+    "channel": "'browser:registerGuest'",
+    "domain": "browser"
+  },
+  {
+    "file": "src/main/ipc/browser/browser.ts",
+    "line": 127,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser.ts",
+    "line": 152,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser.ts",
+    "line": 190,
+    "method": "handle",
+    "channel": "'browser:repairGuestRegistration'",
+    "domain": "browser"
+  },
+  {
+    "file": "src/main/ipc/browser/browser.ts",
+    "line": 194,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser.ts",
+    "line": 211,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser.ts",
+    "line": 250,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser.ts",
+    "line": 260,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser.ts",
+    "line": 270,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser.ts",
+    "line": 278,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser.ts",
+    "line": 296,
+    "method": "handle",
+    "channel": "'browser:activeTabChanged'",
+    "domain": "browser"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-guest-discard-ipc.ts",
+    "line": 30,
+    "method": "on",
+    "channel": "'browser:reportGuestVisibility'",
+    "domain": "browser"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-guest-discard-ipc.ts",
+    "line": 53,
+    "method": "on",
+    "channel": "'browser:refuseGuestIdleDiscard'",
+    "domain": "browser"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-guest-discard-ipc.ts",
+    "line": 63,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-guest-discard-ipc.ts",
+    "line": 100,
+    "method": "on",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-guest-discard-ipc.ts",
+    "line": 162,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-guest-discard-ipc.ts",
+    "line": 179,
+    "method": "handle",
+    "channel": "'browser:wakeClientPage'",
+    "domain": "browser"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-guest-discard-ipc.ts",
+    "line": 185,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-google-cookie-clear-ipc.ts",
+    "line": 22,
+    "method": "handle",
+    "channel": "'browser:session:googleCookieClearTarget'",
+    "domain": "browser"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-google-cookie-clear-ipc.ts",
+    "line": 29,
+    "method": "handle",
+    "channel": "'browser:session:clearGoogleCookies'",
+    "domain": "browser"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-extension-context-menu.ts",
+    "line": 31,
+    "method": "handle",
+    "channel": "CLICK_CHANNEL",
+    "domain": "CLICK_CHANNEL"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-extension-context-menu.ts",
+    "line": 38,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-session-profile-ipc.ts",
+    "line": 53,
+    "method": "handle",
+    "channel": "'browser:session:listProfiles'",
+    "domain": "browser"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-session-profile-ipc.ts",
+    "line": 60,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-session-profile-ipc.ts",
+    "line": 73,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-session-profile-ipc.ts",
+    "line": 81,
+    "method": "handle",
+    "channel": "'browser:identity:get'",
+    "domain": "browser"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-session-profile-ipc.ts",
+    "line": 88,
+    "method": "handle",
+    "channel": "'browser:identity:set'",
+    "domain": "browser"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-session-profile-ipc.ts",
+    "line": 99,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-session-profile-ipc.ts",
+    "line": 109,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-session-profile-ipc.ts",
+    "line": 151,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-session-profile-ipc.ts",
+    "line": 161,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-session-profile-ipc.ts",
+    "line": 174,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-session-profile-ipc.ts",
+    "line": 211,
+    "method": "handle",
+    "channel": "'browser:session:detectBrowsers'",
+    "domain": "browser"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-session-profile-ipc.ts",
+    "line": 219,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-session-profile-ipc.ts",
+    "line": 232,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-dictation-ipc.ts",
+    "line": 7,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-extension-side-panels.ts",
+    "line": 26,
+    "method": "handle",
+    "channel": "'browserExtensions:sidePanels'",
+    "domain": "browserExtensions"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-extension-side-panels.ts",
+    "line": 29,
+    "method": "handle",
+    "channel": "'browserExtensions:sidePanelAttach'",
+    "domain": "browserExtensions"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-extension-side-panels.ts",
+    "line": 35,
+    "method": "handle",
+    "channel": "'browserExtensions:sidePanelShown'",
+    "domain": "browserExtensions"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-extension-side-panels.ts",
+    "line": 41,
+    "method": "handle",
+    "channel": "'browserExtensions:sidePanelClose'",
+    "domain": "browserExtensions"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-extension-toolbar.ts",
+    "line": 43,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-extension-toolbar.ts",
+    "line": 55,
+    "method": "handle",
+    "channel": "'browserExtensions:setPinned'",
+    "domain": "browserExtensions"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-extension-toolbar.ts",
+    "line": 73,
+    "method": "handle",
+    "channel": "'browserExtensions:activateAction'",
+    "domain": "browserExtensions"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-extension-toolbar.ts",
+    "line": 85,
+    "method": "handle",
+    "channel": "'browserExtensions:pageIcon'",
+    "domain": "browserExtensions"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-client-host-cookie-import-ipc.ts",
+    "line": 45,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-client-host-cookie-import-ipc.ts",
+    "line": 66,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-client-host-cookie-import-ipc.ts",
+    "line": 83,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-server-download-copy-ipc.ts",
+    "line": 21,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-server-download-copy-ipc.ts",
+    "line": 54,
+    "method": "handle",
+    "channel": "'browser:cancelServerDownloadCopy'",
+    "domain": "browser"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-passwords-ipc-request.ts",
+    "line": 39,
+    "method": "handle",
+    "channel": "channel",
+    "domain": "channel"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-guest-view-ipc.ts",
+    "line": 67,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-guest-view-ipc.ts",
+    "line": 75,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-guest-view-ipc.ts",
+    "line": 87,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-guest-view-ipc.ts",
+    "line": 102,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-guest-view-ipc.ts",
+    "line": 114,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-guest-view-ipc.ts",
+    "line": 128,
+    "method": "handle",
+    "channel": "'browser:closeDevTools'",
+    "domain": "browser"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-guest-view-ipc.ts",
+    "line": 134,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-guest-view-ipc.ts",
+    "line": 151,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-guest-view-ipc.ts",
+    "line": 162,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-guest-view-ipc.ts",
+    "line": 174,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-guest-view-ipc.ts",
+    "line": 242,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-guest-view-ipc.ts",
+    "line": 281,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-guest-view-ipc.ts",
+    "line": 308,
+    "method": "handle",
+    "channel": "'browser:cancelDownload'",
+    "domain": "browser"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-extension-webstore.ts",
+    "line": 15,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/browser/browser-extension-webstore.ts",
+    "line": 29,
+    "method": "handle",
+    "channel": "'browserExtensions:respondInstallPrompt'",
+    "domain": "browserExtensions"
+  },
+  {
+    "file": "src/main/ipc/filesystem/reads/filesystem-chunk-read-handler.ts",
+    "line": 11,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/reads/local-log-tail.ts",
+    "line": 147,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/reads/local-log-tail.ts",
+    "line": 155,
+    "method": "handle",
+    "channel": "'fs:startLocalLogTail'",
+    "domain": "fs"
+  },
+  {
+    "file": "src/main/ipc/filesystem/reads/local-log-tail.ts",
+    "line": 159,
+    "method": "handle",
+    "channel": "'fs:stopLocalLogTail'",
+    "domain": "fs"
+  },
+  {
+    "file": "src/main/ipc/filesystem/reads/filesystem-read-handlers.ts",
+    "line": 49,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/reads/filesystem-read-handlers.ts",
+    "line": 100,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/reads/filesystem-read-handlers.ts",
+    "line": 143,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/reads/filesystem-read-handlers.ts",
+    "line": 149,
+    "method": "handle",
+    "channel": "'fs:grantRuntimeFilePreview'",
+    "domain": "fs"
+  },
+  {
+    "file": "src/main/ipc/filesystem/reads/filesystem-read-handlers.ts",
+    "line": 157,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/reads/filesystem-read-handlers.ts",
+    "line": 186,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/reads/filesystem-read-handlers.ts",
+    "line": 212,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/reads/filesystem-read-handlers.ts",
+    "line": 229,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/reads/filesystem-read-handlers.ts",
+    "line": 261,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/search/filesystem-search-handlers.ts",
+    "line": 15,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/search/filesystem-search-handlers.ts",
+    "line": 62,
+    "method": "handle",
+    "channel": "'fs:cancelListFiles'",
+    "domain": "fs"
+  },
+  {
+    "file": "src/main/ipc/filesystem/search/filesystem-content-search-handler.ts",
+    "line": 19,
+    "method": "handle",
+    "channel": "'fs:cancelSearch'",
+    "domain": "fs"
+  },
+  {
+    "file": "src/main/ipc/filesystem/search/filesystem-content-search-handler.ts",
+    "line": 23,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/mutations/filesystem-mutations.ts",
+    "line": 41,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/mutations/filesystem-mutations.ts",
+    "line": 61,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/mutations/filesystem-mutations.ts",
+    "line": 83,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/mutations/filesystem-mutations.ts",
+    "line": 114,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/mutations/filesystem-mutations.ts",
+    "line": 149,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/mutations/filesystem-mutations.ts",
+    "line": 194,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/mutations/filesystem-mutations.ts",
+    "line": 215,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/mutations/filesystem-mutations.ts",
+    "line": 245,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/mutations/filesystem-write-handlers.ts",
+    "line": 29,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/mutations/filesystem-write-handlers.ts",
+    "line": 65,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/ipc/filesystem/mutations/filesystem-write-handlers.ts",
+    "line": 98,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/window/file-drop/dropped-path-preparation-ipc.ts",
+    "line": 59,
+    "method": "handle",
+    "channel": "prepareChannel",
+    "domain": "prepareChannel"
+  },
+  {
+    "file": "src/main/window/runtime-window-lifecycle.ts",
+    "line": 135,
+    "method": "on",
+    "channel": "'terminal:tabCreateReply'",
+    "domain": "terminal"
+  },
+  {
+    "file": "src/main/window/clipboard/clipboard-ipc-handlers.ts",
+    "line": 132,
+    "method": "handle",
+    "channel": "'clipboard:readText'",
+    "domain": "clipboard"
+  },
+  {
+    "file": "src/main/window/clipboard/clipboard-ipc-handlers.ts",
+    "line": 143,
+    "method": "handle",
+    "channel": "'clipboard:readLinkHtml'",
+    "domain": "clipboard"
+  },
+  {
+    "file": "src/main/window/clipboard/clipboard-ipc-handlers.ts",
+    "line": 148,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/window/clipboard/clipboard-ipc-handlers.ts",
+    "line": 158,
+    "method": "handle",
+    "channel": "'clipboard:restoreNativeChatPastes'",
+    "domain": "clipboard"
+  },
+  {
+    "file": "src/main/window/clipboard/clipboard-ipc-handlers.ts",
+    "line": 163,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/window/clipboard/clipboard-ipc-handlers.ts",
+    "line": 177,
+    "method": "handle",
+    "channel": "'clipboard:hasImage'",
+    "domain": "clipboard"
+  },
+  {
+    "file": "src/main/window/clipboard/clipboard-ipc-handlers.ts",
+    "line": 182,
+    "method": "handle",
+    "channel": "'clipboard:readFilePaths'",
+    "domain": "clipboard"
+  },
+  {
+    "file": "src/main/window/clipboard/clipboard-ipc-handlers.ts",
+    "line": 187,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/window/clipboard/clipboard-ipc-handlers.ts",
+    "line": 209,
+    "method": "handle",
+    "channel": "'clipboard:savePastedTextAsFile'",
+    "domain": "clipboard"
+  },
+  {
+    "file": "src/main/window/clipboard/clipboard-ipc-handlers.ts",
+    "line": 214,
+    "method": "handle",
+    "channel": "<dynamic>",
+    "domain": "<dynamic>"
+  },
+  {
+    "file": "src/main/window/clipboard/clipboard-ipc-handlers.ts",
+    "line": 253,
+    "method": "handle",
+    "channel": "'clipboard:writeText'",
+    "domain": "clipboard"
+  },
+  {
+    "file": "src/main/window/clipboard/clipboard-ipc-handlers.ts",
+    "line": 264,
+    "method": "handle",
+    "channel": "'clipboard:writeSecretText'",
+    "domain": "clipboard"
+  },
+  {
+    "file": "src/main/window/clipboard/clipboard-ipc-handlers.ts",
+    "line": 270,
+    "method": "handle",
+    "channel": "'clipboard:writeTerminalText'",
+    "domain": "clipboard"
+  },
+  {
+    "file": "src/main/window/clipboard/clipboard-ipc-handlers.ts",
+    "line": 274,
+    "method": "handle",
+    "channel": "'clipboard:writeSelectionText'",
+    "domain": "clipboard"
+  },
+  {
+    "file": "src/main/window/clipboard/clipboard-ipc-handlers.ts",
+    "line": 281,
+    "method": "handle",
+    "channel": "'clipboard:writeImage'",
+    "domain": "clipboard"
+  },
+  {
+    "file": "src/main/window/attach-main-window-services.ts",
+    "line": 237,
+    "method": "handle",
+    "channel": "consumeChannel",
+    "domain": "consumeChannel"
+  },
+  {
+    "file": "src/main/window/attach-main-window-services.ts",
+    "line": 240,
+    "method": "handle",
+    "channel": "acknowledgeChannel",
+    "domain": "acknowledgeChannel"
+  },
+  {
+    "file": "src/main/window/attach-main-window-services.ts",
+    "line": 245,
+    "method": "handle",
+    "channel": "releaseChannel",
+    "domain": "releaseChannel"
+  },
+  {
+    "file": "src/main/window/attach-main-window-services.ts",
+    "line": 250,
+    "method": "handle",
+    "channel": "dismissChannel",
+    "domain": "dismissChannel"
+  },
+  {
+    "file": "src/main/window/attach-main-window-services.ts",
+    "line": 278,
+    "method": "handle",
+    "channel": "'app:reload'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/window/renderer-relays/native-unload-coordinator.ts",
+    "line": 128,
+    "method": "on",
+    "channel": "'app:native-unload-received'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/window/renderer-relays/native-unload-coordinator.ts",
+    "line": 129,
+    "method": "on",
+    "channel": "'app:native-unload-prepared'",
+    "domain": "app"
+  },
+  {
+    "file": "src/main/window/renderer-relays/agent-launch-tab-publish-relay.ts",
+    "line": 48,
+    "method": "on",
+    "channel": "'agentLaunch:tabPublishReply'",
+    "domain": "agentLaunch"
+  },
+  {
+    "file": "src/main/window/main-window/main-window-focus-lifecycle.ts",
+    "line": 69,
+    "method": "on",
+    "channel": "markdownFocusChannel",
+    "domain": "markdownFocusChannel"
+  },
+  {
+    "file": "src/main/window/main-window/main-window-focus-lifecycle.ts",
+    "line": 78,
+    "method": "on",
+    "channel": "terminalInputFocusChannel",
+    "domain": "terminalInputFocusChannel"
+  },
+  {
+    "file": "src/main/window/main-window/main-window-focus-lifecycle.ts",
+    "line": 91,
+    "method": "on",
+    "channel": "floatingFocusChannel",
+    "domain": "floatingFocusChannel"
+  },
+  {
+    "file": "src/main/window/main-window/main-window-focus-lifecycle.ts",
+    "line": 100,
+    "method": "on",
+    "channel": "shortcutRecorderFocusChannel",
+    "domain": "shortcutRecorderFocusChannel"
+  },
+  {
+    "file": "src/main/window/main-window/main-window-focus-lifecycle.ts",
+    "line": 109,
+    "method": "on",
+    "channel": "richMarkdownContextMenuTargetChannel",
+    "domain": "richMarkdownContextMenuTargetChannel"
+  },
+  {
+    "file": "src/main/window/main-window/main-window-focus-lifecycle.ts",
+    "line": 117,
+    "method": "on",
+    "channel": "plainTextContextMenuTargetChannel",
+    "domain": "plainTextContextMenuTargetChannel"
+  },
+  {
+    "file": "src/main/window/main-window/main-window-activity.ts",
+    "line": 42,
+    "method": "handle",
+    "channel": "IS_ACTIVE_CHANNEL",
+    "domain": "IS_ACTIVE_CHANNEL"
+  },
+  {
+    "file": "src/main/window/main-window/main-window-close-lifecycle.ts",
+    "line": 228,
+    "method": "on",
+    "channel": "trafficLightChannel",
+    "domain": "trafficLightChannel"
+  },
+  {
+    "file": "src/main/window/main-window/main-window-close-lifecycle.ts",
+    "line": 273,
+    "method": "on",
+    "channel": "minimizeChannel",
+    "domain": "minimizeChannel"
+  },
+  {
+    "file": "src/main/window/main-window/main-window-close-lifecycle.ts",
+    "line": 274,
+    "method": "on",
+    "channel": "maximizeChannel",
+    "domain": "maximizeChannel"
+  },
+  {
+    "file": "src/main/window/main-window/main-window-close-lifecycle.ts",
+    "line": 275,
+    "method": "on",
+    "channel": "requestCloseChannel",
+    "domain": "requestCloseChannel"
+  },
+  {
+    "file": "src/main/window/main-window/main-window-close-lifecycle.ts",
+    "line": 276,
+    "method": "on",
+    "channel": "popupMenuChannel",
+    "domain": "popupMenuChannel"
+  },
+  {
+    "file": "src/main/window/main-window/main-window-close-lifecycle.ts",
+    "line": 277,
+    "method": "handle",
+    "channel": "isMaximizedChannel",
+    "domain": "isMaximizedChannel"
+  },
+  {
+    "file": "src/main/window/main-window/main-window-close-lifecycle.ts",
+    "line": 279,
+    "method": "on",
+    "channel": "confirmCloseChannel",
+    "domain": "confirmCloseChannel"
+  },
+  {
+    "file": "src/main/window/main-window/main-window-close-lifecycle.ts",
+    "line": 280,
+    "method": "on",
+    "channel": "closeRequestReceivedChannel",
+    "domain": "closeRequestReceivedChannel"
+  },
+  {
+    "file": "src/main/window/main-window/main-window-close-lifecycle.ts",
+    "line": 281,
+    "method": "on",
+    "channel": "closeCancelledChannel",
+    "domain": "closeCancelledChannel"
+  },
+  {
+    "file": "src/main/window/main-window/main-window-visual-lifecycle.ts",
+    "line": 79,
+    "method": "on",
+    "channel": "'ui:window-revealed'",
+    "domain": "ui"
+  }
+]

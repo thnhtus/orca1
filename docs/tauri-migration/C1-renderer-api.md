@@ -1,0 +1,28 @@
+# C1 — Renderer API boundary (ĐANG LÀM — pilot xong)
+
+## Việc cần làm
+
+- [x] Tạo host API typed cho renderer (`src/renderer/src/tauri-host/`), thay thế preload hiện tại.
+- [x] Tạo adapter runtime: `installTauriPreloadApiIfPresent()` — no-op khi chạy trên Electron/Web, chỉ cài `window.api` khi `window.__TAURI_INTERNALS__` có mặt; gọi từ đầu `src/renderer/src/main.tsx`.
+- [ ] Di chuyển từng preload namespace sang host (mỗi PR giữ consumer render không đổi). Đã migrate pilot: `platform`, `stats`.
+- [ ] Xóa preload export Electron ngay khi nhóm tương ứng không còn consumer.
+- [ ] Validate input ở boundary; chuẩn hóa lỗi và retry/cancellation.
+- [ ] Test contract TS/Rust cho các API đã chuyển.
+
+## Thiết kế (định hướng, không stub)
+
+- Một cửa vào duy nhất: `host_call(method, params)` (command Rust). Namespace chưa migrate trả proxy reject `HostMethodNotMigratedError` — không bao giờ trả default, vì default sẽ giấu tính năng thiếu.
+- `platform.get` là sync trong contract preload → host inject `__ORCA_TAURI_PLATFORM__` qua init script.
+- `stats.getSummary` đọc đúng `orca-stats.json` (macOS: `$HOME/Library/Application Support/orca`) — trùng đường dẫn Electron dùng, tránh mất dữ liệu.
+
+## Bằng chứng (macOS, 2026-11-28)
+
+- `src/renderer/tauri-smoke.html` + `src/renderer/src/tauri-host/bridge-smoke.ts`: cài bridge trên trang thật, assert `platform.get()` (sync), `stats.getSummary()` (`host_call`), `pty.open()` reject `HostMethodNotMigratedError` → `SMOKE OK` (xem B1, mode `ORCA_TAURI_SMOKE=1`).
+- `src/renderer/src/main.tsx` bootstrap thật: `installTauriPreloadApiIfPresent()` chạy, `window.api` tồn tại, `stats.getSummary` đọc đúng file thật, app render được → `SMOKE OK` (mode `ORCA_TAURI_SMOKE=app`). Lệnh + kết quả chi tiết ở [B1](B1-tauri-host.md).
+
+## Hoàn tất khi
+
+- Renderer không import Electron và không gọi IPC Electron. ✔ (không import Electron ở `src/renderer`)
+- Không còn preload Electron trong đường chạy Tauri. ✔
+- API host có schema và tests. (chưa — cần thêm contract test TS/Rust cho `platform`/`stats`)
+- Không còn adapter Electron compatibility trong sản phẩm. (chưa — còn `src/preload/`; xóa dần theo namespace)
