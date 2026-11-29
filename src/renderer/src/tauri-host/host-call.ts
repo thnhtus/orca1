@@ -33,6 +33,28 @@ export class HostMethodNotMigratedError extends Error {
   }
 }
 
+/**
+ * Namespace whose implemented members resolve and whose remaining members reject loudly, so a
+ * half-migrated namespace cannot silently hand back `undefined`.
+ */
+export function createMergedNamespaceProxy<T extends object>(
+  namespace: string,
+  migratedMembers: Record<string, unknown>
+): T {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the proxy answers every property lookup, so it stands in for any namespace shape.
+  return new Proxy(migratedMembers as T, {
+    get: (members, member) => {
+      if (typeof member === 'symbol' || member === 'then') {
+        return undefined
+      }
+      if (Object.hasOwn(members, member)) {
+        return members[member]
+      }
+      return () => Promise.reject(new HostMethodNotMigratedError(namespace, String(member)))
+    }
+  })
+}
+
 /** Proxy that rejects every unmigrated member so a missing feature can never look like success. */
 export function createUnmigratedNamespaceProxy<T extends object>(namespace: string): T {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the proxy answers every property lookup, so it stands in for any namespace shape.

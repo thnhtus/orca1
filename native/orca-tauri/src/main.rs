@@ -1,3 +1,5 @@
+mod storage;
+
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
@@ -113,23 +115,7 @@ fn stats_get_summary(app: tauri::AppHandle) -> Result<StatsSummary, String> {
 }
 
 fn stats_file_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    Ok(user_data_dir(app)?.join("orca-stats.json"))
-}
-
-/// Electron resolved userData to `<appData>/orca`; the host must read the same files or the
-/// migration silently loses existing stats, settings and session state.
-fn user_data_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    if let Some(path) = std::env::var_os("ORCA_USER_DATA_PATH") {
-        return Ok(PathBuf::from(path));
-    }
-    if cfg!(target_os = "macos") {
-        if let Some(home) = std::env::var_os("HOME") {
-            return Ok(PathBuf::from(home).join("Library/Application Support/orca"));
-        }
-    }
-    app.path()
-        .app_data_dir()
-        .map_err(|error| format!("resolve app data directory: {error}"))
+    Ok(storage::user_data_dir(app)?.join("orca-stats.json"))
 }
 
 fn empty_stats_summary() -> StatsSummary {
@@ -156,6 +142,8 @@ fn host_call(
     match method.as_str() {
         "platform.get" => to_host_value(platform_get()),
         "stats.getSummary" => to_host_value(stats_get_summary(app)?),
+        "settings.get" => storage::read_profile_state_domain(&app, "settings"),
+        "ui.get" => storage::read_profile_state_domain(&app, "ui"),
         other => Err(format!("unknown host method: {other}")),
     }
 }
@@ -188,52 +176,6 @@ fn platform_init_script() -> String {
         "Object.defineProperty(window, '__ORCA_TAURI_PLATFORM__', {{ configurable: false, enumerable: false, value: {json} }});"
     )
 }
-
-const SMOKE_SCRIPT: &str = r#"
-(function () {
-  const invoke = window.__TAURI_INTERNALS__.invoke;
-  const call = (method, params) => invoke('host_call', { method, params });
-  const fail = (error) => invoke('host_smoke_report', { status: 'FAIL', detail: String(error) });
-  Promise.all([
-    invoke('host_info'),
-    invoke('host_echo', { request: { message: 'smoke' } }),
-    call('platform.get'),
-    call('stats.getSummary'),
-    call('host.missingMethod').then(
-      (value) => {
-        throw new Error('unknown method resolved: ' + JSON.stringify(value));
-      },
-      (error) => String(error)
-    )
-  ])
-    .then(([info, echo, platform, stats, unknownError]) => {
-      if (info.host !== 'tauri') {
-        throw new Error('host_info: ' + JSON.stringify(info));
-      }
-      if (echo.length !== 5) {
-        throw new Error('host_echo: ' + JSON.stringify(echo));
-      }
-      if (platform.platform !== 'macos' || platform.windowMaterial !== 'off') {
-        throw new Error('platform.get: ' + JSON.stringify(platform));
-      }
-      if (typeof stats.totalAgentsSpawned !== 'number') {
-        throw new Error('stats.getSummary: ' + JSON.stringify(stats));
-      }
-      if (!unknownError.includes('unknown host method')) {
-        throw new Error('unknown method error: ' + unknownError);
-      }
-      const injected = window.__ORCA_TAURI_PLATFORM__;
-      if (!injected || injected.platform !== platform.platform) {
-        throw new Error('platform init script: ' + JSON.stringify(injected));
-      }
-      return invoke('host_smoke_report', {
-        status: 'OK',
-        detail: JSON.stringify({ url: location.href, info, platform, stats })
-      });
-    })
-    .catch(fail);
-})();
-"#;
 
 /// Proves the real desktop entry (`index.html` → `src/renderer/src/main.tsx`) boots under Tauri
 /// and that its own bootstrap installed the host bridge, without depending on the app shell.
@@ -322,11 +264,15 @@ fn main() {
             println!("PAGE_LOAD {:?} url={}", payload.event(), payload.url());
             if let Some(mode) = smoke.as_deref() {
                 if payload.event() == tauri::webview::PageLoadEvent::Finished {
-                    let script: &'static str = if mode == "app" { APP_SMOKE_SCRIPT } else { SMOKE_SCRIPT };
+                // Only the real desktop entry needs an injected probe: bridge-smoke.html reports
+                // through `window.api` itself, so injecting here too would race and obscure which
+                // layer actually asserted.
+                if mode == "app" {
                     if let Some(window) = webview.app_handle().get_webview_window(webview.label()) {
-                        std::thread::spawn(move || run_smoke(window, script));
+                        std::thread::spawn(move || run_smoke(window, APP_SMOKE_SCRIPT));
                     }
                 }
+            }
             }
         })
         .setup(|app| {

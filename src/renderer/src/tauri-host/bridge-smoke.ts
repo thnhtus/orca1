@@ -20,6 +20,23 @@ async function run(): Promise<void> {
     if (typeof stats.totalAgentsSpawned !== 'number') {
       throw new Error(`window.api.stats.getSummary(): ${JSON.stringify(stats)}`)
     }
+    const settings = await window.api.settings.get()
+    if (typeof settings.workspaceDir !== 'string') {
+      throw new Error(`window.api.settings.get(): ${JSON.stringify(settings).slice(0, 200)}`)
+    }
+    const ui = await window.api.ui.get()
+    if (typeof ui.activeView !== 'string') {
+      throw new Error(`window.api.ui.get(): ${JSON.stringify(ui).slice(0, 200)}`)
+    }
+    const partialRejection = await window.api.settings.set({}).then(
+      () => null,
+      (error: Error) => error
+    )
+    if (partialRejection?.name !== 'HostMethodNotMigratedError') {
+      throw new Error(
+        `partially migrated namespace did not reject loudly: ${String(partialRejection)}`
+      )
+    }
     const rejection = await createUnmigratedNamespaceProxy<{ open: () => Promise<unknown> }>('pty')
       .open()
       .then(
@@ -31,7 +48,17 @@ async function run(): Promise<void> {
     }
     await report(
       'OK',
-      JSON.stringify({ url: location.href, platform, stats, unmigratedError: rejection.message })
+      JSON.stringify({
+        url: location.href,
+        platform,
+        stats,
+        settingsKeys: Object.keys(settings).length,
+        workspaceDir: settings.workspaceDir,
+        uiKeys: Object.keys(ui).length,
+        activeView: ui.activeView,
+        partialError: partialRejection.message,
+        unmigratedError: rejection.message
+      })
     )
   } catch (error) {
     await report('FAIL', String(error))

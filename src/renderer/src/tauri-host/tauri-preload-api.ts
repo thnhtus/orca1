@@ -1,5 +1,10 @@
 import type { PreloadApi } from '../../../preload/api-types'
-import { createUnmigratedNamespaceProxy, hostCall, resolveTauriInvoke } from './host-call'
+import {
+  createMergedNamespaceProxy,
+  createUnmigratedNamespaceProxy,
+  hostCall,
+  resolveTauriInvoke
+} from './host-call'
 
 type InjectedPlatform = ReturnType<PreloadApi['platform']['get']>
 
@@ -33,7 +38,15 @@ export function createTauriPreloadApi(target: Window = window): PreloadApi {
     stats: {
       getSummary: () =>
         hostCall<Awaited<ReturnType<PreloadApi['stats']['getSummary']>>>('stats.getSummary')
-    }
+    },
+    // `settings.get`/`ui.get` return the persisted profile-state payload verbatim: the Electron
+    // routes serve the same rows, so the Rust host must not re-derive or default them.
+    settings: createMergedNamespaceProxy<PreloadApi['settings']>('settings', {
+      get: () => hostCall<Awaited<ReturnType<PreloadApi['settings']['get']>>>('settings.get')
+    }),
+    ui: createMergedNamespaceProxy<PreloadApi['ui']>('ui', {
+      get: () => hostCall<Awaited<ReturnType<PreloadApi['ui']['get']>>>('ui.get')
+    })
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: every unmigrated namespace is handled by the proxy and migrated namespaces match PreloadApi.
   return new Proxy(migrated as PreloadApi, {
