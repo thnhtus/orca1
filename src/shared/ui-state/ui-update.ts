@@ -59,37 +59,39 @@ export type UIUpdateOperations = {
   notifyUIChanged: () => void
 }
 
-export function updatePersistedUI(
-  operations: UIUpdateOperations,
+export type PersistedUIUpdateInput = {
+  /** `state.ui` merged over the defaults, with main-owned markers stripped. */
+  currentUI: PersistedState['ui']
+  /** What `ui.get` answered before this update; used to skip no-op writes. */
+  previousUI: PersistedState['ui']
   updates: Partial<PersistedState['ui']>
-): void {
-  const clearsProtectedSecret =
-    'browserKagiSessionLink' in updates && !updates.browserKagiSessionLink
-  if (clearsProtectedSecret) {
-    operations.removeRetainedBlob(PROTECTED_SECRET_SLOT.browserKagiSessionLink)
-  }
+  /** A sealed secret looks empty in memory, so an explicit clear must bypass the equality check. */
+  clearsProtectedSecret: boolean
+  /** Hosts without an activeView sidecar persist it in the row itself. */
+  persistActiveView?: boolean
+}
+
+export type PersistedUIUpdateResult = {
+  nextUI: PersistedState['ui']
+  /** False when the update changed nothing that should be written. */
+  changed: boolean
+}
+
+/** Host-agnostic ui.set semantics; the Electron and Tauri hosts must not diverge here. */
+export function applyPersistedUIUpdate(input: PersistedUIUpdateInput): PersistedUIUpdateResult {
+  const { currentUI, previousUI, updates, clearsProtectedSecret, persistActiveView } = input
   const sanitizedUpdates = stripMainOwnedTelemetryMarkerFromUI(updates)
   const { activeView, ...durableUpdates } = sanitizedUpdates
-  const activeViewChanged = operations.setActiveView(activeView)
-  if (Object.keys(durableUpdates).length === 0) {
-    if (activeViewChanged) {
-      operations.notifyUIChanged()
-    }
-    return
-  }
-  const currentUI = {
-    ...getDefaultUIState(),
-    ...stripMainOwnedTelemetryMarkerFromUI(operations.state.ui)
-  }
-  const previousUI = {
-    ...operations.getUI(),
-    // Keep the legacy activeView for downgrade compatibility; the profile sidecar is authoritative.
-    activeView: currentUI.activeView
+  const nextActiveView = activeView ?? currentUI.activeView
+  // Tauri has no activeView sidecar, so the row itself has to keep it.
+  const activeViewPersisted = persistActiveView === true && activeView !== currentUI.activeView
+  if (Object.keys(durableUpdates).length === 0 && !activeViewPersisted) {
+    return { nextUI: currentUI, changed: false }
   }
   const nextRightSidebarTab =
     sanitizedUpdates.rightSidebarTab !== undefined
       ? normalizeRightSidebarTab(sanitizedUpdates.rightSidebarTab)
-      : normalizeRightSidebarTab(operations.state.ui?.rightSidebarTab)
+      : normalizeRightSidebarTab(currentUI.rightSidebarTab)
   const nextRightSidebarExplorerView =
     sanitizedUpdates.rightSidebarExplorerView !== undefined
       ? normalizeRightSidebarExplorerView(
@@ -98,14 +100,11 @@ export function updatePersistedUI(
         )
       : sanitizedUpdates.rightSidebarTab === 'search'
         ? 'search'
-        : normalizeRightSidebarExplorerView(
-            operations.state.ui?.rightSidebarExplorerView,
-            nextRightSidebarTab
-          )
+        : normalizeRightSidebarExplorerView(currentUI.rightSidebarExplorerView, nextRightSidebarTab)
   const nextVisibleWorkspaceHostIds = normalizeVisibleExecutionHostIds(
     sanitizedUpdates.visibleWorkspaceHostIds !== undefined
       ? sanitizedUpdates.visibleWorkspaceHostIds
-      : operations.state.ui?.visibleWorkspaceHostIds
+      : currentUI.visibleWorkspaceHostIds
   )
   const nextUI = {
     ...currentUI,
@@ -116,61 +115,61 @@ export function updatePersistedUI(
     ),
     groupBy: durableUpdates.groupBy
       ? normalizeGroupBy(durableUpdates.groupBy)
-      : normalizeGroupBy(operations.state.ui?.groupBy),
+      : normalizeGroupBy(currentUI.groupBy),
     sortBy: durableUpdates.sortBy
       ? normalizeSortBy(durableUpdates.sortBy)
-      : normalizeSortBy(operations.state.ui?.sortBy),
+      : normalizeSortBy(currentUI.sortBy),
     projectOrderBy: sanitizedUpdates.projectOrderBy
       ? normalizeProjectOrderBy(sanitizedUpdates.projectOrderBy)
-      : normalizeProjectOrderBy(operations.state.ui?.projectOrderBy),
-    activeView: currentUI.activeView,
+      : normalizeProjectOrderBy(currentUI.projectOrderBy),
+    activeView: persistActiveView ? nextActiveView : currentUI.activeView,
     rightSidebarTab: nextRightSidebarTab,
     rightSidebarExplorerView: nextRightSidebarExplorerView,
     worktreeCardProperties:
       sanitizedUpdates.worktreeCardProperties !== undefined
         ? normalizeWorktreeCardProperties(sanitizedUpdates.worktreeCardProperties)
-        : normalizeWorktreeCardProperties(operations.state.ui?.worktreeCardProperties),
+        : normalizeWorktreeCardProperties(currentUI.worktreeCardProperties),
     agentActivityDisplayMode:
       sanitizedUpdates.agentActivityDisplayMode !== undefined
         ? normalizeAgentActivityDisplayMode(sanitizedUpdates.agentActivityDisplayMode)
-        : normalizeAgentActivityDisplayMode(operations.state.ui?.agentActivityDisplayMode),
+        : normalizeAgentActivityDisplayMode(currentUI.agentActivityDisplayMode),
     workspaceStatuses:
       sanitizedUpdates.workspaceStatuses !== undefined
         ? normalizeWorkspaceStatuses(sanitizedUpdates.workspaceStatuses)
-        : normalizeWorkspaceStatuses(operations.state.ui?.workspaceStatuses),
+        : normalizeWorkspaceStatuses(currentUI.workspaceStatuses),
     workspaceBoardOpacity: clampWorkspaceBoardOpacity(
-      sanitizedUpdates.workspaceBoardOpacity ?? operations.state.ui?.workspaceBoardOpacity
+      sanitizedUpdates.workspaceBoardOpacity ?? currentUI.workspaceBoardOpacity
     ),
     workspaceBoardColumnWidth: clampWorkspaceBoardColumnWidth(
-      sanitizedUpdates.workspaceBoardColumnWidth ?? operations.state.ui?.workspaceBoardColumnWidth
+      sanitizedUpdates.workspaceBoardColumnWidth ?? currentUI.workspaceBoardColumnWidth
     ),
     // An explicit null is the double-click reset, so it must not fall back to the saved height.
     sidebarBotsHeight:
       normalizeSidebarBotsHeight(
         sanitizedUpdates.sidebarBotsHeight !== undefined
           ? sanitizedUpdates.sidebarBotsHeight
-          : operations.state.ui?.sidebarBotsHeight
+          : currentUI.sidebarBotsHeight
       ) ?? undefined,
     sidebarProjectsFirst:
-      (sanitizedUpdates.sidebarProjectsFirst ?? operations.state.ui?.sidebarProjectsFirst) === true,
+      (sanitizedUpdates.sidebarProjectsFirst ?? currentUI.sidebarProjectsFirst) === true,
     syncTaskStatusFromWorkspaceBoard:
       sanitizedUpdates.syncTaskStatusFromWorkspaceBoard !== undefined
         ? sanitizedUpdates.syncTaskStatusFromWorkspaceBoard === true
-        : operations.state.ui?.syncTaskStatusFromWorkspaceBoard === true,
+        : currentUI.syncTaskStatusFromWorkspaceBoard === true,
     usagePercentageDisplay: normalizeUsagePercentageDisplay(
-      sanitizedUpdates.usagePercentageDisplay ?? operations.state.ui?.usagePercentageDisplay
+      sanitizedUpdates.usagePercentageDisplay ?? currentUI.usagePercentageDisplay
     ),
     statusBarUsageMode: normalizeStatusBarUsageMode(
-      sanitizedUpdates.statusBarUsageMode ?? operations.state.ui?.statusBarUsageMode
+      sanitizedUpdates.statusBarUsageMode ?? currentUI.statusBarUsageMode
     ),
     statusBarUsageFormat: normalizeStatusBarUsageFormat(
-      sanitizedUpdates.statusBarUsageFormat ?? operations.state.ui?.statusBarUsageFormat
+      sanitizedUpdates.statusBarUsageFormat ?? currentUI.statusBarUsageFormat
     ),
     markdownTocPanelWidth: clampMarkdownTocPanelWidth(
-      sanitizedUpdates.markdownTocPanelWidth ?? operations.state.ui?.markdownTocPanelWidth
+      sanitizedUpdates.markdownTocPanelWidth ?? currentUI.markdownTocPanelWidth
     ),
     combinedDiffFileTreeWidth: clampCombinedDiffFileTreeWidth(
-      sanitizedUpdates.combinedDiffFileTreeWidth ?? operations.state.ui?.combinedDiffFileTreeWidth
+      sanitizedUpdates.combinedDiffFileTreeWidth ?? currentUI.combinedDiffFileTreeWidth
     ),
     visibleWorkspaceHostIds: nextVisibleWorkspaceHostIds,
     // Paired clients may write only visible hosts; derive scope so all-hosts cannot override them.
@@ -186,63 +185,96 @@ export function updatePersistedUI(
     agentsVisibleHostIds:
       sanitizedUpdates.agentsVisibleHostIds !== undefined
         ? normalizeVisibleExecutionHostIds(sanitizedUpdates.agentsVisibleHostIds)
-        : normalizeVisibleExecutionHostIds(operations.state.ui?.agentsVisibleHostIds),
+        : normalizeVisibleExecutionHostIds(currentUI.agentsVisibleHostIds),
     workspaceHostOrder:
       sanitizedUpdates.workspaceHostOrder !== undefined
         ? normalizeExecutionHostOrder(sanitizedUpdates.workspaceHostOrder)
-        : normalizeExecutionHostOrder(operations.state.ui?.workspaceHostOrder),
+        : normalizeExecutionHostOrder(currentUI.workspaceHostOrder),
     manualRepoOrder:
       sanitizedUpdates.manualRepoOrder !== undefined
         ? normalizeManualRepoOrder(sanitizedUpdates.manualRepoOrder)
-        : normalizeManualRepoOrder(operations.state.ui?.manualRepoOrder),
+        : normalizeManualRepoOrder(currentUI.manualRepoOrder),
     browserDefaultZoomLevel: normalizeBrowserPageZoomLevel(
-      sanitizedUpdates.browserDefaultZoomLevel ?? operations.state.ui?.browserDefaultZoomLevel
+      sanitizedUpdates.browserDefaultZoomLevel ?? currentUI.browserDefaultZoomLevel
     ),
     explorerDisplayRootByWorktree:
       sanitizedUpdates.explorerDisplayRootByWorktree !== undefined
         ? normalizeExplorerDisplayRootByWorktree(sanitizedUpdates.explorerDisplayRootByWorktree)
-        : normalizeExplorerDisplayRootByWorktree(
-            operations.state.ui?.explorerDisplayRootByWorktree
-          ),
+        : normalizeExplorerDisplayRootByWorktree(currentUI.explorerDisplayRootByWorktree),
     gitGraphFiltersByWorktree:
       sanitizedUpdates.gitGraphFiltersByWorktree !== undefined
         ? normalizeGitGraphFilters(sanitizedUpdates.gitGraphFiltersByWorktree)
-        : operations.state.ui?.gitGraphFiltersByWorktree,
+        : currentUI.gitGraphFiltersByWorktree,
     showDotfilesByWorktree:
       sanitizedUpdates.showDotfilesByWorktree !== undefined
         ? normalizeShowDotfilesByWorktree(sanitizedUpdates.showDotfilesByWorktree)
-        : normalizeShowDotfilesByWorktree(operations.state.ui?.showDotfilesByWorktree),
+        : normalizeShowDotfilesByWorktree(currentUI.showDotfilesByWorktree),
     notificationsMutedByWorktree:
       sanitizedUpdates.notificationsMutedByWorktree !== undefined
         ? normalizeNotificationsMutedByWorktree(sanitizedUpdates.notificationsMutedByWorktree)
-        : normalizeNotificationsMutedByWorktree(operations.state.ui?.notificationsMutedByWorktree),
+        : normalizeNotificationsMutedByWorktree(currentUI.notificationsMutedByWorktree),
     // Union dismissals so stale clients cannot revive one-time tips.
     featureTipsSeenIds:
       sanitizedUpdates.featureTipsSeenIds !== undefined
-        ? mergeFeatureTipSeenIds(
-            operations.state.ui?.featureTipsSeenIds,
-            sanitizedUpdates.featureTipsSeenIds
-          )
-        : normalizeFeatureTipIds(operations.state.ui?.featureTipsSeenIds),
+        ? mergeFeatureTipSeenIds(currentUI.featureTipsSeenIds, sanitizedUpdates.featureTipsSeenIds)
+        : normalizeFeatureTipIds(currentUI.featureTipsSeenIds),
     // Union seen tours across stale renderer and paired-client snapshots.
     contextualToursSeenIds:
       sanitizedUpdates.contextualToursSeenIds !== undefined
         ? mergeContextualTourSeenIds(
-            operations.state.ui?.contextualToursSeenIds,
+            currentUI.contextualToursSeenIds,
             sanitizedUpdates.contextualToursSeenIds
           )
-        : normalizeContextualTourIds(operations.state.ui?.contextualToursSeenIds),
+        : normalizeContextualTourIds(currentUI.contextualToursSeenIds),
     // Merge runtime interactions so stale renderer saves cannot erase them.
     featureInteractions:
       sanitizedUpdates.featureInteractions !== undefined
         ? mergeFeatureInteractions(
-            operations.state.ui?.featureInteractions,
+            currentUI.featureInteractions,
             sanitizedUpdates.featureInteractions
           )
-        : normalizeFeatureInteractions(operations.state.ui?.featureInteractions)
+        : normalizeFeatureInteractions(currentUI.featureInteractions)
   }
   // A sealed secret looks empty in memory; an explicit clear must still reach disk.
   if (!clearsProtectedSecret && persistedUIValuesEqual(previousUI, nextUI)) {
+    return { nextUI: currentUI, changed: false }
+  }
+  return { nextUI, changed: true }
+}
+
+export function updatePersistedUI(
+  operations: UIUpdateOperations,
+  updates: Partial<PersistedState['ui']>
+): void {
+  const clearsProtectedSecret =
+    'browserKagiSessionLink' in updates && !updates.browserKagiSessionLink
+  if (clearsProtectedSecret) {
+    operations.removeRetainedBlob(PROTECTED_SECRET_SLOT.browserKagiSessionLink)
+  }
+  const { activeView, ...durableUpdates } = stripMainOwnedTelemetryMarkerFromUI(updates)
+  const currentUI = {
+    ...getDefaultUIState(),
+    ...stripMainOwnedTelemetryMarkerFromUI(operations.state.ui)
+  }
+  const previousUI = {
+    ...operations.getUI(),
+    // Keep the legacy activeView for downgrade compatibility; the profile sidecar is authoritative.
+    activeView: currentUI.activeView
+  }
+  const activeViewChanged = operations.setActiveView(activeView)
+  if (Object.keys(durableUpdates).length === 0) {
+    if (activeViewChanged) {
+      operations.notifyUIChanged()
+    }
+    return
+  }
+  const { nextUI, changed } = applyPersistedUIUpdate({
+    currentUI,
+    previousUI,
+    updates,
+    clearsProtectedSecret
+  })
+  if (!changed) {
     if (activeViewChanged) {
       operations.notifyUIChanged()
     }
