@@ -1,5 +1,11 @@
 import type { PreloadApi } from '../../../preload/api-types'
 import {
+  buildKeybindingSnapshot,
+  resolveDefaultOverrides
+} from '../../../shared/keybindings/keybinding-document'
+import type { JsonObject } from '../../../shared/keybindings/keybinding-document'
+import type { KeybindingGlobalSettings } from '../../../shared/keybindings/global-settings'
+import {
   createMergedNamespaceProxy,
   createUnmigratedNamespaceProxy,
   hostCall,
@@ -52,6 +58,11 @@ export function createTauriPreloadApi(target: Window = window): PreloadApi {
     }),
     onboarding: createMergedNamespaceProxy<PreloadApi['onboarding']>('onboarding', {
       get: () => hostCall<Awaited<ReturnType<PreloadApi['onboarding']['get']>>>('onboarding.get')
+    }),
+    // The host owns the file (`~/.orca/keybindings.json`); parsing/snapshot logic stays in
+    // src/shared/keybindings so the Electron and Tauri hosts cannot drift apart.
+    keybindings: createMergedNamespaceProxy<PreloadApi['keybindings']>('keybindings', {
+      get: () => readKeybindingSnapshot()
     })
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: every unmigrated namespace is handled by the proxy and migrated namespaces match PreloadApi.
@@ -66,6 +77,35 @@ export function createTauriPreloadApi(target: Window = window): PreloadApi {
       return migratedNamespace ?? createUnmigratedNamespaceProxy(String(namespace))
     }
   })
+}
+
+type KeybindingsFileRead = {
+  path: string
+  exists: boolean
+  document: JsonObject | null
+  error?: string
+}
+
+// The host only owns the file; snapshot semantics stay in shared TS so both hosts agree.
+async function readKeybindingSnapshot(): Promise<
+  Awaited<ReturnType<PreloadApi['keybindings']['get']>>
+> {
+  const read = await hostCall<KeybindingsFileRead>('keybindings.get')
+  const settings = await hostCall<KeybindingGlobalSettings>('settings.get')
+  return buildKeybindingSnapshot({
+    path: read.path,
+    platform: readTauriPlatformName(),
+    exists: read.exists,
+    document: read.document,
+    error: read.error,
+    defaultOverrides: resolveDefaultOverrides(readTauriPlatformName(), settings),
+    // Why: an unreadable file must not silently drop the user's legacy overrides.
+    fallbackOverrides: read.document ? {} : (settings.keybindings ?? {})
+  })
+}
+
+function readTauriPlatformName(): NodeJS.Platform {
+  return window.api.platform.get().platform
 }
 
 export function installTauriPreloadApiIfPresent(target: Window = window): boolean {

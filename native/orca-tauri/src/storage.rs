@@ -1,5 +1,5 @@
 use rusqlite::{Connection, OpenFlags};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use tauri::Manager;
@@ -51,6 +51,104 @@ fn profile_state_db_path(user_data: &Path) -> Result<PathBuf, String> {
         .join("profiles")
         .join(profile_id)
         .join("profile-state.db"))
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeybindingsRead {
+    pub path: String,
+    pub exists: bool,
+    pub document: Option<Value>,
+    pub error: Option<String>,
+}
+
+pub fn keybindings_path() -> PathBuf {
+    // Why: an override lets tests exercise the write path without touching the user's real config.
+    if let Some(path) = std::env::var_os("ORCA_KEYBINDINGS_PATH") {
+        let trimmed = path.to_string_lossy().trim().to_string();
+        if !trimmed.is_empty() {
+            return PathBuf::from(trimmed);
+        }
+    }
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."));
+    home.join(".orca").join("keybindings.json")
+}
+
+// Mirrors createEmptyDocument() in src/shared/keybindings/keybinding-document.ts.
+fn empty_keybindings_document() -> Value {
+    serde_json::json!({
+        "version": 1,
+        "keybindings": {},
+        "platforms": { "darwin": {}, "linux": {}, "win32": {} }
+    })
+}
+
+pub fn read_keybindings() -> KeybindingsRead {
+    let path = keybindings_path();
+    let display = path.display().to_string();
+    if !path.exists() {
+        // The Electron host parses a missing file as an empty document, not a read failure.
+        return KeybindingsRead {
+            path: display,
+            exists: false,
+            document: Some(empty_keybindings_document()),
+            error: None,
+        };
+    }
+    let contents = match std::fs::read_to_string(&path) {
+        Ok(contents) => contents,
+        Err(error) => {
+            return KeybindingsRead {
+                path: display,
+                exists: true,
+                document: None,
+                error: Some(format!("read keybindings {}: {error}", path.display())),
+            }
+        }
+    };
+    match serde_json::from_str::<Value>(&contents) {
+        Ok(document) if document.is_object() => KeybindingsRead {
+            path: display,
+            exists: true,
+            document: Some(document),
+            error: None,
+        },
+        // The main process treats a non-object file as unreadable and never overwrites it.
+        Ok(_) => KeybindingsRead {
+            path: display,
+            exists: true,
+            document: None,
+            error: Some("Keybindings file must contain a JSON object.".to_string()),
+        },
+        Err(error) => KeybindingsRead {
+            path: display,
+            exists: true,
+            document: None,
+            error: Some(error.to_string()),
+        },
+    }
+}
+
+/// Atomic replace: a partially written keybindings file would drop every user shortcut.
+pub fn write_keybindings(document: &Value) -> Result<(), String> {
+    let path = keybindings_path();
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| {
+            format!(
+                "create keybindings directory {}: {error}",
+                parent.display()
+            )
+        })?;
+    }
+    let serialized = serde_json::to_string_pretty(document)
+        .map_err(|error| format!("serialize keybindings {}: {error}", path.display()))?;
+    let temp_path = path.with_extension("json.tmp");
+    std::fs::write(&temp_path, format!("{serialized}\n"))
+        .map_err(|error| format!("write keybindings {}: {error}", temp_path.display()))?;
+    std::fs::rename(&temp_path, &path)
+        .map_err(|error| format!("replace keybindings {}: {error}", path.display()))
 }
 
 /// Reads one profile-state domain payload as raw JSON. The DB is authoritative; missing domains

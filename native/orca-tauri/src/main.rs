@@ -57,18 +57,27 @@ struct EchoResponse {
     length: usize,
 }
 
+fn os_name() -> &'static str {
+    // Why: Node reports `darwin`; renderer code branches on that exact string for macOS behavior.
+    match std::env::consts::OS {
+        "macos" => "darwin",
+        other => other,
+    }
+}
+
 #[tauri::command]
 fn host_info() -> HostInfo {
     HostInfo {
         host: "tauri",
         version: env!("CARGO_PKG_VERSION"),
-        platform: std::env::consts::OS,
+        platform: os_name(),
     }
 }
 
+
 fn resolve_platform() -> PlatformInfo {
     PlatformInfo {
-        platform: std::env::consts::OS,
+        platform: os_name(),
         os_release: String::new(),
         arch: std::env::consts::ARCH,
         shell: std::env::var("SHELL")
@@ -137,7 +146,7 @@ fn to_host_value<T: Serialize>(value: T) -> Result<serde_json::Value, String> {
 fn host_call(
     app: tauri::AppHandle,
     method: String,
-    _params: Option<serde_json::Value>,
+    params: Option<serde_json::Value>,
 ) -> Result<serde_json::Value, String> {
     match method.as_str() {
         "platform.get" => to_host_value(platform_get()),
@@ -145,6 +154,15 @@ fn host_call(
         "settings.get" => storage::read_profile_state_domain(&app, "settings"),
         "ui.get" => storage::read_profile_state_domain(&app, "ui"),
         "onboarding.get" => storage::read_onboarding_state(&app),
+        "keybindings.get" => to_host_value(storage::read_keybindings()),
+        "keybindings.setDocument" => {
+            let document = params
+                .as_ref()
+                .and_then(|params| params.get("document"))
+                .ok_or_else(|| "keybindings.setDocument requires a document".to_string())?;
+            storage::write_keybindings(document)?;
+            to_host_value(storage::read_keybindings())
+        }
         other => Err(format!("unknown host method: {other}")),
     }
 }

@@ -6,21 +6,14 @@ import {
   getKeybindingResetBindings,
   resolveKeybindingOverrides
 } from '../../shared/keybindings/profile-defaults'
-import { keybindingFileDiagnostic } from '../../shared/keybindings/keybinding-diagnostic-copy'
-import type {
-  KeybindingFileDiagnostic,
-  KeybindingFileSnapshot,
-  KeybindingOverrides
-} from '../../shared/keybindings/types'
+import { buildKeybindingSnapshot } from '../../shared/keybindings/keybinding-document'
+import type { KeybindingFileSnapshot, KeybindingOverrides } from '../../shared/keybindings/types'
 import {
   createEmptyDocument,
   FILE_VERSION,
   isJsonObject,
   normalizeWriteBindingValue,
-  parseBindingSection,
-  parsePlatformOverrides,
   readJsonDocument,
-  removeConflictingOverrides,
   writeJsonDocument,
   type JsonObject
 } from './keybinding-file-parser'
@@ -35,56 +28,17 @@ export function readKeybindingFile(
   defaultOverrides: KeybindingOverrides = {},
   fallbackOverrides: KeybindingOverrides = {}
 ): KeybindingFileSnapshot {
-  const keybindingPlatform = getKeybindingPlatform(platform)
-  const diagnostics: KeybindingFileDiagnostic[] = []
   const readResult = readJsonDocument(path)
-  if (!readResult.document) {
-    return {
-      path,
-      platform: keybindingPlatform,
-      exists: readResult.exists,
-      defaultOverrides,
-      overrides: resolveKeybindingOverrides(platform, fallbackOverrides, defaultOverrides),
-      commonOverrides: {},
-      platformOverrides: {},
-      diagnostics: [
-        keybindingFileDiagnostic(
-          { severity: 'error' },
-          'readFailed',
-          { reason: readResult.error ?? 'unknown error' },
-          readResult.errorCode
-        )
-      ]
-    }
-  }
-
-  const document = readResult.document
-  const commonOverrides =
-    document.keybindings === undefined
-      ? parseBindingSection(document, 'root', diagnostics, { skipRootKeys: true })
-      : parseBindingSection(document.keybindings, 'keybindings', diagnostics)
-  const platformOverrides = parsePlatformOverrides(document, diagnostics)
-  const mergedOverrides = {
-    ...fallbackOverrides,
-    ...commonOverrides,
-    ...platformOverrides[keybindingPlatform]
-  }
-  const overrides = removeConflictingOverrides(
-    keybindingPlatform,
-    resolveKeybindingOverrides(platform, mergedOverrides, defaultOverrides),
-    diagnostics
-  )
-
-  return {
+  return buildKeybindingSnapshot({
     path,
-    platform: keybindingPlatform,
+    platform,
     exists: readResult.exists,
-    overrides,
+    document: readResult.document,
+    error: readResult.error,
+    errorCode: readResult.errorCode,
     defaultOverrides,
-    commonOverrides,
-    platformOverrides,
-    diagnostics
-  }
+    fallbackOverrides
+  })
 }
 
 export function ensureKeybindingFile(path: string): void {

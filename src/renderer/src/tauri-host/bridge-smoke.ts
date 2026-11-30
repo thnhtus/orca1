@@ -64,6 +64,23 @@ async function run(): Promise<void> {
     if (rejection?.name !== 'HostMethodNotMigratedError') {
       throw new Error(`unmigrated namespace did not reject loudly: ${String(rejection)}`)
     }
+    const keybindings = await window.api.keybindings.get()
+    if (
+      typeof keybindings.path !== 'string' ||
+      !keybindings.overrides ||
+      !Array.isArray(keybindings.diagnostics)
+    ) {
+      throw new Error(`window.api.keybindings.get(): ${JSON.stringify(keybindings).slice(0, 200)}`)
+    }
+    const keybindingWriteRejection = await window.api.keybindings.reload().then(
+      () => null,
+      (error: Error) => error
+    )
+    if (keybindingWriteRejection?.name !== 'HostMethodNotMigratedError') {
+      throw new Error(
+        `keybindings.reload did not reject loudly: ${String(keybindingWriteRejection)}`
+      )
+    }
     const pingPayload = 'event-ping'
     const echoEvent = await new Promise<unknown>((resolve, reject) => {
       const timer = window.setTimeout(
@@ -100,6 +117,10 @@ async function run(): Promise<void> {
         onboardingLastCompletedStep: onboarding.lastCompletedStep,
         onboardingOutcome: onboarding.outcome,
         onboardingKeys: Object.keys(onboarding.checklist ?? {}).length,
+        keybindingsPath: keybindings.path,
+        keybindingsExists: keybindings.exists,
+        keybindingOverrideCount: Object.keys(keybindings.overrides).length,
+        keybindingDiagnostics: keybindings.diagnostics.length,
         echoEvent,
         partialError: partialRejection.message,
         unmigratedError: rejection.message
