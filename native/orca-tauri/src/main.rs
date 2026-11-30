@@ -189,13 +189,28 @@ fn host_smoke_report(status: String, detail: String) {
 
 /// `PlatformApi.get` is synchronous in the preload contract and Tauri has no sync IPC, so the
 /// value is injected as an init script that runs before any renderer module.
-fn platform_init_script() -> String {
-    let json = serde_json::to_string(&resolve_platform())
-        .unwrap_or_else(|_| "{}".to_string())
-        .replace('<', "\\u003c");
+fn init_script(app: &tauri::AppHandle) -> String {
+    let platform = json_for_script(&resolve_platform());
+    // `settings.getSync` seeds the popout store before first paint; Tauri has no sync IPC, so the
+    // host reads the same row once at window creation and injects it like the platform value.
+    let settings = match storage::read_profile_state_domain(app, "settings") {
+        Ok(settings) => json_for_script(&settings),
+        Err(error) => {
+            eprintln!("INIT_SCRIPT settings unavailable: {error}");
+            "null".to_string()
+        }
+    };
     format!(
-        "Object.defineProperty(window, '__ORCA_TAURI_PLATFORM__', {{ configurable: false, enumerable: false, value: {json} }});"
+        "Object.defineProperty(window, '__ORCA_TAURI_PLATFORM__', {{ configurable: false, enumerable: false, value: {platform} }});\
+         Object.defineProperty(window, '__ORCA_TAURI_SETTINGS__', {{ configurable: false, enumerable: false, value: {settings} }});"
     )
+}
+
+// `</script>` inside an init script would end the tag; escaping `<` keeps the JSON inert.
+fn json_for_script<T: serde::Serialize>(value: &T) -> String {
+    serde_json::to_string(value)
+        .unwrap_or_else(|_| "null".to_string())
+        .replace('<', "\\u003c")
 }
 
 /// Proves the real desktop entry (`index.html` → `src/renderer/src/main.tsx`) boots under Tauri
@@ -273,7 +288,7 @@ fn create_main_window(app: &tauri::AppHandle) -> Result<tauri::WebviewWindow, St
         .inner_size(1440.0, 900.0)
         .min_inner_size(900.0, 600.0)
         .visible(false)
-        .initialization_script(platform_init_script())
+        .initialization_script(init_script(app))
         .build()
         .map_err(|error| format!("build main window: {error}"))
 }

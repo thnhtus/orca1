@@ -107,6 +107,12 @@ async function run(): Promise<void> {
         `orcaProfiles.createLocal did not reject loudly: ${String(profileWriteRejection)}`
       )
     }
+    const syncSettings = window.api.settings.getSync()
+    if (!syncSettings || typeof syncSettings.workspaceDir !== 'string') {
+      throw new Error(
+        `window.api.settings.getSync(): ${JSON.stringify(syncSettings).slice(0, 200)}`
+      )
+    }
     const pingPayload = 'event-ping'
     const echoEvent = await new Promise<unknown>((resolve, reject) => {
       const timer = window.setTimeout(
@@ -136,6 +142,8 @@ async function run(): Promise<void> {
         platform,
         stats,
         settingsKeys: Object.keys(settings).length,
+        settingsGetSyncKeys: Object.keys(syncSettings ?? {}).length,
+        settingsGetSyncWorkspaceDir: syncSettings?.workspaceDir,
         workspaceDir: settings.workspaceDir,
         uiKeys: Object.keys(ui).length,
         activeView: ui.activeView,

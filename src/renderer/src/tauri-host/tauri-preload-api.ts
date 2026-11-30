@@ -16,6 +16,7 @@ import { hostSubscribe } from './host-events'
 type InjectedPlatform = ReturnType<PreloadApi['platform']['get']>
 
 const PLATFORM_GLOBAL = '__ORCA_TAURI_PLATFORM__'
+const SETTINGS_GLOBAL = '__ORCA_TAURI_SETTINGS__'
 
 export function isTauriHost(target: Window = window): boolean {
   return resolveTauriInvoke(target) !== null
@@ -23,16 +24,37 @@ export function isTauriHost(target: Window = window): boolean {
 
 // Why: `platform.get` is synchronous in the preload contract, and Tauri has no sync IPC, so the
 // host injects the resolved value as an init script before the page's own scripts run.
+type InjectedGlobals = {
+  [PLATFORM_GLOBAL]?: InjectedPlatform
+  [SETTINGS_GLOBAL]?: Awaited<ReturnType<PreloadApi['settings']['get']>>
+}
+
+// Why: Tauri init scripts define these globals before renderer code runs and Window cannot express
+// them; one cast here keeps every reader inside the typed map.
+function readInjectedGlobal<K extends keyof InjectedGlobals>(
+  target: Window,
+  key: K
+): InjectedGlobals[K] {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the Rust init script defines these globals before renderer modules load.
+  return (target as unknown as InjectedGlobals)[key]
+}
+
 function readInjectedPlatform(target: Window): InjectedPlatform {
-  // SAFETY: Tauri init scripts define this global before renderer code runs; its type is not
-  // expressible on Window, so the read is asserted and validated by the caller's contract.
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the Rust init script sets this global before loading renderer modules.
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the Tauri init script sets this global before loading renderer modules.
-  const injected = (target as unknown as Record<string, InjectedPlatform | undefined>)[
-    PLATFORM_GLOBAL
-  ]
+  const injected = readInjectedGlobal(target, PLATFORM_GLOBAL)
   if (!injected) {
     throw new Error(`Tauri host did not inject ${PLATFORM_GLOBAL}; cannot resolve platform.get()`)
+  }
+  return injected
+}
+
+// Why: `settings.getSync` must answer before the first paint (popout seeds its store with it), and
+// Tauri has no sync IPC, so the host injects the row it read at window creation.
+function readInjectedSettings(target: Window): Awaited<ReturnType<PreloadApi['settings']['get']>> {
+  const injected = readInjectedGlobal(target, SETTINGS_GLOBAL)
+  if (!injected) {
+    throw new Error(
+      `Tauri host did not inject ${SETTINGS_GLOBAL}; cannot resolve settings.getSync()`
+    )
   }
   return injected
 }
@@ -50,6 +72,7 @@ export function createTauriPreloadApi(target: Window = window): PreloadApi {
     // routes serve the same rows, so the Rust host must not re-derive or default them.
     settings: createMergedNamespaceProxy<PreloadApi['settings']>('settings', {
       get: () => hostCall<Awaited<ReturnType<PreloadApi['settings']['get']>>>('settings.get'),
+      getSync: () => readInjectedSettings(target),
       onChanged: (listener) => hostSubscribe('settings:changed', listener)
     }),
     ui: createMergedNamespaceProxy<PreloadApi['ui']>('ui', {
