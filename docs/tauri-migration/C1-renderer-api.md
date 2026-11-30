@@ -4,7 +4,9 @@
 
 - [x] Tạo host API typed cho renderer (`src/renderer/src/tauri-host/`), thay thế preload hiện tại.
 - [x] Tạo adapter runtime: `installTauriPreloadApiIfPresent()` — no-op khi chạy trên Electron/Web, chỉ cài `window.api` khi `window.__TAURI_INTERNALS__` có mặt; gọi từ đầu `src/renderer/src/main.tsx`.
-- [ ] Di chuyển từng preload namespace sang host (mỗi PR giữ consumer render không đổi). Đã migrate: `platform.get`, `stats.getSummary`, `settings.get`, `settings.getSync` (inject sẵn từ Tauri init script), `ui.get`, `onboarding.get`, `keybindings.get`, `orcaProfiles.list`, `orcaProfiles.authStatus`, kênh event `settings.onChanged` và `ui.onStateChanged` (hạ tầng `hostSubscribe`).
+- [x] Kênh event renderer ← host: `hostSubscribe`/`awaitHostEventRegistration` (`host-events.ts`), đã map `settings.onChanged` → `host:settings:changed` và `ui.onStateChanged` → `host:ui:stateChanged`.
+- [ ] Di chuyển từng preload namespace sang host (mỗi PR giữ consumer render không đổi). Đã migrate (7/99): `platform.get`, `stats.getSummary`, `settings.get`/`getSync`, `ui.get`, `onboarding.get`, `keybindings.get`, `orcaProfiles.list`/`authStatus`. Namespace migrate một phần dùng `createMergedNamespaceProxy`; namespace chưa migrate reject `HostMethodNotMigratedError`.
+- [ ] Di chuyển các namespace còn lại (92): toàn bộ `pty`, `fs`, `git`, `gh`/`gl`/`linear`/`jira`, `browser`, `shell`, `ssh`, `runtime*`, `workspaces`/`worktrees`, `updater`, `plugins`, `mobile`, v.v.
 - [ ] Xóa preload export Electron ngay khi nhóm tương ứng không còn consumer.
 - [ ] Validate input ở boundary; chuẩn hóa lỗi và retry/cancellation.
 - [ ] Test contract TS/Rust cho các API đã chuyển.
@@ -36,6 +38,6 @@
 ## Hoàn tất khi
 
 - Renderer không import Electron và không gọi IPC Electron. ✔ (không import Electron ở `src/renderer`)
-- Không còn preload Electron trong đường chạy Tauri. ✔
-- API host có schema và tests. (chưa — cần thêm contract test TS/Rust cho `platform`/`stats`)
-- Không còn adapter Electron compatibility trong sản phẩm. (chưa — còn `src/preload/`; xóa dần theo namespace)
+- Không còn preload Electron trong đường chạy Tauri. ✔ (bridge Tauri cài `window.api` riêng; `src/preload` vẫn tồn tại cho Electron)
+- API host có schema và tests. (chưa — cần thêm contract test TS/Rust cho `platform`/`stats`/`settings`/`ui`/`onboarding`/`keybindings`/`orcaProfiles`)
+- Không còn adapter Electron compatibility trong sản phẩm. (chưa — còn `src/preload/`; xóa dần theo namespace khi migrate xong)

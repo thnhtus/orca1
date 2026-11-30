@@ -35,11 +35,19 @@ Xem [performance-findings.md](performance-findings.md) để biết các hotspot
 
 ## Trạng thái
 
-| Work item       | Trạng thái                                                                       |
-| --------------- | -------------------------------------------------------------------------------- |
-| A1 inventory    | ĐANG LÀM — snapshot tĩnh xong, chưa đối chiếu semantic                           |
-| A2 architecture | DONE (ADR 0001–0003)                                                             |
-| B1 Tauri host   | ĐANG LÀM — host chạy + smoke OK trên macOS; còn lifecycle/logging, Windows/Linux |
-| B2 → F1         | TODO                                                                             |
+| Work item       | Trạng thái                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------- |
+| A1 inventory    | ĐANG LÀM — snapshot tĩnh xong, chưa đối chiếu semantic                                      |
+| A2 architecture | DONE (ADR 0001–0003)                                                                        |
+| B1 Tauri host   | ĐANG LÀM — host chạy + smoke OK trên macOS (packaged); còn lifecycle/logging, Windows/Linux |
+| C1 renderer API | ĐANG LÀM — 7/99 namespace đã migrate, smoke OK; còn contract test + xóa preload             |
+| B2, C2, D1–D4   | TODO                                                                                        |
+| E1–E3, F1       | TODO                                                                                        |
+
+### Tiến độ migrate namespace (C1/C2)
+
+Đã chạy dưới Tauri host (renderer thật, macOS): `platform.get`, `stats.getSummary`, `settings.get`/`getSync`, `ui.get`, `onboarding.get`, `keybindings.get`, `orcaProfiles.list`/`authStatus`, event `settings.onChanged` + `ui.onStateChanged`. Mọi namespace khác reject `HostMethodNotMigratedError` — không trả default.
+
+Đã có Rust handler nhưng renderer chưa wire: `keybindings.setDocument`.
 
 Chỉ cập nhật thành `DONE` kèm liên kết commit/evidence và lệnh kiểm tra đã chạy. Thứ tự phụ thuộc: A → B → C; D chạy theo dependency của inventory; E sau các miền bắt buộc; F cuối cùng.

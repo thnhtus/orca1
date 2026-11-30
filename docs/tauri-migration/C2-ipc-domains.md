@@ -6,15 +6,17 @@ Mỗi nhóm xử lý theo chu trình: inventory channel/consumer → contract m�
 
 ## Nhóm dự kiến (chốt lại theo inventory A1)
 
-- [ ] App lifecycle, identity, startup/shutdown, settings.
-- [ ] Window/screen/focus, menu, tray, shortcut.
+Đã chuyển (read-only slice, host Rust): `settings`, `ui`, `onboarding`, `keybindings` (get), `orcaProfiles` (list/authStatus), `platform`, `stats` + event bus `settings.changed`/`ui.stateChanged`. Đánh dấu dưới đây là nhóm có ít nhất một method đã lên host; còn lại TODO.
+
+- [ ] App lifecycle, identity, startup/shutdown, settings. (partial: `settings.get`/`getSync`/`onChanged`)
+- [ ] Window/screen/focus, menu, tray, shortcut. (partial: `ui.get`/`onStateChanged`)
 - [ ] Dialog, clipboard, shell/protocol/deep links.
-- [ ] Filesystem/workspaces, file watch, assets.
+- [ ] Filesystem/workspaces, file watch, assets. (partial: `orcaProfiles.list`/`authStatus`; `keybindings.get` file IO)
 - [ ] Browser/session/webContents/guest views.
 - [ ] Terminal, PTY, process, command execution.
 - [ ] Git/source control, SSH, remote hosts.
-- [ ] Database, secrets, credentials, keychain.
-- [ ] Agent/provider, integrations, usage, notifications.
+- [ ] Database, secrets, credentials, keychain. (partial: profile-state DB read-only cho `settings.get`/`ui.get`; keychain còn TODO — D3)
+- [ ] Agent/provider, integrations, usage, notifications. (partial: `stats.getSummary`, `onboarding.get`)
 - [ ] Plugin/extension surfaces, webview isolation.
 
 ## Hoàn tất khi

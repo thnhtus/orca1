@@ -179,6 +179,136 @@ pub fn read_profile_state_domain(app: &tauri::AppHandle, domain: &str) -> Result
         .map_err(|error| format!("parse profile state domain '{domain}': {error}"))
 }
 
+/// Mirrors Electron's revision fence: rows must never lead `profile_state_meta.revision`.
+fn read_profile_state_revision(conn: &Connection) -> Result<u64, String> {
+    let mut stmt = conn
+        .prepare("SELECT value FROM profile_state_meta WHERE key = 'revision'")
+        .map_err(|error| format!("prepare profile revision query: {error}"))?;
+    let value: Option<String> = stmt
+        .query_row([], |row| row.get(0))
+        .map(Some)
+        .or_else(|error| match error {
+            rusqlite::Error::QueryReturnedNoRows => Ok(None),
+            other => Err(format!("query profile revision: {other}")),
+        })?;
+    let Some(value) = value else {
+        return Ok(0);
+    };
+    value
+        .parse::<u64>()
+        .map_err(|_| "profile state revision is invalid".to_string())
+}
+
+/// Electron hashes the exact payload text it writes, so the host must too (sha256 hex).
+fn profile_state_payload_hash(payload: &str) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(payload.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// Writes one whole profile-state domain. `BEGIN IMMEDIATE` + the revision compare-and-swap keep a
+/// stale host from clobbering a newer row, which is how Electron fences concurrent writers.
+pub fn write_profile_state_domain(
+    app: &tauri::AppHandle,
+    domain: &str,
+    value: &Value,
+    expected_revision: Option<u64>,
+) -> Result<u64, String> {
+    let user_data = user_data_dir(app)?;
+    let db_path = profile_state_db_path(&user_data)?;
+    let payload = serde_json::to_string(value)
+        .map_err(|error| format!("serialize profile state domain '{domain}': {error}"))?;
+    let content_hash = profile_state_payload_hash(&payload);
+    let mut conn = Connection::open(&db_path)
+        .map_err(|error| format!("open profile state db {}: {error}", db_path.display()))?;
+    conn.busy_timeout(std::time::Duration::from_millis(5_000))
+        .map_err(|error| format!("configure profile state db {}: {error}", db_path.display()))?;
+    conn.execute_batch("BEGIN IMMEDIATE")
+        .map_err(|error| format!("begin profile state write: {error}"))?;
+    let written = write_profile_state_domain_in_transaction(
+        &conn,
+        domain,
+        &payload,
+        &content_hash,
+        expected_revision,
+    );
+    match written {
+        Ok(revision) => {
+            conn.execute_batch("COMMIT")
+                .map_err(|error| format!("commit profile state write: {error}"))?;
+            Ok(revision)
+        }
+        Err(error) => {
+            let _ = conn.execute_batch("ROLLBACK");
+            Err(error)
+        }
+    }
+}
+
+fn write_profile_state_domain_in_transaction(
+    conn: &Connection,
+    domain: &str,
+    payload: &str,
+    content_hash: &str,
+    expected_revision: Option<u64>,
+) -> Result<u64, String> {
+    let actual_revision = read_profile_state_revision(conn)?;
+    if let Some(expected) = expected_revision {
+        if expected != actual_revision {
+            return Err(format!(
+                "profile state revision conflict: expected {expected}, found {actual_revision}"
+            ));
+        }
+    }
+    let existing_revision: Option<i64> = conn
+        .prepare("SELECT revision FROM profile_state_documents WHERE domain = ?1")
+        .map_err(|error| format!("prepare domain revision query ({domain}): {error}"))?
+        .query_row([domain], |row| row.get(0))
+        .map(Some)
+        .or_else(|error| match error {
+            rusqlite::Error::QueryReturnedNoRows => Ok(None),
+            other => Err(format!("query domain revision '{domain}': {other}")),
+        })?;
+    // A row from the future means the DB is already inconsistent; refuse instead of "fixing" it.
+    if existing_revision.is_some_and(|revision| revision > 0 && revision as u64 > actual_revision) {
+        return Err(format!(
+            "profile state document revision exceeds profile revision: {domain}"
+        ));
+    }
+    let next_revision = actual_revision + 1;
+    conn.execute(
+        "INSERT INTO profile_state_documents
+         (domain, payload, domain_version, revision, updated_at, content_hash)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT(domain) DO UPDATE SET
+           payload = excluded.payload,
+           domain_version = excluded.domain_version,
+           revision = excluded.revision,
+           updated_at = excluded.updated_at,
+           content_hash = excluded.content_hash",
+        rusqlite::params![
+            domain,
+            payload,
+            PROFILE_STATE_DOCUMENT_VERSION,
+            next_revision,
+            now_millis(),
+            content_hash
+        ],
+    )
+    .map_err(|error| format!("write profile state domain '{domain}': {error}"))?;
+    conn.execute(
+        "INSERT INTO profile_state_meta (key, value) VALUES ('revision', ?1)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        [next_revision.to_string()],
+    )
+    .map_err(|error| format!("write profile revision: {error}"))?;
+    Ok(next_revision)
+}
+
+const PROFILE_STATE_DOCUMENT_VERSION: i64 = 1;
+
 const ONBOARDING_FINAL_STEP: i64 = 5;
 const ONBOARDING_FLOW_VERSION: i64 = 4;
 
