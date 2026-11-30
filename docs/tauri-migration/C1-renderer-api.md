@@ -4,7 +4,7 @@
 
 - [x] Tạo host API typed cho renderer (`src/renderer/src/tauri-host/`), thay thế preload hiện tại.
 - [x] Tạo adapter runtime: `installTauriPreloadApiIfPresent()` — no-op khi chạy trên Electron/Web, chỉ cài `window.api` khi `window.__TAURI_INTERNALS__` có mặt; gọi từ đầu `src/renderer/src/main.tsx`.
-- [ ] Di chuyển từng preload namespace sang host (mỗi PR giữ consumer render không đổi). Đã migrate: `platform.get`, `stats.getSummary`, `settings.get`, `ui.get`, kênh event `settings.onChanged` và `ui.onStateChanged` (hạ tầng `hostSubscribe`).
+- [ ] Di chuyển từng preload namespace sang host (mỗi PR giữ consumer render không đổi). Đã migrate: `platform.get`, `stats.getSummary`, `settings.get`, `ui.get`, `onboarding.get`, `keybindings.get`, `orcaProfiles.list`, `orcaProfiles.authStatus`, kênh event `settings.onChanged` và `ui.onStateChanged` (hạ tầng `hostSubscribe`).
 - [ ] Xóa preload export Electron ngay khi nhóm tương ứng không còn consumer.
 - [ ] Validate input ở boundary; chuẩn hóa lỗi và retry/cancellation.
 - [ ] Test contract TS/Rust cho các API đã chuyển.
@@ -14,6 +14,8 @@
 - Một cửa vào duy nhất: `host_call(method, params)` (command Rust). Namespace chưa migrate trả proxy reject `HostMethodNotMigratedError` — không bao giờ trả default, vì default sẽ giấu tính năng thiếu.
 - `platform.get` là sync trong contract preload → host inject `__ORCA_TAURI_PLATFORM__` qua init script.
 - `stats.getSummary` đọc đúng `orca-stats.json` (macOS: `$HOME/Library/Application Support/orca`) — trùng đường dẫn Electron dùng, tránh mất dữ liệu.
+- `keybindings.get`: Rust chỉ đọc/ghi `~/.orca/keybindings.json` (`ORCA_KEYBINDINGS_PATH` để test), còn parse/conflict/snapshot nằm ở `src/shared/keybindings/keybinding-document.ts` dùng chung cho cả Electron và Tauri host — port sang Rust sẽ nhân đôi logic dễ lệch.
+- `orcaProfiles.list`/`authStatus`: đọc `orca-profile-index.json` (fallback `.bak`, validate id theo `/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/` vì id thành path segment), suy trạng thái auth theo `profile-cloud-auth-status.ts`. Giới hạn đã biết: session `electron-safe-storage-v1` (macOS keychain) chưa giải mã được bằng Rust → báo `reconnect-required` + `credentialError`, KHÔNG báo `connected` (D3 sẽ đọc keychain).
 - `settings.get` và `ui.get` đọc trực tiếp bảng `profile_state_documents` trong `profiles/<activeProfileId>/profile-state.db` bằng `rusqlite` (bundled, `SQLITE_OPEN_READ_ONLY`, mở/đóng theo từng lệnh để không tranh lock với Electron). Namespace migrate một phần dùng `createMergedNamespaceProxy` — method chưa migrate vẫn reject `HostMethodNotMigratedError`.
 
 ## Bằng chứng (macOS, 2026-11-28 – 2026-11-29)
@@ -22,6 +24,9 @@
 - `src/renderer/src/main.tsx` bootstrap thật: `installTauriPreloadApiIfPresent()` chạy, `window.api` tồn tại, `stats.getSummary` đọc đúng file thật, app render được → `SMOKE OK` (mode `ORCA_TAURI_SMOKE=app`). Lệnh + kết quả chi tiết ở [B1](B1-tauri-host.md).
 - Slice `settings.get` + `ui.get` (2026-11-29): `pnpm exec vite build --config config/vite.tauri.config.ts` → `TAURI_CONFIG='{"build":{"devUrl":null}}' cargo build --release --manifest-path native/orca-tauri/Cargo.toml` → `node native/orca-tauri/scripts/smoke.mjs --release` trả `SMOKE OK` với `settingsKeys: 266`, `workspaceDir: "/Users/thanhtu1/orca/workspaces"`, `uiKeys: 120`, `activeView: "terminal"`, `settings.set` và `pty.open` reject `HostMethodNotMigratedError`.
 - Event bus (2026-11-29): `hostSubscribe` + `awaitHostEventRegistration` trong `host-events.ts` chứng minh bằng round-trip event `host:echo` (payload `"event-ping"`); `settings.onChanged` và `ui.onStateChanged` đã map lên `host:settings:changed` / `host:ui:stateChanged`.
+
+- Slice `onboarding.get` + `keybindings.get` (2026-11-30): `SMOKE OK` với `onboardingFlowVersion: 4`, `onboardingLastCompletedStep: 5`, `onboardingKeys: 12`, `keybindingsPath: "/Users/thanhtu1/.orca/keybindings.json"`, `keybindingsExists: false`, `keybindingDiagnostics: 0`; `keybindings.reload()` reject `HostMethodNotMigratedError`.
+- Slice `orcaProfiles.list` + `authStatus` (2026-11-30): `SMOKE OK` với `profileCount: 1`, `activeProfileId: "local-default"`, `multiProfileUi: false`, `authState: "reconnect-required"`, `authCredentialError: "The saved Orca account session is sealed by the Electron build. Sign in again on this host."`; `orcaProfiles.createLocal()` reject `HostMethodNotMigratedError`.
 
 ## Hoàn tất khi
 

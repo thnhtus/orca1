@@ -81,6 +81,32 @@ async function run(): Promise<void> {
         `keybindings.reload did not reject loudly: ${String(keybindingWriteRejection)}`
       )
     }
+    const profiles = await window.api.orcaProfiles.list()
+    if (
+      typeof profiles.activeProfileId !== 'string' ||
+      !Array.isArray(profiles.profiles) ||
+      profiles.profiles.length === 0
+    ) {
+      throw new Error(`window.api.orcaProfiles.list(): ${JSON.stringify(profiles).slice(0, 200)}`)
+    }
+    const authStatus = await window.api.orcaProfiles.authStatus()
+    if (
+      typeof authStatus.state !== 'string' ||
+      authStatus.activeProfileId !== profiles.activeProfileId
+    ) {
+      throw new Error(
+        `window.api.orcaProfiles.authStatus(): ${JSON.stringify(authStatus).slice(0, 200)}`
+      )
+    }
+    const profileWriteRejection = await window.api.orcaProfiles.createLocal({}).then(
+      () => null,
+      (error: Error) => error
+    )
+    if (profileWriteRejection?.name !== 'HostMethodNotMigratedError') {
+      throw new Error(
+        `orcaProfiles.createLocal did not reject loudly: ${String(profileWriteRejection)}`
+      )
+    }
     const pingPayload = 'event-ping'
     const echoEvent = await new Promise<unknown>((resolve, reject) => {
       const timer = window.setTimeout(
@@ -121,6 +147,13 @@ async function run(): Promise<void> {
         keybindingsExists: keybindings.exists,
         keybindingOverrideCount: Object.keys(keybindings.overrides).length,
         keybindingDiagnostics: keybindings.diagnostics.length,
+        profileCount: profiles.profiles.length,
+        activeProfileId: profiles.activeProfileId,
+        multiProfileUi: profiles.multiProfileUi,
+        authState: authStatus.state,
+        authConfigured: authStatus.configured,
+        authPersistence: authStatus.persistence,
+        authCredentialError: authStatus.credentialError ?? null,
         echoEvent,
         partialError: partialRejection.message,
         unmigratedError: rejection.message

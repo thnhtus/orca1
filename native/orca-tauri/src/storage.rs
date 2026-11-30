@@ -323,3 +323,305 @@ fn remap_legacy_onboarding_step(step: i64, raw: &serde_json::Map<String, Value>)
         },
     }
 }
+
+const DEFAULT_LOCAL_PROFILE_ID: &str = "local-default";
+const DEFAULT_LOCAL_PROFILE_NAME: &str = "Personal";
+const PRODUCTION_API_BASE_URL: &str = "https://login.onorca.dev";
+const PRODUCTION_CLIENT_ID: &str = "orca-desktop";
+
+/// Mirrors getOrcaProfileListState() in src/main/orca-profiles/profile-index-store.ts.
+pub fn read_orca_profiles(app: &tauri::AppHandle) -> Result<Value, String> {
+    let user_data = user_data_dir(app)?;
+    let index = load_or_create_profile_index(&user_data)?;
+    let multi_profile_ui = std::env::var("ORCA_MULTI_PROFILE_UI").is_ok_and(|value| value == "1");
+    Ok(serde_json::json!({
+        "activeProfileId": index.active_profile_id,
+        "profiles": index.profiles,
+        "multiProfileUi": multi_profile_ui,
+    }))
+}
+
+/// Mirrors getOrcaProfileAuthStatusFromProfile() in
+/// src/main/orca-profiles/cloud-auth/profile-cloud-auth-status.ts. Every branch that Electron
+/// reports must be reported here too, including the ones that mean "sign in again".
+pub fn read_orca_profile_auth_status(app: &tauri::AppHandle) -> Result<Value, String> {
+    let user_data = user_data_dir(app)?;
+    let index = load_or_create_profile_index(&user_data)?;
+    let profile = index
+        .profiles
+        .iter()
+        .find(|profile| profile["id"] == Value::from(index.active_profile_id.clone()))
+        .ok_or_else(|| format!("active profile {} is missing from the index", index.active_profile_id))?;
+    let active_profile_id = index.active_profile_id.clone();
+    let (configured, setup_message) = cloud_auth_config();
+    let Some(cloud) = profile.get("cloud").filter(|cloud| !cloud.is_null()) else {
+        return Ok(serde_json::json!({
+            "activeProfileId": active_profile_id,
+            "configured": configured,
+            "state": if configured { "local" } else { "unconfigured" },
+            "persistence": "none",
+            "setupMessage": setup_message,
+        }));
+    };
+    // Why: `setupMessage` is omitted rather than null so the renderer sees the same optional field.
+    let mut base = serde_json::Map::new();
+    base.insert("activeProfileId".into(), Value::from(active_profile_id.clone()));
+    base.insert("configured".into(), Value::Bool(configured));
+    base.insert("cloud".into(), cloud.clone());
+
+    let session = read_cloud_session(&active_profile_id, &user_data);
+    if !configured {
+        base.insert("state".into(), Value::from("unconfigured"));
+        base.insert("persistence".into(), Value::from(session.persistence));
+        if let Some(error) = session.error {
+            base.insert("credentialError".into(), Value::from(error));
+        }
+        base.insert("setupMessage".into(), Value::from(setup_message.unwrap_or_default()));
+        return Ok(Value::Object(base));
+    }
+    if session.status == SessionStatus::Found {
+        // Electron compares the saved identity with the profile; a mismatch forces a re-sign-in.
+        let cloud_user = cloud.get("userId").and_then(Value::as_str);
+        let session_user = session.identity_user_id.as_deref();
+        let belongs = cloud_user.is_none() || session_user.is_none() || cloud_user == session_user;
+        if !belongs {
+            base.insert("state".into(), Value::from("reconnect-required"));
+            base.insert("persistence".into(), Value::from("none"));
+            base.insert(
+                "credentialError".into(),
+                Value::from("The saved sign-in belongs to a different Orca account. Sign in again."),
+            );
+            return Ok(Value::Object(base));
+        }
+        base.insert("state".into(), Value::from("connected"));
+        base.insert("persistence".into(), Value::from(session.persistence));
+        if let Some(organizations) = session.organizations {
+            base.insert("organizations".into(), organizations);
+        }
+        if let Some(capabilities) = session.capabilities {
+            base.insert("capabilities".into(), capabilities);
+        }
+        return Ok(Value::Object(base));
+    }
+    base.insert("state".into(), Value::from("reconnect-required"));
+    base.insert("persistence".into(), Value::from("none"));
+    if let Some(error) = session.error {
+        base.insert("credentialError".into(), Value::from(error));
+    }
+    Ok(Value::Object(base))
+}
+
+struct LoadedProfileIndex {
+    active_profile_id: String,
+    profiles: Vec<Value>,
+}
+
+/// Mirrors normalizeProfileIndex/createInitialProfileIndex. A profile id becomes a path segment,
+/// so an id that would escape the profiles directory must be rejected, not sanitized.
+fn is_safe_profile_id(id: &str) -> bool {
+    let mut chars = id.chars();
+    match chars.next() {
+        Some(first) if first.is_ascii_alphanumeric() => {}
+        _ => return false,
+    }
+    id.len() <= 128
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
+fn normalized_profile(value: &Value) -> Option<Value> {
+    let object = value.as_object()?;
+    let id = object.get("id")?.as_str()?;
+    if !is_safe_profile_id(id) {
+        return None;
+    }
+    let name = object.get("name")?.as_str()?;
+    if name.is_empty() {
+        return None;
+    }
+    let avatar = object.get("avatar")?.as_object()?;
+    if avatar.get("kind")?.as_str()? != "initials" || avatar.get("color")?.as_str()? != "neutral" {
+        return None;
+    }
+    avatar.get("initials")?.as_str()?;
+    let kind = object.get("kind")?.as_str()?;
+    if kind != "local" && kind != "cloud-linked" {
+        return None;
+    }
+    for key in ["createdAt", "updatedAt", "lastOpenedAt"] {
+        object.get(key)?.as_f64()?;
+    }
+    match object.get("cloud") {
+        None | Some(Value::Null) => {}
+        Some(cloud) if cloud.is_object() => {}
+        Some(_) => return None,
+    }
+    Some(value.clone())
+}
+
+fn normalize_profile_index(raw: &Value) -> Option<LoadedProfileIndex> {
+    let object = raw.as_object()?;
+    let files = object.get("profiles")?.as_array()?;
+    // Drops every profile; a single bad entry must not discard the whole index.
+    let profiles: Vec<Value> = files.iter().filter_map(normalized_profile).collect();
+    let requested = object.get("activeProfileId").and_then(Value::as_str);
+    let active_profile_id = requested
+        .filter(|id| profiles.iter().any(|profile| profile["id"] == Value::from(*id)))
+        .map(str::to_string)
+        .or_else(|| profiles.first().and_then(|profile| profile["id"].as_str()).map(str::to_string))?;
+    Some(LoadedProfileIndex {
+        active_profile_id,
+        profiles,
+    })
+}
+
+fn read_profile_index_file(path: &Path) -> Option<LoadedProfileIndex> {
+    let contents = std::fs::read_to_string(path).ok()?;
+    let raw: Value = serde_json::from_str(&contents).ok()?;
+    normalize_profile_index(&raw)
+}
+
+fn load_or_create_profile_index(user_data: &Path) -> Result<LoadedProfileIndex, String> {
+    let index_path = user_data.join("orca-profile-index.json");
+    // Recover from the backup rather than orphaning other profiles by resetting a corrupt index.
+    if let Some(index) = read_profile_index_file(&index_path)
+        .or_else(|| read_profile_index_file(&index_path.with_extension("json.bak")))
+    {
+        return Ok(index);
+    }
+    if index_path.exists() || index_path.with_extension("json.bak").exists() {
+        return Err(format!(
+            "Could not read active profile index {}",
+            index_path.display()
+        ));
+    }
+    Ok(LoadedProfileIndex {
+        active_profile_id: DEFAULT_LOCAL_PROFILE_ID.to_string(),
+        profiles: vec![default_local_profile(now_millis())],
+    })
+}
+
+/// Mirrors createDefaultLocalOrcaProfile() in src/shared/orca-profiles/orca-profiles.ts.
+fn default_local_profile(now: u64) -> Value {
+    serde_json::json!({
+        "id": DEFAULT_LOCAL_PROFILE_ID,
+        "name": DEFAULT_LOCAL_PROFILE_NAME,
+        "avatar": { "kind": "initials", "initials": "P", "color": "neutral" },
+        "kind": "local",
+        "createdAt": now,
+        "updatedAt": now,
+        "lastOpenedAt": now,
+    })
+}
+
+/// Mirrors getOrcaCloudAuthConfig()/isOrcaCloudDevAuthEnabled(). The packaged host has the
+/// production endpoints baked in, exactly like a packaged Electron build.
+fn cloud_auth_config() -> (bool, Option<String>) {
+    let packaged = !cfg!(debug_assertions);
+    let api_base_url = std::env::var("ORCA_CLOUD_API_URL")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| packaged.then(|| PRODUCTION_API_BASE_URL.to_string()));
+    let client_id = std::env::var("ORCA_CLOUD_CLIENT_ID")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| packaged.then(|| PRODUCTION_CLIENT_ID.to_string()));
+    let dev_auth = !packaged
+        && std::env::var("ORCA_CLOUD_DEV_AUTH").is_ok_and(|value| value == "1")
+        && std::env::var("NODE_ENV").map_or(true, |value| value != "production");
+    let configured = (api_base_url.is_some() && client_id.is_some()) || dev_auth;
+    let setup_message = (!configured)
+        .then(|| "Orca Cloud sign-in is not configured for this build.".to_string());
+    (configured, setup_message)
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum SessionStatus {
+    Missing,
+    Found,
+    Unreadable,
+}
+
+struct CloudSessionRead {
+    status: SessionStatus,
+    persistence: &'static str,
+    identity_user_id: Option<String>,
+    organizations: Option<Value>,
+    capabilities: Option<Value>,
+    error: Option<String>,
+}
+
+/// Mirrors decodeStoredOrcaCloudSession(). An OS-keychain sealed session cannot be opened by the
+/// Rust host yet, and reporting it as unreadable is the only honest answer until D3 lands.
+fn read_cloud_session(profile_id: &str, user_data: &Path) -> CloudSessionRead {
+    let missing = CloudSessionRead {
+        status: SessionStatus::Missing,
+        persistence: "none",
+        identity_user_id: None,
+        organizations: None,
+        capabilities: None,
+        error: None,
+    };
+    let path = user_data
+        .join("profiles")
+        .join(profile_id)
+        .join("account-session.json.enc");
+    let Ok(contents) = std::fs::read_to_string(&path) else {
+        return missing;
+    };
+    // A sealed session is present but undecryptable here — Electron's `decrypt-failed`, which the
+    // status logic maps to reconnect-required. Reporting it as found would fake a live sign-in.
+    let sealed = |error: &str| CloudSessionRead {
+        status: SessionStatus::Unreadable,
+        persistence: "none",
+        identity_user_id: None,
+        organizations: None,
+        capabilities: None,
+        error: Some(error.to_string()),
+    };
+    let Ok(document) = serde_json::from_str::<Value>(&contents) else {
+        return CloudSessionRead {
+            status: SessionStatus::Unreadable,
+            persistence: "none",
+            identity_user_id: None,
+            organizations: None,
+            capabilities: None,
+            error: Some("Cannot read the saved Orca account session: the read failed.".into()),
+        };
+    };
+    let format = document.get("format").and_then(Value::as_str).unwrap_or_default();
+    match format {
+        "electron-safe-storage-v1" => sealed(
+            "The saved Orca account session is sealed by the Electron build. Sign in again on this host.",
+        ),
+        "orcad-host-key-v1" => sealed(
+            "This Orca account sign-in was saved by Orca's headless server. Sign in again here.",
+        ),
+        "dev-plaintext-v1" => {
+            let session = document.get("session").cloned().unwrap_or(Value::Null);
+            if !session.is_object() {
+                return sealed("Invalid saved session.");
+            }
+            CloudSessionRead {
+                status: SessionStatus::Found,
+                persistence: "dev-plaintext",
+                identity_user_id: session
+                    .pointer("/identity/userId")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
+                organizations: session.get("organizations").cloned(),
+                capabilities: session.get("capabilities").cloned(),
+                error: None,
+            }
+        }
+        _ => CloudSessionRead {
+            status: SessionStatus::Unreadable,
+            persistence: "none",
+            identity_user_id: None,
+            organizations: None,
+            capabilities: None,
+            error: Some("Unsupported session format.".into()),
+        },
+    }
+}

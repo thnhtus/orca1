@@ -56,6 +56,14 @@ export function createTauriPreloadApi(target: Window = window): PreloadApi {
       get: () => hostCall<Awaited<ReturnType<PreloadApi['ui']['get']>>>('ui.get'),
       onStateChanged: (listener) => hostSubscribe('ui:stateChanged', listener)
     }),
+    orcaProfiles: createMergedNamespaceProxy<PreloadApi['orcaProfiles']>('orcaProfiles', {
+      list: () =>
+        hostCall<Awaited<ReturnType<PreloadApi['orcaProfiles']['list']>>>('orcaProfiles.list'),
+      authStatus: () =>
+        hostCall<Awaited<ReturnType<PreloadApi['orcaProfiles']['authStatus']>>>(
+          'orcaProfiles.authStatus'
+        )
+    }),
     onboarding: createMergedNamespaceProxy<PreloadApi['onboarding']>('onboarding', {
       get: () => hostCall<Awaited<ReturnType<PreloadApi['onboarding']['get']>>>('onboarding.get')
     }),

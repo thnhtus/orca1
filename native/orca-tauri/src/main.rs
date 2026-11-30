@@ -154,6 +154,8 @@ fn host_call(
         "settings.get" => storage::read_profile_state_domain(&app, "settings"),
         "ui.get" => storage::read_profile_state_domain(&app, "ui"),
         "onboarding.get" => storage::read_onboarding_state(&app),
+        "orcaProfiles.list" => storage::read_orca_profiles(&app),
+        "orcaProfiles.authStatus" => storage::read_orca_profile_auth_status(&app),
         "keybindings.get" => to_host_value(storage::read_keybindings()),
         "keybindings.setDocument" => {
             let document = params
