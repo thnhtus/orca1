@@ -7,7 +7,7 @@ import { normalizeFolderWorkspaces } from '../../../../shared/folder-workspaces/
 import { normalizeOrcadMigrationEvictedReceipts } from '../../../../shared/orcad-migration/orcad-migration-evicted-receipts'
 import { normalizeOrcadMigrationImportReceipts } from '../../../../shared/orcad-migration/orcad-migration-manifest-validation'
 import { normalizeOrcadMigrationStagedCatalogs } from '../../../../shared/orcad-migration/orcad-migration-staged-catalog-validation'
-import { normalizeWorkspaceLineageByChildKey } from '../../applying-settings/ui-interaction-merge'
+import { normalizeWorkspaceLineageByChildKey } from '../../../../shared/ui-state/ui-interaction-merge'
 import { dropInferredParentsOverFolderParents } from '../workspace-lineage/folder-parent-lineage-persistence'
 import { normalizeCrossStoreLineageByChildKey } from '../../../../shared/worktree/lineage/cross-store-lineage-records'
 import { normalizePersistedBots, splitBotsByOlderBuildSupport } from '../../../../shared/bot-types'

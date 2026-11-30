@@ -17,7 +17,7 @@ import {
   getProfileTerminalScrollbackSnapshotRoot,
   type TerminalScrollbackSnapshotStorage
 } from '../../pty/scrollback/terminal-scrollback-snapshots'
-import { ProtectedSecretPersistence } from '../../credentials/protected-secret-persistence'
+import { ProtectedSecretPersistence } from '../../../shared/secrets/protected-secret-persistence'
 import type { KeyedJsonRowCache } from '../../sqlite/row-cache/keyed-json-row-cache'
 import { getDataFile, getGithubCacheFile } from './user-data-path'
 import { dirname, join } from 'node:path'

@@ -1,29 +1,29 @@
-import { normalizeGitGraphFilters } from '../../../shared/git/history/git-graph-filters'
-import { normalizeExplorerDisplayRootByWorktree } from '../../../shared/file-listing/file-explorer-display-root'
-import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
-import { getDefaultUIState } from '../../../shared/orca-profiles/constants'
-import { normalizeAgentActivityDisplayMode } from '../../../shared/agent-status/presentation/agent-activity-display-mode'
-import { normalizeWorktreeCardProperties } from '../../../shared/worktree/row-display/card-properties'
+import { normalizeGitGraphFilters } from '../git/history/git-graph-filters'
+import { normalizeExplorerDisplayRootByWorktree } from '../file-listing/file-explorer-display-root'
+import type { PersistedState } from '../orca-profiles/persisted-state-types'
+import { getDefaultUIState } from '../orca-profiles/constants'
+import { normalizeAgentActivityDisplayMode } from '../agent-status/presentation/agent-activity-display-mode'
+import { normalizeWorktreeCardProperties } from '../worktree/row-display/card-properties'
 import {
   normalizeWorkspaceStatuses,
   clampWorkspaceBoardColumnWidth,
   clampWorkspaceBoardOpacity
-} from '../../../shared/workspace/status/workspace-statuses'
-import { normalizeUsagePercentageDisplay } from '../../../shared/agent-usage/display/usage-percentage-display'
-import { normalizeStatusBarUsageMode } from '../../../shared/status-bar/status-bar-usage-mode'
-import { normalizeStatusBarUsageFormat } from '../../../shared/status-bar/status-bar-usage-format'
-import { clampMarkdownTocPanelWidth } from '../../../shared/editor/markdown/markdown-toc-panel-width'
-import { normalizeSidebarBotsHeight } from '../../../shared/sidebar-bots-height'
-import { clampCombinedDiffFileTreeWidth } from '../../../shared/source-control/diff/combined-diff-file-tree-width'
+} from '../workspace/status/workspace-statuses'
+import { normalizeUsagePercentageDisplay } from '../agent-usage/display/usage-percentage-display'
+import { normalizeStatusBarUsageMode } from '../status-bar/status-bar-usage-mode'
+import { normalizeStatusBarUsageFormat } from '../status-bar/status-bar-usage-format'
+import { clampMarkdownTocPanelWidth } from '../editor/markdown/markdown-toc-panel-width'
+import { normalizeSidebarBotsHeight } from '../sidebar-bots-height'
+import { clampCombinedDiffFileTreeWidth } from '../source-control/diff/combined-diff-file-tree-width'
 import {
   normalizeVisibleExecutionHostIds,
   normalizeExecutionHostOrder
-} from '../../../shared/execution-host/execution-host'
-import { normalizeManualRepoOrder } from '../../../shared/repository/manual-repo-order'
-import { normalizeBrowserPageZoomLevel } from '../../../shared/browser/site-settings/browser-page-zoom'
-import { normalizeFeatureTipIds } from '../../../shared/feature-education/feature-tips'
-import { normalizeContextualTourIds } from '../../../shared/feature-education/contextual-tours/contextual-tours'
-import { normalizeFeatureInteractions } from '../../../shared/feature-education/interactions/feature-interactions'
+} from '../execution-host/execution-host'
+import { normalizeManualRepoOrder } from '../repository/manual-repo-order'
+import { normalizeBrowserPageZoomLevel } from '../browser/site-settings/browser-page-zoom'
+import { normalizeFeatureTipIds } from '../feature-education/feature-tips'
+import { normalizeContextualTourIds } from '../feature-education/contextual-tours/contextual-tours'
+import { normalizeFeatureInteractions } from '../feature-education/interactions/feature-interactions'
 import {
   normalizeGroupBy,
   normalizeProjectOrderBy,

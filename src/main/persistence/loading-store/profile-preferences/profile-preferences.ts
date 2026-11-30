@@ -16,8 +16,8 @@ import {
   updateSettings as updateSettingsOperation,
   type SettingsMutationOperations
 } from '../../applying-settings/settings-update'
-import { getPersistedUI } from '../../applying-settings/ui-state-read'
-import { updatePersistedUI, type UIUpdateOperations } from '../../applying-settings/ui-state-update'
+import { getPersistedUI } from '../../../../shared/ui-state/ui-read'
+import { updatePersistedUI, type UIUpdateOperations } from '../../../../shared/ui-state/ui-update'
 import {
   recordFeatureInteraction as recordFeatureInteractionOperation,
   type FeatureInteractionOperations

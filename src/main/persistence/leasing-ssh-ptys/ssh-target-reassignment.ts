@@ -7,8 +7,8 @@ import {
   migrateUiHostScopeSshTargetId,
   migrateWorkspaceSessionSshTargetId
 } from '../../ssh/targets/ssh-target-id-migration'
-import type { ProtectedSecretPersistence } from '../../credentials/protected-secret-persistence'
-import { sshPtyOwnerLeaseSecretSlot } from '../../credentials/protected-secret-persistence'
+import type { ProtectedSecretPersistence } from '../../../shared/secrets/protected-secret-persistence'
+import { sshPtyOwnerLeaseSecretSlot } from '../../../shared/secrets/protected-secret-persistence'
 import {
   migrateRetirementNamespaceHostIdentity,
   sshHostIdentity
