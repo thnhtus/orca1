@@ -210,6 +210,7 @@ fn profile_state_payload_hash(payload: &str) -> String {
 
 /// Writes one whole profile-state domain. `BEGIN IMMEDIATE` + the revision compare-and-swap keep a
 /// stale host from clobbering a newer row, which is how Electron fences concurrent writers.
+/// The fence is read inside the transaction, so an unfenced write is still serialized, just last.
 pub fn write_profile_state_domain(
     app: &tauri::AppHandle,
     domain: &str,

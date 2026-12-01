@@ -145,6 +145,7 @@ fn to_host_value<T: Serialize>(value: T) -> Result<serde_json::Value, String> {
 #[tauri::command]
 fn host_call(
     app: tauri::AppHandle,
+    window: tauri::Window,
     method: String,
     params: Option<serde_json::Value>,
 ) -> Result<serde_json::Value, String> {
@@ -163,7 +164,11 @@ fn host_call(
                 .and_then(|params| params.get("document"))
                 .ok_or_else(|| "keybindings.setDocument requires a document".to_string())?;
             storage::write_keybindings(document)?;
-            to_host_value(storage::read_keybindings())
+            // Electron broadcasts `keybindings:changed` to every window on write; a second window
+            // would otherwise keep the shortcuts it loaded at startup.
+            let read = storage::read_keybindings();
+            let _ = window.emit("host:keybindings:changed", &read);
+            to_host_value(read)
         }
         other => Err(format!("unknown host method: {other}")),
     }

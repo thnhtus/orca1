@@ -72,13 +72,40 @@ async function run(): Promise<void> {
     ) {
       throw new Error(`window.api.keybindings.get(): ${JSON.stringify(keybindings).slice(0, 200)}`)
     }
-    const keybindingWriteRejection = await window.api.keybindings.reload().then(
-      () => null,
-      (error: Error) => error
-    )
-    if (keybindingWriteRejection?.name !== 'HostMethodNotMigratedError') {
+    const keybindingsEnsured = await window.api.keybindings.ensureFile()
+    if (keybindingsEnsured.exists !== true || typeof keybindingsEnsured.path !== 'string') {
       throw new Error(
-        `keybindings.reload did not reject loudly: ${String(keybindingWriteRejection)}`
+        `keybindings.ensureFile(): ${JSON.stringify(keybindingsEnsured).slice(0, 200)}`
+      )
+    }
+    const keybindingsReloaded = await window.api.keybindings.reload()
+    if (keybindingsReloaded.path !== keybindings.path || keybindingsReloaded.exists !== true) {
+      throw new Error(`keybindings.reload(): ${JSON.stringify(keybindingsReloaded).slice(0, 200)}`)
+    }
+    const keybindingAction = 'tab.newMarkdown'
+    const keybindingsWritten = await window.api.keybindings.setAction({
+      actionId: keybindingAction,
+      bindings: ['Mod+Shift+Alt+M']
+    })
+    const writtenBindings =
+      keybindingsWritten.platformOverrides[keybindingsWritten.platform]?.[keybindingAction]
+    if (!writtenBindings || writtenBindings.length !== 1) {
+      throw new Error(
+        `keybindings.setAction(): ${JSON.stringify(keybindingsWritten).slice(0, 300)}`
+      )
+    }
+    const keybindingsReset = await window.api.keybindings.setAction({
+      actionId: keybindingAction,
+      bindings: null
+    })
+    if (
+      keybindingsReset.platformOverrides[keybindingsReset.platform]?.[keybindingAction] !==
+      undefined
+    ) {
+      throw new Error(
+        `keybindings.setAction(null) did not clear the platform override: ${JSON.stringify(
+          keybindingsReset
+        ).slice(0, 300)}`
       )
     }
     const profiles = await window.api.orcaProfiles.list()
@@ -155,6 +182,7 @@ async function run(): Promise<void> {
         keybindingsExists: keybindings.exists,
         keybindingOverrideCount: Object.keys(keybindings.overrides).length,
         keybindingDiagnostics: keybindings.diagnostics.length,
+        keybindingWriteRoundTrip: true,
         profileCount: profiles.profiles.length,
         activeProfileId: profiles.activeProfileId,
         multiProfileUi: profiles.multiProfileUi,

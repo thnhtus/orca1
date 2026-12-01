@@ -78,6 +78,10 @@ export type PersistedUIUpdateResult = {
 }
 
 /** Host-agnostic ui.set semantics; the Electron and Tauri hosts must not diverge here. */
+export function uiUpdateClearsProtectedSecret(updates: Partial<PersistedState['ui']>): boolean {
+  return 'browserKagiSessionLink' in updates && !updates.browserKagiSessionLink
+}
+
 export function applyPersistedUIUpdate(input: PersistedUIUpdateInput): PersistedUIUpdateResult {
   const { currentUI, previousUI, updates, clearsProtectedSecret, persistActiveView } = input
   const sanitizedUpdates = stripMainOwnedTelemetryMarkerFromUI(updates)
@@ -246,8 +250,7 @@ export function updatePersistedUI(
   operations: UIUpdateOperations,
   updates: Partial<PersistedState['ui']>
 ): void {
-  const clearsProtectedSecret =
-    'browserKagiSessionLink' in updates && !updates.browserKagiSessionLink
+  const clearsProtectedSecret = uiUpdateClearsProtectedSecret(updates)
   if (clearsProtectedSecret) {
     operations.removeRetainedBlob(PROTECTED_SECRET_SLOT.browserKagiSessionLink)
   }
