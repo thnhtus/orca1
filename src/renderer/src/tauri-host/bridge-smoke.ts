@@ -1,5 +1,6 @@
 import { createUnmigratedNamespaceProxy, requireTauriInvoke } from './host-call'
 import { hostSubscribe, awaitHostEventRegistration } from './host-events'
+import { namespaceRegistrations } from './namespace-registry'
 import { installTauriPreloadApiIfPresent } from './tauri-preload-api'
 
 // Why: this page exists only to prove the renderer bridge against the real host, so it reports
@@ -162,6 +163,14 @@ async function run(): Promise<void> {
     if (echoEvent !== pingPayload) {
       throw new Error(`hostSubscribe payload mismatch: ${JSON.stringify(echoEvent)}`)
     }
+    // Each migrated namespace carries its own real-host assertions, so parallel namespace work
+    // never edits this shared smoke page.
+    const namespaceSmoke: Record<string, unknown> = {}
+    for (const registration of namespaceRegistrations) {
+      if (registration.smoke) {
+        namespaceSmoke[String(registration.namespace)] = await registration.smoke()
+      }
+    }
     await report(
       'OK',
       JSON.stringify({
@@ -191,6 +200,7 @@ async function run(): Promise<void> {
         authPersistence: authStatus.persistence,
         authCredentialError: authStatus.credentialError ?? null,
         echoEvent,
+        namespaces: namespaceSmoke,
         partialError: partialRejection.message,
         unmigratedError: rejection.message
       })

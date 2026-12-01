@@ -5,13 +5,49 @@
 - [x] Tạo host API typed cho renderer (`src/renderer/src/tauri-host/`), thay thế preload hiện tại.
 - [x] Tạo adapter runtime: `installTauriPreloadApiIfPresent()` — no-op khi chạy trên Electron/Web, chỉ cài `window.api` khi `window.__TAURI_INTERNALS__` có mặt; gọi từ đầu `src/renderer/src/main.tsx`.
 - [x] Kênh event renderer ← host: `hostSubscribe`/`awaitHostEventRegistration` (`host-events.ts`), đã map `settings.onChanged` → `host:settings:changed` và `ui.onStateChanged` → `host:ui:stateChanged`.
-- [ ] Di chuyển từng preload namespace sang host (mỗi PR giữ consumer render không đổi). Đã migrate (7/99): `platform.get`, `stats.getSummary`, `settings.get`/`getSync`, `ui.get`, `onboarding.get`, `keybindings` (get/reload/ensureFile/setAction — trọn namespace), `orcaProfiles.list`/`authStatus`. Namespace migrate một phần dùng `createMergedNamespaceProxy`; namespace chưa migrate reject `HostMethodNotMigratedError`.
+- [ ] Di chuyển từng preload namespace sang host (mỗi PR giữ consumer render không đổi). Đã migrate (7/99): `platform.get`, `stats.getSummary`, `settings.get`/`getSync`, `ui.get`, `onboarding.get`, `keybindings` (get/reload/ensureFile/setAction — trọn namespace), `orcaProfiles.list`/`authStatus`. Đăng ký theo file: `src/renderer/src/tauri-host/namespaces/*.ts` + `native/orca-tauri/src/domains/*.rs` tự được nhận; namespace chưa migrate reject `HostMethodNotMigratedError`.
 - [ ] Di chuyển các namespace còn lại (92): toàn bộ `pty`, `fs`, `git`, `gh`/`gl`/`linear`/`jira`, `browser`, `shell`, `ssh`, `runtime*`, `workspaces`/`worktrees`, `updater`, `plugins`, `mobile`, v.v.
 - [ ] Xóa preload export Electron ngay khi nhóm tương ứng không còn consumer.
 - [ ] Validate input ở boundary; chuẩn hóa lỗi và retry/cancellation.
 - [ ] Test contract TS/Rust cho các API đã chuyển.
 
 ## Thiết kế (định hướng, không stub)
+
+## Hợp đồng thêm namespace (song song an toàn)
+
+Mỗi namespace là **hai file mới**, không sửa file dùng chung — nhờ vậy nhiều agent làm song song không conflict:
+
+1. Rust: `native/orca-tauri/src/domains/<name>.rs`
+   ```rust
+   use super::api::{to_host_value, Ctx, Routes};
+
+   fn example_get(_ctx: &Ctx<'_>, _params: Option<serde_json::Value>) -> Result<serde_json::Value, String> {
+       to_host_value(serde_json::json!({ "ok": true }))
+   }
+
+   pub const ROUTES: Routes = &[("example.get", example_get)];
+   ```
+   `build.rs` quét thư mục `src/domains/*.rs` (và `<dir>/mod.rs`) và tự sinh `dispatch()` — không khai báo module ở đâu khác. Tên method trong `ROUTES` phải khớp `hostCall('<method>')` phía renderer. Tên trùng nhau giữa các file sẽ làm route đầu tiên thắng; giữ prefix = tên namespace.
+2. Renderer: `src/renderer/src/tauri-host/namespaces/<name>.ts`
+   ```ts
+   import type { NamespaceRegistration } from '../namespace-registry'
+
+   const registration: NamespaceRegistration = {
+     namespace: 'example',
+     members: { get: () => hostCall('example.get') },
+     smoke: async () => ({ ok: (await hostCall<{ ok: boolean }>('example.get')).ok })
+   }
+
+   export default registration
+   ```
+   `namespace-registry.ts` dùng `import.meta.glob` nên file tự xuất hiện trong `window.api`. `smoke` (tuỳ chọn) chạy trong `tauri-smoke.html` qua bridge-smoke và **phải read-only** (không ghi config/DB thật).
+
+Quy tắc:
+
+- Logic nghiệp vụ dùng chung với Electron đặt ở `src/shared/**` (như `keybindings`); Rust chỉ làm IO/native (file, sqlite, process, keychain) để hai host không lệch.
+- Không sửa `Cargo.toml` khi chạy song song; cần crate mới thì báo lại để thêm một lần.
+- Không xoá handler Electron ở giai đoạn C; Electron vẫn là runtime phát hành tới F1.
+- Method chưa làm phải rơi vào `HostMethodNotMigratedError` (đừng trả default).
 
 - Một cửa vào duy nhất: `host_call(method, params)` (command Rust). Namespace chưa migrate trả proxy reject `HostMethodNotMigratedError` — không bao giờ trả default, vì default sẽ giấu tính năng thiếu.
 - `platform.get` / `settings.getSync` là sync trong contract preload → host inject `__ORCA_TAURI_PLATFORM__` và `__ORCA_TAURI_SETTINGS__` qua init script (lần load cửa sổ).
