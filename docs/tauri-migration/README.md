@@ -40,7 +40,7 @@ Xem [performance-findings.md](performance-findings.md) để biết các hotspot
 | A1 inventory    | ĐANG LÀM — snapshot tĩnh xong, chưa đối chiếu semantic                                      |
 | A2 architecture | DONE (ADR 0001–0003)                                                                        |
 | B1 Tauri host   | ĐANG LÀM — host chạy + smoke OK trên macOS (packaged); còn lifecycle/logging, Windows/Linux |
-| C1 renderer API | ĐANG LÀM — 7/99 namespace đã migrate, smoke OK; còn contract test + xóa preload             |
+| C1 renderer API | ĐANG LÀM — 7/99 namespace migrate, đăng ký theo file; còn contract test + xóa preload       |
 | B2, C2, D1–D4   | TODO                                                                                        |
 | E1–E3, F1       | TODO                                                                                        |
 
@@ -49,5 +49,7 @@ Xem [performance-findings.md](performance-findings.md) để biết các hotspot
 Đã chạy dưới Tauri host (renderer thật, macOS): `platform.get`, `stats.getSummary`, `settings.get`/`getSync`, `ui.get`, `onboarding.get`, `keybindings.get`, `orcaProfiles.list`/`authStatus`, event `settings.onChanged` + `ui.onStateChanged`. Mọi namespace khác reject `HostMethodNotMigratedError` — không trả default.
 
 Đã có Rust handler nhưng renderer chưa wire: `keybindings.setDocument`.
+
+Đăng ký namespace theo file (song song an toàn): Rust `native/orca-tauri/src/domains/<name>.rs` export `pub const ROUTES`, renderer `src/renderer/src/tauri-host/namespaces/<name>.ts` export default `NamespaceRegistration`. `build.rs` và `import.meta.glob` tự nhận file mới — xem hợp đồng ở [C1](C1-renderer-api.md#hợp-đồng-thêm-namespace-song-song-an-toàn).
 
 Chỉ cập nhật thành `DONE` kèm liên kết commit/evidence và lệnh kiểm tra đã chạy. Thứ tự phụ thuộc: A → B → C; D chạy theo dependency của inventory; E sau các miền bắt buộc; F cuối cùng.
