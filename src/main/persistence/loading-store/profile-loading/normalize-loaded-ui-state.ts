@@ -23,7 +23,7 @@ import { stripMainOwnedTelemetryMarkerFromUI } from '../../../../shared/ui-state
 import {
   readDeprecatedExperimentFlag,
   resolveSetupGuideSidebarDismissedOnLoad
-} from '../../applying-settings/onboarding-normalization'
+} from '../../../../shared/onboarding/onboarding-normalization'
 import type { PersistedState } from '../../../../shared/orca-profiles/persisted-state-types'
 import type { OnboardingState } from '../../../../shared/onboarding/onboarding-state-types'
 

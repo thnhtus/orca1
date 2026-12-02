@@ -1,5 +1,5 @@
 import { ipcMain } from 'electron'
-import { sanitizeOnboardingUpdate } from '../persistence/applying-settings/onboarding-normalization'
+import { sanitizeOnboardingUpdate } from '../../shared/onboarding/onboarding-normalization'
 import type { Store } from '../persistence/loading-store/store'
 import type { OnboardingState } from '../../shared/onboarding/onboarding-state-types'
 import type { ChatUiLaunchTipVariant } from '../../shared/feature-education/chat-ui-launch-tip-audience'

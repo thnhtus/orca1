@@ -25,7 +25,7 @@ import {
   normalizeLoadedOnboardingState,
   normalizeNotificationSettings,
   persistedNotificationSettingsRepaired
-} from '../../applying-settings/onboarding-normalization'
+} from '../../../../shared/onboarding/onboarding-normalization'
 
 export type PreparedLoadedProfileSettings = {
   migratedPortugueseUiLanguage: Pick<

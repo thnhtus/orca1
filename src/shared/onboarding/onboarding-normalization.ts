@@ -2,16 +2,16 @@ import type {
   OnboardingChecklistState,
   OnboardingOutcome,
   OnboardingState
-} from '../../../shared/onboarding/onboarding-state-types'
-import type { NotificationSettings } from '../../../shared/notifications/notification-settings-types'
-import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
-import { getDefaultNotificationSettings } from '../../../shared/notifications/notification-settings-defaults'
-import { normalizeVisibleExecutionHostIds } from '../../../shared/execution-host/execution-host'
+} from './onboarding-state-types'
+import type { NotificationSettings } from '../notifications/notification-settings-types'
+import type { PersistedState } from '../orca-profiles/persisted-state-types'
+import { getDefaultNotificationSettings } from '../notifications/notification-settings-defaults'
+import { normalizeVisibleExecutionHostIds } from '../execution-host/execution-host'
 import {
   getDefaultOnboardingState,
   ONBOARDING_FINAL_STEP,
   ONBOARDING_FLOW_VERSION
-} from '../../../shared/onboarding/onboarding-defaults'
+} from './onboarding-defaults'
 
 export function normalizeNotificationSettings(value: unknown): NotificationSettings {
   const defaults = getDefaultNotificationSettings()
@@ -201,9 +201,10 @@ export function sanitizeOnboardingUpdate(
       const defaults = getDefaultOnboardingState().checklist
       const rc = rawChecklist as Record<string, unknown>
       const checklist: Partial<OnboardingChecklistState> = {}
-      for (const key of Object.keys(defaults) as (keyof OnboardingChecklistState)[]) {
+      for (const key of Object.keys(defaults)) {
+        const memberKey: keyof OnboardingChecklistState = key as keyof OnboardingChecklistState
         if (key in rc && typeof rc[key] === 'boolean') {
-          checklist[key] = rc[key] as boolean
+          checklist[memberKey] = rc[key] as boolean
         }
       }
       out.checklist = checklist
