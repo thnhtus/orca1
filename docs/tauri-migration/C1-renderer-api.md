@@ -5,11 +5,11 @@
 - [x] Tạo host API typed cho renderer (`src/renderer/src/tauri-host/`), thay thế preload hiện tại.
 - [x] Tạo adapter runtime: `installTauriPreloadApiIfPresent()` — no-op khi chạy trên Electron/Web, chỉ cài `window.api` khi `window.__TAURI_INTERNALS__` có mặt; gọi từ đầu `src/renderer/src/main.tsx`.
 - [x] Kênh event renderer ← host: `hostSubscribe`/`awaitHostEventRegistration` (`host-events.ts`), đã map `settings.onChanged` → `host:settings:changed` và `ui.onStateChanged` → `host:ui:stateChanged`.
-- [ ] Di chuyển từng preload namespace sang host (mỗi PR giữ consumer render không đổi). Đã migrate (8/99): `platform.get`, `stats.getSummary`, `settings.get`/`getSync`, `ui.get`, `onboarding.get`, `keybindings` (get/reload/ensureFile/setAction — trọn namespace), `orcaProfiles.list`/`authStatus`, `app.getIdentity`/`getMacosUpgradeSupport`. Đăng ký theo file: `src/renderer/src/tauri-host/namespaces/*.ts` + `native/orca-tauri/src/domains/*.rs` tự được nhận; namespace chưa migrate reject `HostMethodNotMigratedError`.
-- [ ] Di chuyển các namespace còn lại (92): toàn bộ `pty`, `fs`, `git`, `gh`/`gl`/`linear`/`jira`, `browser`, `shell`, `ssh`, `runtime*`, `workspaces`/`worktrees`, `updater`, `plugins`, `mobile`, v.v.
+- [ ] Di chuyển từng preload namespace sang host (mỗi PR giữ consumer render không đổi). Đã migrate (9/99): `platform.get`, `stats.getSummary`, `settings.get`/`getSync`, `ui.get`, `onboarding.get`, `keybindings` (get/reload/ensureFile/setAction — trọn namespace), `orcaProfiles.list`/`authStatus`, `app.getIdentity`/`getMacosUpgradeSupport`, `sparsePresets` (list/save/remove + `onChanged` — trọn namespace). Đăng ký theo file: `src/renderer/src/tauri-host/namespaces/*.ts` + `native/orca-tauri/src/domains/*.rs` tự được nhận; namespace chưa migrate reject `HostMethodNotMigratedError`.
+- [ ] Di chuyển các namespace còn lại (91): toàn bộ `pty`, `fs`, `git`, `gh`/`gl`/`linear`/`jira`, `browser`, `shell`, `ssh`, `runtime*`, `workspaces`/`worktrees`, `updater`, `plugins`, `mobile`, v.v.
 - [ ] Xóa preload export Electron ngay khi nhóm tương ứng không còn consumer.
 - [ ] Validate input ở boundary; chuẩn hóa lỗi và retry/cancellation.
-- [ ] Test contract TS/Rust cho các API đã chuyển.
+- [x] Test contract TS/Rust cho các API đã chuyển: `src/renderer/src/tauri-host/host-call-contract.test.ts` đối chiếu mọi `hostCall('<ns>.<method>')` với `pub const ROUTES` của Rust và bắt buộc mỗi prefix route có file namespace renderer.
 
 ## Thiết kế (định hướng, không stub)
 
@@ -29,18 +29,20 @@ Mỗi namespace là **hai file mới**, không sửa file dùng chung — nhờ 
    ```
    `build.rs` quét thư mục `src/domains/*.rs` (và `<dir>/mod.rs`) và tự sinh `dispatch()` — không khai báo module ở đâu khác. Tên method trong `ROUTES` phải khớp `hostCall('<method>')` phía renderer. Tên trùng nhau giữa các file sẽ làm route đầu tiên thắng; giữ prefix = tên namespace.
 2. Renderer: `src/renderer/src/tauri-host/namespaces/<name>.ts`
-   ```ts
-   import type { NamespaceRegistration } from '../namespace-registry'
 
-   const registration: NamespaceRegistration = {
-     namespace: 'example',
-     members: { get: () => hostCall('example.get') },
-     smoke: async () => ({ ok: (await hostCall<{ ok: boolean }>('example.get')).ok })
-   }
+```ts
+import type { NamespaceRegistration } from '../namespace-registry'
 
-   export default registration
-   ```
-   `namespace-registry.ts` dùng `import.meta.glob` nên file tự xuất hiện trong `window.api`. `smoke` (tuỳ chọn) chạy trong `tauri-smoke.html` qua bridge-smoke và **phải read-only** (không ghi config/DB thật).
+const registration: NamespaceRegistration = {
+  namespace: 'example',
+  members: { get: () => hostCall('example.get') },
+  smoke: async () => ({ ok: (await hostCall<{ ok: boolean }>('example.get')).ok })
+}
+
+export default registration
+```
+
+`namespace-registry.ts` dùng `import.meta.glob` nên file tự xuất hiện trong `window.api`. `smoke` (tuỳ chọn) chạy trong `tauri-smoke.html` qua bridge-smoke và **phải read-only** (không ghi config/DB thật).
 
 Quy tắc:
 
@@ -67,6 +69,8 @@ Quy tắc:
 - Slice ghi `keybindings` (2026-11-30): `ensureFile()` tạo file user, `setAction({actionId: 'tab.newMarkdown', bindings: ['Mod+Shift+Alt+M']})` → `platformOverrides.darwin['tab.newMarkdown'] = ["Mod+Alt+Shift+M"]` (normalize đổi thứ tự), `setAction({bindings: null})` xoá override; `SMOKE OK` với `keybindingWriteRoundTrip: true`, `keybindingDiagnostics: 0`. Lưu ý build: asset nhúng vào binary lúc `cargo build` → phải `vite build` TRƯỚC `cargo build`.
 - Slice `orcaProfiles.list` + `authStatus` (2026-11-30): `SMOKE OK` với `profileCount: 1`, `activeProfileId: "local-default"`, `multiProfileUi: false`, `authState: "reconnect-required"`, `authCredentialError: "The saved Orca account session is sealed by the Electron build. Sign in again on this host."`; `orcaProfiles.createLocal()` reject `HostMethodNotMigratedError`.
 
+- Slice `sparsePresets` (2026-12-02): store là domain `sparsePresetsByRepo` trong `profile-state.db` (`Record<repoId, SparsePreset[]>`). Rust `native/orca-tauri/src/domains/sparse_presets.rs` giữ nguyên hợp đồng Electron: `Repo "<id>" not found` (không có repo trong domain `repos`), lỗi validate trả `{errorCode, error}` như `SPARSE_PRESET_FAILURE_COPY` chứ không throw, `createdAt` giữ khi update, id mới = UUIDv4 (`getrandom`, thêm direct dep 1 dòng trong `Cargo.toml`), phát `host:sparsePresets:changed`. Hai khác biệt có chủ đích: (a) sort theo `name` làm ở renderer (`localeCompare` = ICU, Rust không tái tạo được), (b) read-modify-write bảo vệ bằng `Mutex` tiến trình thay vì revision fence, vì `profile_state_meta.revision` là bộ đếm chung nên fence sẽ báo conflict giả khi domain khác ghi. Gap: chưa có `assertWslMoveProjectWritable` (fence WSL-move của Electron) — chờ D1/D3.
+
 ## Bằng chứng đã có
 
 - Smoke bridge (`tauri-smoke.html`, `ORCA_TAURI_SMOKE` tuỳ chế độ): xác minh `platform.get`, `stats.getSummary`, `settings.get`/`getSync`, `ui.get`, `onboarding.get`, `keybindings.get`, `orcaProfiles.list`/`authStatus`, event `host:echo`, và reject “chưa migrate” theo `HostMethodNotMigratedError`.
@@ -76,5 +80,5 @@ Quy tắc:
 
 - Renderer không import Electron và không gọi IPC Electron. ✔ (không import Electron ở `src/renderer`)
 - Không còn preload Electron trong đường chạy Tauri. ✔ (bridge Tauri cài `window.api` riêng; `src/preload` vẫn tồn tại cho Electron)
-- API host có schema và tests. (chưa — cần thêm contract test TS/Rust cho `platform`/`stats`/`settings`/`ui`/`onboarding`/`keybindings`/`orcaProfiles`)
+- API host có schema và tests. ✔ (contract test `host-call-contract.test.ts` giữ `hostCall` ↔ `ROUTES`; smoke bridge phủ `platform`/`stats`/`settings`/`ui`/`onboarding`/`keybindings`/`orcaProfiles`/`app`)
 - Không còn adapter Electron compatibility trong sản phẩm. (chưa — còn `src/preload/`; xóa dần theo namespace khi migrate xong)

@@ -1,2 +1,2 @@
-# Taste
-See [taste/taste.md](taste/taste.md)
+- Prefers using generator script to create stub files. Confidence: 0.8
+- Prefers following waves to migrate namespaces. Confidence: 0.9

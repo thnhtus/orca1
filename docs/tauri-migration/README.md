@@ -40,15 +40,17 @@ Xem [performance-findings.md](performance-findings.md) để biết các hotspot
 | A1 inventory    | ĐANG LÀM — snapshot tĩnh xong, chưa đối chiếu semantic                                      |
 | A2 architecture | DONE (ADR 0001–0003)                                                                        |
 | B1 Tauri host   | ĐANG LÀM — host chạy + smoke OK trên macOS (packaged); còn lifecycle/logging, Windows/Linux |
-| C1 renderer API | ĐANG LÀM — 7/99 namespace migrate, đăng ký theo file; còn contract test + xóa preload       |
+| C1 renderer API | ĐANG LÀM — 9/99 namespace migrate, đăng ký theo file; còn xóa preload                       |
 | B2, C2, D1–D4   | TODO                                                                                        |
 | E1–E3, F1       | TODO                                                                                        |
 
 ### Tiến độ migrate namespace (C1/C2)
 
-Đã chạy dưới Tauri host (renderer thật, macOS): `platform.get`, `stats.getSummary`, `settings.get`/`getSync`, `ui.get`, `onboarding.get`, `keybindings.get`, `orcaProfiles.list`/`authStatus`, event `settings.onChanged` + `ui.onStateChanged`. Mọi namespace khác reject `HostMethodNotMigratedError` — không trả default.
+Đã chạy dưới Tauri host (renderer thật, macOS): `platform.get`, `stats.getSummary`, `settings.get`/`getSync`, `ui.get`, `onboarding.get`, `keybindings` (get/reload/ensureFile/setAction), `orcaProfiles.list`/`authStatus`, `app.getIdentity`/`getMacosUpgradeSupport`, `sparsePresets.list`/`save`/`remove`, event `settings.onChanged` + `ui.onStateChanged` + `sparsePresets.onChanged`. Mọi namespace khác reject `HostMethodNotMigratedError` — không trả default.
 
-Đã có Rust handler nhưng renderer chưa wire: `keybindings.setDocument`.
+Ghi chú parity `sparsePresets`: bản Rust không tái hiện `assertWslMoveProjectWritable` (fence chuyển repo sang WSL nằm trong userData của Electron) — ghi nhận là gap, xử lý khi D1/D3 chuyển WSL move sang host.
+
+Contract renderer↔Rust được giữ bằng test `src/renderer/src/tauri-host/host-call-contract.test.ts` (mọi `hostCall('<ns>.<method>')` phải có route trong `ROUTES`, và mỗi prefix route phải có file namespace đăng ký).
 
 Đăng ký namespace theo file (song song an toàn): Rust `native/orca-tauri/src/domains/<name>.rs` export `pub const ROUTES`, renderer `src/renderer/src/tauri-host/namespaces/<name>.ts` export default `NamespaceRegistration`. `build.rs` và `import.meta.glob` tự nhận file mới — xem hợp đồng ở [C1](C1-renderer-api.md#hợp-đồng-thêm-namespace-song-song-an-toàn).
 
