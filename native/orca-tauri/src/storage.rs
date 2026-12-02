@@ -46,11 +46,18 @@ fn active_profile_id(user_data: &Path) -> Result<String, String> {
 }
 
 fn profile_state_db_path(user_data: &Path) -> Result<PathBuf, String> {
+    Ok(profile_storage_dir_for(user_data)?.join("profile-state.db"))
+}
+
+fn profile_storage_dir_for(user_data: &Path) -> Result<PathBuf, String> {
     let profile_id = active_profile_id(user_data)?;
-    Ok(user_data
-        .join("profiles")
-        .join(profile_id)
-        .join("profile-state.db"))
+    Ok(user_data.join("profiles").join(profile_id))
+}
+
+/// Sidecar files (workspace-space analysis snapshot, session blobs) live beside `profile-state.db`,
+/// matching Electron's `dirname(dataFile)` profile directory.
+pub fn profile_storage_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    profile_storage_dir_for(&user_data_dir(app)?)
 }
 
 #[derive(Debug, Serialize)]

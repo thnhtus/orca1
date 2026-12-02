@@ -40,13 +40,13 @@ Xem [performance-findings.md](performance-findings.md) để biết các hotspot
 | A1 inventory    | ĐANG LÀM — snapshot tĩnh xong, chưa đối chiếu semantic                                      |
 | A2 architecture | DONE (ADR 0001–0003)                                                                        |
 | B1 Tauri host   | ĐANG LÀM — host chạy + smoke OK trên macOS (packaged); còn lifecycle/logging, Windows/Linux |
-| C1 renderer API | ĐANG LÀM — 9/99 namespace migrate, đăng ký theo file; còn xóa preload                       |
+| C1 renderer API | ĐANG LÀM — 10/99 namespace migrate, đăng ký theo file; còn xóa preload                      |
 | B2, C2, D1–D4   | TODO                                                                                        |
 | E1–E3, F1       | TODO                                                                                        |
 
 ### Tiến độ migrate namespace (C1/C2)
 
-Đã chạy dưới Tauri host (renderer thật, macOS): `platform.get`, `stats.getSummary`, `settings.get`/`getSync`, `ui.get`, `onboarding.get`, `keybindings` (get/reload/ensureFile/setAction), `orcaProfiles.list`/`authStatus`, `app.getIdentity`/`getMacosUpgradeSupport`, `sparsePresets.list`/`save`/`remove`, event `settings.onChanged` + `ui.onStateChanged` + `sparsePresets.onChanged`. Mọi namespace khác reject `HostMethodNotMigratedError` — không trả default.
+Đã chạy dưới Tauri host (renderer thật, macOS): `platform.get`, `stats.getSummary`, `settings.get`/`getSync`, `ui.get`/`setDocument`/`getFeatureInteractionTelemetryBuckets`/`recordFeatureInteraction`, `onboarding.get`/`setDocument`, `keybindings` (get/reload/ensureFile/setAction), `orcaProfiles.list`/`authStatus`, `app.getIdentity`/`getMacosUpgradeSupport`, `sparsePresets.list`/`save`/`remove`, `workspaceSpace.getCachedAnalysis`, event `settings.onChanged` + `ui.onStateChanged` + `sparsePresets.onChanged`. Mọi namespace khác reject `HostMethodNotMigratedError` — không trả default.
 
 Ghi chú parity `sparsePresets`: bản Rust không tái hiện `assertWslMoveProjectWritable` (fence chuyển repo sang WSL nằm trong userData của Electron) — ghi nhận là gap, xử lý khi D1/D3 chuyển WSL move sang host.
 
