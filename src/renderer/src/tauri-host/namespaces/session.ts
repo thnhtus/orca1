@@ -4,7 +4,14 @@ import {
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import { getDefaultWorkspaceSession } from '../../../../shared/orca-profiles/constants'
-import type { WorkspaceSessionState } from '../../../../shared/workspace-session/workspace-session-state-types'
+import type {
+  WorkspaceSessionSetOptions,
+  WorkspaceSessionSetResult
+} from '../../../../shared/workspace-session/desktop-relay-write'
+import type {
+  WorkspaceSessionPatch,
+  WorkspaceSessionState
+} from '../../../../shared/workspace-session/workspace-session-state-types'
 import { hostCall } from '../host-call'
 import type { NamespaceRegistration } from '../namespace-registry'
 
@@ -33,6 +40,21 @@ const registration: NamespaceRegistration = {
   members: {
     get: (hostId?: ExecutionHostId) => readSession(hostId),
     listHostIds: () => listSessionHostIds(),
+    set: (
+      state: WorkspaceSessionState,
+      hostId?: ExecutionHostId,
+      _options?: WorkspaceSessionSetOptions
+    ): Promise<WorkspaceSessionSetResult> =>
+      hostCall<WorkspaceSessionSetResult>('session.set', {
+        state,
+        hostId: normalizeExecutionHostId(hostId) ?? LOCAL_EXECUTION_HOST_ID
+      }),
+    patch: async (patch: WorkspaceSessionPatch, hostId?: ExecutionHostId): Promise<void> => {
+      await hostCall<null>('session.patch', {
+        patch,
+        hostId: normalizeExecutionHostId(hostId) ?? LOCAL_EXECUTION_HOST_ID
+      })
+    },
     // The Rust host commits profile-state SQLite transactions synchronously, so flush is durable.
     flush: async (): Promise<void> => {}
   },

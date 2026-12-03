@@ -8,6 +8,22 @@ use std::process::{Command, Output, Stdio};
 
 const MAX_STATUS_ENTRIES: usize = 5_000;
 const MAX_DIFF_BYTES: usize = 10 * 1024 * 1024;
+const MAX_BLAME_BYTES: usize = 2 * 1024 * 1024;
+const DEFAULT_HISTORY_LIMIT: usize = 50;
+const MAX_HISTORY_LIMIT: usize = 200;
+const MAX_REFS_LIST: usize = 500;
+
+fn validate_git_ref_arg(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || trimmed.starts_with('-')
+        || trimmed.bytes().any(|b| b < 0x20 || b == 0x7f)
+        || trimmed.contains(char::is_whitespace)
+    {
+        return Err(format!("invalid git ref argument: {raw}"));
+    }
+    Ok(trimmed.to_string())
+}
 
 fn reject_remote_connection(connection_id: Option<&str>) -> Result<(), String> {
     if connection_id.is_some_and(|s| !s.trim().is_empty()) {
@@ -811,6 +827,456 @@ fn git_check_ignored(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, Stri
     to_host_value(ignored)
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PushTarget {
+    remote_name: String,
+    branch_name: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RemoteOpArgs {
+    worktree_path: String,
+    #[serde(default)]
+    connection_id: Option<String>,
+    #[serde(default)]
+    push_target: Option<PushTarget>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PushArgs {
+    worktree_path: String,
+    #[serde(default)]
+    publish: Option<bool>,
+    #[serde(default)]
+    force_with_lease: Option<bool>,
+    #[serde(default)]
+    connection_id: Option<String>,
+    #[serde(default)]
+    push_target: Option<PushTarget>,
+}
+
+fn git_fetch(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let value = params.ok_or_else(|| "git.fetch requires params".to_string())?;
+    let args: RemoteOpArgs =
+        serde_json::from_value(value).map_err(|error| format!("invalid git.fetch params: {error}"))?;
+    reject_remote_connection(args.connection_id.as_deref())?;
+    let (worktree, _) = authorize_path(ctx.app, &args.worktree_path)?;
+    if let Some(target) = args.push_target {
+        let remote = validate_git_ref_arg(&target.remote_name)?;
+        let branch = validate_git_ref_arg(&target.branch_name)?;
+        run_git_ok(&worktree, &["fetch", "--", &remote, &branch])?;
+    } else {
+        run_git_ok(&worktree, &["fetch", "--prune"])?;
+    }
+    Ok(Value::Null)
+}
+
+fn git_push(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let value = params.ok_or_else(|| "git.push requires params".to_string())?;
+    let args: PushArgs =
+        serde_json::from_value(value).map_err(|error| format!("invalid git.push params: {error}"))?;
+    reject_remote_connection(args.connection_id.as_deref())?;
+    let (worktree, _) = authorize_path(ctx.app, &args.worktree_path)?;
+    let mut owned_args: Vec<String> = vec!["push".to_string()];
+    if args.publish.unwrap_or(false) {
+        owned_args.push("--set-upstream".to_string());
+    }
+    if args.force_with_lease.unwrap_or(false) {
+        owned_args.push("--force-with-lease".to_string());
+    }
+    if let Some(target) = args.push_target {
+        owned_args.push(validate_git_ref_arg(&target.remote_name)?);
+        owned_args.push(validate_git_ref_arg(&target.branch_name)?);
+    }
+    let refs: Vec<&str> = owned_args.iter().map(String::as_str).collect();
+    run_git_ok(&worktree, &refs)?;
+    Ok(Value::Null)
+}
+
+fn git_pull(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let value = params.ok_or_else(|| "git.pull requires params".to_string())?;
+    let args: RemoteOpArgs =
+        serde_json::from_value(value).map_err(|error| format!("invalid git.pull params: {error}"))?;
+    reject_remote_connection(args.connection_id.as_deref())?;
+    let (worktree, _) = authorize_path(ctx.app, &args.worktree_path)?;
+    if let Some(target) = args.push_target {
+        let remote = validate_git_ref_arg(&target.remote_name)?;
+        let branch = validate_git_ref_arg(&target.branch_name)?;
+        run_git_ok(&worktree, &["pull", "--", &remote, &branch])?;
+    } else {
+        run_git_ok(&worktree, &["pull"])?;
+    }
+    Ok(Value::Null)
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CreateBranchArgs {
+    worktree_path: String,
+    name: String,
+    start_point: String,
+    #[serde(default)]
+    connection_id: Option<String>,
+}
+
+fn create_branch_in_worktree(worktree: &Path, name: &str, start_point: &str) -> Result<Value, String> {
+    let valid_name = validate_git_ref_arg(name)?;
+    let valid_start = validate_git_ref_arg(start_point)?;
+    let check = run_git(worktree, &["check-ref-format", "--branch", &valid_name])?;
+    if !check.status.success() {
+        return Ok(serde_json::json!({
+            "outcome": "refused",
+            "message": format!("Invalid branch name: {valid_name}")
+        }));
+    }
+    let output = run_git(worktree, &["branch", "--", &valid_name, &valid_start])?;
+    if output.status.success() {
+        let commit_id = run_git(worktree, &["rev-parse", "--verify", &valid_name])
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
+        Ok(serde_json::json!({
+            "outcome": "landed",
+            "branch": valid_name,
+            "commitId": commit_id,
+        }))
+    } else {
+        Ok(serde_json::json!({
+            "outcome": "refused",
+            "message": String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        }))
+    }
+}
+
+fn git_create_branch(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let value = params.ok_or_else(|| "git.createBranch requires params".to_string())?;
+    let args: CreateBranchArgs = serde_json::from_value(value)
+        .map_err(|error| format!("invalid git.createBranch params: {error}"))?;
+    reject_remote_connection(args.connection_id.as_deref())?;
+    let (worktree, _) = authorize_path(ctx.app, &args.worktree_path)?;
+    create_branch_in_worktree(&worktree, &args.name, &args.start_point)
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RefsArgs {
+    worktree_path: String,
+    #[serde(default)]
+    connection_id: Option<String>,
+    #[serde(default)]
+    query: Option<String>,
+}
+
+fn list_refs_in_worktree(worktree: &Path, query: Option<&str>) -> Result<Value, String> {
+    let count_arg = format!("--count={MAX_REFS_LIST}");
+    let output = run_git_ok(
+        worktree,
+        &[
+            "for-each-ref",
+            &count_arg,
+            "--sort=-committerdate",
+            "--format=%(refname)\x1f%(refname:short)\x1f%(objectname)",
+            "refs/heads",
+            "refs/remotes",
+            "refs/tags",
+        ],
+    )?;
+    let filter = query
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_ascii_lowercase);
+    let mut items = Vec::new();
+    for line in String::from_utf8_lossy(&output.stdout).lines() {
+        let mut parts = line.split('\x1f');
+        let full = parts.next().unwrap_or_default();
+        let short = parts.next().unwrap_or_default();
+        let oid = parts.next().unwrap_or_default();
+        if full.is_empty() || short.is_empty() || full.ends_with("/HEAD") {
+            continue;
+        }
+        if let Some(q) = filter.as_deref() {
+            if !short.to_ascii_lowercase().contains(q) {
+                continue;
+            }
+        }
+        let category = if full.starts_with("refs/heads/") {
+            "branches"
+        } else if full.starts_with("refs/remotes/") {
+            "remote branches"
+        } else {
+            "tags"
+        };
+        items.push(serde_json::json!({
+            "id": full,
+            "name": short,
+            "revision": oid,
+            "category": category,
+        }));
+    }
+    Ok(Value::Array(items))
+}
+
+fn git_refs(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let value = params.ok_or_else(|| "git.refs requires params".to_string())?;
+    let args: RefsArgs =
+        serde_json::from_value(value).map_err(|error| format!("invalid git.refs params: {error}"))?;
+    reject_remote_connection(args.connection_id.as_deref())?;
+    let (worktree, _) = authorize_path(ctx.app, &args.worktree_path)?;
+    list_refs_in_worktree(&worktree, args.query.as_deref())
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct HistoryArgs {
+    worktree_path: String,
+    #[serde(default)]
+    connection_id: Option<String>,
+    #[serde(default)]
+    refs: Option<Value>,
+    #[serde(default)]
+    limit: Option<usize>,
+    #[serde(default)]
+    skip: Option<usize>,
+}
+
+fn read_history_in_worktree(
+    worktree: &Path,
+    refs_value: Option<&Value>,
+    limit: usize,
+    skip: usize,
+) -> Result<Value, String> {
+    let mut cmd_args: Vec<String> = vec![
+        "log".to_string(),
+        format!("--max-count={}", limit + 1),
+        format!("--skip={skip}"),
+        "--format=%H\x1f%P\x1f%s\x1f%B\x1f%an\x1f%ae\x1f%at\x1e".to_string(),
+    ];
+    match refs_value {
+        Some(Value::String(mode)) if mode == "all" => cmd_args.push("--all".to_string()),
+        Some(Value::Array(list)) if !list.is_empty() => {
+            for item in list {
+                if let Some(r) = item.as_str() {
+                    cmd_args.push(validate_git_ref_arg(r)?);
+                }
+            }
+        }
+        _ => cmd_args.push("HEAD".to_string()),
+    }
+    let arg_refs: Vec<&str> = cmd_args.iter().map(String::as_str).collect();
+    let output = run_git(worktree, &arg_refs)?;
+    if !output.status.success() {
+        // Unborn HEAD has no commits yet; return an empty page rather than failing history UI.
+        return Ok(serde_json::json!({
+            "items": [],
+            "hasIncomingChanges": false,
+            "hasOutgoingChanges": false,
+            "hasMore": false,
+            "limit": limit,
+            "skip": skip,
+        }));
+    }
+    let raw = String::from_utf8_lossy(&output.stdout);
+    let mut items = Vec::new();
+    for record in raw.split('\x1e') {
+        let trimmed = record.trim_start_matches(['\n', '\r']);
+        if trimmed.is_empty() {
+            continue;
+        }
+        let mut fields = trimmed.split('\x1f');
+        let id = fields.next().unwrap_or_default().trim().to_string();
+        if id.is_empty() {
+            continue;
+        }
+        let parents: Vec<String> = fields
+            .next()
+            .unwrap_or_default()
+            .split_whitespace()
+            .map(str::to_string)
+            .collect();
+        let subject = fields.next().unwrap_or_default().to_string();
+        let message = fields.next().unwrap_or_default().trim_end().to_string();
+        let author = fields.next().unwrap_or_default().to_string();
+        let author_email = fields.next().unwrap_or_default().to_string();
+        let timestamp_sec = fields
+            .next()
+            .unwrap_or_default()
+            .trim()
+            .parse::<i64>()
+            .unwrap_or(0);
+        let display_id = id.chars().take(7).collect::<String>();
+        items.push(serde_json::json!({
+            "id": id,
+            "displayId": display_id,
+            "parentIds": parents,
+            "subject": subject,
+            "message": message,
+            "author": author,
+            "authorEmail": author_email,
+            "timestamp": timestamp_sec.saturating_mul(1_000),
+        }));
+    }
+    let has_more = items.len() > limit;
+    if has_more {
+        items.truncate(limit);
+    }
+    Ok(serde_json::json!({
+        "items": items,
+        "hasIncomingChanges": false,
+        "hasOutgoingChanges": false,
+        "hasMore": has_more,
+        "limit": limit,
+        "skip": skip,
+    }))
+}
+
+fn git_history(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let value = params.ok_or_else(|| "git.history requires params".to_string())?;
+    let args: HistoryArgs = serde_json::from_value(value)
+        .map_err(|error| format!("invalid git.history params: {error}"))?;
+    reject_remote_connection(args.connection_id.as_deref())?;
+    let (worktree, _) = authorize_path(ctx.app, &args.worktree_path)?;
+    let limit = args
+        .limit
+        .unwrap_or(DEFAULT_HISTORY_LIMIT)
+        .clamp(1, MAX_HISTORY_LIMIT);
+    let skip = args.skip.unwrap_or(0);
+    read_history_in_worktree(&worktree, args.refs.as_ref(), limit, skip)
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BlameArgs {
+    worktree_path: String,
+    file_path: String,
+    #[serde(default)]
+    known_head_oid: Option<String>,
+    #[serde(default)]
+    connection_id: Option<String>,
+}
+
+fn read_blame_in_worktree(
+    worktree: &Path,
+    file_path: &str,
+    known_head_oid: Option<&str>,
+) -> Result<Value, String> {
+    let valid_path = validate_git_relative_path(file_path)?;
+    let Ok(head_out) = run_git(worktree, &["rev-parse", "--verify", "HEAD"]) else {
+        return Ok(serde_json::json!({ "kind": "unavailable" }));
+    };
+    if !head_out.status.success() {
+        return Ok(serde_json::json!({ "kind": "untracked" }));
+    }
+    let head_oid = String::from_utf8_lossy(&head_out.stdout).trim().to_string();
+    if known_head_oid.is_some_and(|known| known == head_oid) {
+        return Ok(serde_json::json!({ "kind": "unchanged" }));
+    }
+    let blob_out = run_git(worktree, &["show", &format!("HEAD:{valid_path}")])?;
+    if !blob_out.status.success() {
+        return Ok(serde_json::json!({ "kind": "untracked" }));
+    }
+    if blob_out.stdout.len() > MAX_BLAME_BYTES {
+        return Ok(serde_json::json!({ "kind": "too-large" }));
+    }
+    let head_text = String::from_utf8_lossy(&blob_out.stdout).into_owned();
+    // `git blame` takes a single file path after `--`, not a pathspec magic prefix.
+    let blame_out = run_git(worktree, &["blame", "--porcelain", "HEAD", "--", &valid_path])?;
+    if !blame_out.status.success() {
+        return Ok(serde_json::json!({ "kind": "unavailable" }));
+    }
+
+    let mut commits: Vec<Value> = Vec::new();
+    let mut commit_idx_by_oid: std::collections::HashMap<String, usize> =
+        std::collections::HashMap::new();
+    let mut ranges: Vec<usize> = Vec::new();
+    let mut current_oid: Option<String> = None;
+    let mut current_start_line: usize = 0;
+    let mut current_line_count: usize = 0;
+    let mut author = String::new();
+    let mut author_email = String::new();
+    let mut author_time: i64 = 0;
+    let mut summary = String::new();
+
+    for line in String::from_utf8_lossy(&blame_out.stdout).lines() {
+        if line.starts_with('\t') {
+            if let Some(oid) = current_oid.take() {
+                let idx = *commit_idx_by_oid.entry(oid.clone()).or_insert_with(|| {
+                    let next = commits.len();
+                    commits.push(serde_json::json!({
+                        "oid": oid,
+                        "author": author,
+                        "authorEmail": author_email,
+                        "authorTime": author_time.saturating_mul(1_000),
+                        "summary": summary,
+                    }));
+                    next
+                });
+                if current_line_count > 0 {
+                    // Merge adjacent ranges pointing to the same commit.
+                    let len = ranges.len();
+                    if len >= 3
+                        && ranges[len - 1] == idx
+                        && ranges[len - 3] + ranges[len - 2] == current_start_line
+                    {
+                        ranges[len - 2] += current_line_count;
+                    } else {
+                        ranges.push(current_start_line);
+                        ranges.push(current_line_count);
+                        ranges.push(idx);
+                    }
+                }
+            }
+            continue;
+        }
+        if current_oid.is_none() {
+            let mut parts = line.split_whitespace();
+            if let (Some(oid), Some(_orig), Some(final_line)) =
+                (parts.next(), parts.next(), parts.next())
+            {
+                if oid.len() == 40 && oid.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    current_oid = Some(oid.to_string());
+                    current_start_line = final_line.parse::<usize>().unwrap_or(1);
+                    current_line_count = parts
+                        .next()
+                        .and_then(|n| n.parse::<usize>().ok())
+                        .unwrap_or(1);
+                    author.clear();
+                    author_email.clear();
+                    author_time = 0;
+                    summary.clear();
+                }
+            }
+        } else if let Some(rest) = line.strip_prefix("author ") {
+            author = rest.to_string();
+        } else if let Some(rest) = line.strip_prefix("author-mail ") {
+            author_email = rest.trim_matches(['<', '>']).to_string();
+        } else if let Some(rest) = line.strip_prefix("author-time ") {
+            author_time = rest.trim().parse::<i64>().unwrap_or(0);
+        } else if let Some(rest) = line.strip_prefix("summary ") {
+            summary = rest.to_string();
+        }
+    }
+
+    Ok(serde_json::json!({
+        "kind": "ready",
+        "headOid": head_oid,
+        "commits": commits,
+        "ranges": ranges,
+        "headText": head_text,
+    }))
+}
+
+fn git_blame(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let value = params.ok_or_else(|| "git.blame requires params".to_string())?;
+    let args: BlameArgs =
+        serde_json::from_value(value).map_err(|error| format!("invalid git.blame params: {error}"))?;
+    reject_remote_connection(args.connection_id.as_deref())?;
+    let (worktree, _) = authorize_path(ctx.app, &args.worktree_path)?;
+    read_blame_in_worktree(&worktree, &args.file_path, args.known_head_oid.as_deref())
+}
+
 pub const ROUTES: Routes = &[
     ("git.status", git_status),
     ("git.diff", git_diff),
@@ -824,6 +1290,13 @@ pub const ROUTES: Routes = &[
     ("git.abortRebase", git_abort_rebase),
     ("git.conflictOperation", git_conflict_operation),
     ("git.checkIgnored", git_check_ignored),
+    ("git.fetch", git_fetch),
+    ("git.push", git_push),
+    ("git.pull", git_pull),
+    ("git.createBranch", git_create_branch),
+    ("git.refs", git_refs),
+    ("git.history", git_history),
+    ("git.blame", git_blame),
 ];
 
 #[cfg(test)]
@@ -929,6 +1402,24 @@ mod tests {
 
         discard_single_path(&repo, "hello.txt").unwrap();
         assert!(read_git_status_for_worktree(&repo, false).entries.is_empty());
+
+        let created = create_branch_in_worktree(&repo, "feat/test-branch", "HEAD").unwrap();
+        assert_eq!(created["outcome"], "landed");
+
+        let refs = list_refs_in_worktree(&repo, Some("test-branch")).unwrap();
+        assert_eq!(refs.as_array().unwrap().len(), 1);
+
+        let history = read_history_in_worktree(&repo, None, 10, 0).unwrap();
+        assert_eq!(history["items"].as_array().unwrap().len(), 1);
+        assert_eq!(history["items"][0]["subject"], "initial commit");
+
+        let blame = read_blame_in_worktree(&repo, "hello.txt", None).unwrap();
+        assert_eq!(blame["kind"], "ready");
+        assert_eq!(blame["commits"].as_array().unwrap().len(), 1);
+        assert_eq!(blame["ranges"], serde_json::json!([1, 1, 0]));
+        let head_oid = blame["headOid"].as_str().unwrap();
+        let blame_unchanged = read_blame_in_worktree(&repo, "hello.txt", Some(head_oid)).unwrap();
+        assert_eq!(blame_unchanged["kind"], "unchanged");
 
         let _ = std::fs::remove_dir_all(&repo);
     }

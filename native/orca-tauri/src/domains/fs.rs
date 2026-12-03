@@ -6,9 +6,13 @@ use std::path::{Component, Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 const MAX_READ_TEXT_BYTES: u64 = 10 * 1024 * 1024;
+const MAX_READ_CHUNK_BYTES: usize = 4 * 1024 * 1024;
 const PATH_EXISTENCE_BATCH_MAX: usize = 128;
 const DEFAULT_LIST_FILES_MAX: usize = 5_000;
 const HARD_LIST_FILES_MAX: usize = 20_000;
+const DEFAULT_SEARCH_MAX_MATCHES: usize = 1_000;
+const HARD_SEARCH_MAX_MATCHES: usize = 5_000;
+const MAX_SEARCH_FILE_BYTES: u64 = 2 * 1024 * 1024;
 
 fn reject_remote_connection(params: &Value) -> Result<(), String> {
     if params
@@ -539,9 +543,403 @@ fn fs_list_files(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> 
     to_host_value(files)
 }
 
+fn encode_base64(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((triple >> 18) & 0x3f) as usize] as char);
+        out.push(TABLE[((triple >> 12) & 0x3f) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(TABLE[((triple >> 6) & 0x3f) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if chunk.len() > 2 {
+            out.push(TABLE[(triple & 0x3f) as usize] as char);
+        } else {
+            out.push('=');
+        }
+    }
+    out
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ReadFileChunkRequest {
+    file_path: String,
+    offset: u64,
+    length: usize,
+    #[serde(default)]
+    connection_id: Option<String>,
+}
+
+fn fs_read_file_chunk(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let value = params.ok_or_else(|| "fs.readFileChunk requires params".to_string())?;
+    let request: ReadFileChunkRequest = serde_json::from_value(value)
+        .map_err(|error| format!("invalid fs.readFileChunk args: {error}"))?;
+    if request
+        .connection_id
+        .as_deref()
+        .is_some_and(|s| !s.trim().is_empty())
+    {
+        return Err("remote SSH filesystem is not migrated to Tauri host yet".to_string());
+    }
+    let (resolved, _) = authorize_path(ctx.app, &request.file_path)?;
+    let mut file = std::fs::File::open(&resolved)
+        .map_err(|error| format!("ENOENT: no such file or directory: {error}"))?;
+    let file_len = file
+        .metadata()
+        .map_err(|error| format!("stat {}: {error}", resolved.display()))?
+        .len();
+    if request.offset >= file_len || request.length == 0 {
+        return Ok(serde_json::json!({
+            "contentBase64": "",
+            "bytesRead": 0,
+            "eof": request.offset >= file_len,
+        }));
+    }
+    file.seek(SeekFrom::Start(request.offset))
+        .map_err(|error| format!("seek {}: {error}", resolved.display()))?;
+    let to_read = request.length.min(MAX_READ_CHUNK_BYTES);
+    let mut buf = vec![0u8; to_read];
+    let bytes_read = file
+        .read(&mut buf)
+        .map_err(|error| format!("read {}: {error}", resolved.display()))?;
+    buf.truncate(bytes_read);
+    let eof = request.offset.saturating_add(bytes_read as u64) >= file_len;
+    Ok(serde_json::json!({
+        "contentBase64": encode_base64(&buf),
+        "bytesRead": bytes_read,
+        "eof": eof,
+    }))
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SearchRequest {
+    query: String,
+    root_path: String,
+    #[serde(default)]
+    case_sensitive: Option<bool>,
+    #[serde(default)]
+    whole_word: Option<bool>,
+    #[serde(default)]
+    use_regex: Option<bool>,
+    #[serde(default)]
+    include_pattern: Option<String>,
+    #[serde(default)]
+    exclude_pattern: Option<String>,
+    #[serde(default)]
+    max_results: Option<usize>,
+    #[serde(default)]
+    connection_id: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SearchMatch {
+    line: usize,
+    column: usize,
+    match_length: usize,
+    line_content: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SearchFileResult {
+    file_path: String,
+    relative_path: String,
+    matches: Vec<SearchMatch>,
+    match_count: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SearchResult {
+    files: Vec<SearchFileResult>,
+    total_matches: usize,
+    truncated: bool,
+}
+
+fn is_word_byte(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || byte == b'_'
+}
+
+fn find_line_matches(
+    line: &str,
+    query: &str,
+    case_sensitive: bool,
+    whole_word: bool,
+) -> Vec<(usize, usize)> {
+    let haystack = if case_sensitive {
+        line.to_string()
+    } else {
+        line.to_lowercase()
+    };
+    let needle = if case_sensitive {
+        query.to_string()
+    } else {
+        query.to_lowercase()
+    };
+    if needle.is_empty() {
+        return Vec::new();
+    }
+    let mut matches = Vec::new();
+    let mut offset = 0;
+    while let Some(pos) = haystack[offset..].find(&needle) {
+        let start = offset + pos;
+        let end = start + needle.len();
+        let word_ok = if whole_word {
+            let left_ok = start == 0 || !is_word_byte(haystack.as_bytes()[start - 1]);
+            let right_ok = end >= haystack.len() || !is_word_byte(haystack.as_bytes()[end]);
+            left_ok && right_ok
+        } else {
+            true
+        };
+        if word_ok {
+            let col = haystack[..start].chars().count() + 1;
+            let len = needle.chars().count();
+            matches.push((col, len));
+        }
+        offset = end.max(start + 1);
+    }
+    matches
+}
+
+fn search_with_rg(
+    root: &Path,
+    request: &SearchRequest,
+    max_matches: usize,
+) -> Option<SearchResult> {
+    let mut cmd = std::process::Command::new("rg");
+    cmd.args(["--json", "--line-number", "--column"]);
+    if !request.case_sensitive.unwrap_or(false) {
+        cmd.arg("--ignore-case");
+    }
+    if request.whole_word.unwrap_or(false) {
+        cmd.arg("--word-regexp");
+    }
+    if !request.use_regex.unwrap_or(false) {
+        cmd.arg("--fixed-strings");
+    }
+    if let Some(inc) = request
+        .include_pattern
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        for glob in inc.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+            cmd.args(["--glob", glob]);
+        }
+    }
+    if let Some(exc) = request
+        .exclude_pattern
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        for glob in exc.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+            cmd.args(["--glob", &format!("!{glob}")]);
+        }
+    }
+    cmd.arg("--").arg(&request.query).arg(root);
+    let output = cmd.output().ok()?;
+    let code = output.status.code().unwrap_or(2);
+    if code != 0 && code != 1 {
+        return None;
+    }
+
+    let mut files: Vec<SearchFileResult> = Vec::new();
+    let mut file_indices: std::collections::HashMap<String, usize> =
+        std::collections::HashMap::new();
+    let mut total_matches = 0usize;
+    let mut truncated = false;
+
+    for raw_line in String::from_utf8_lossy(&output.stdout).lines() {
+        let Ok(event) = serde_json::from_str::<Value>(raw_line) else {
+            continue;
+        };
+        if event.get("type").and_then(Value::as_str) != Some("match") {
+            continue;
+        }
+        let Some(data) = event.get("data") else {
+            continue;
+        };
+        let Some(path_text) = data.pointer("/path/text").and_then(Value::as_str) else {
+            continue;
+        };
+        let line_num = data
+            .get("line_number")
+            .and_then(Value::as_u64)
+            .unwrap_or(1) as usize;
+        let line_content = data
+            .pointer("/lines/text")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim_end_matches(&['\r', '\n'][..])
+            .to_string();
+        let submatches = data
+            .get("submatches")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let full_path = Path::new(path_text);
+        let rel = full_path
+            .strip_prefix(root)
+            .unwrap_or(full_path)
+            .to_string_lossy()
+            .replace('\\', "/");
+        for sub in submatches {
+            if total_matches >= max_matches {
+                truncated = true;
+                break;
+            }
+            let start = sub.get("start").and_then(Value::as_u64).unwrap_or(0) as usize;
+            let end = sub.get("end").and_then(Value::as_u64).unwrap_or(start as u64) as usize;
+            let col = line_content
+                .get(..start)
+                .map(|s| s.chars().count() + 1)
+                .unwrap_or(start + 1);
+            let match_len = line_content
+                .get(start..end)
+                .map(|s| s.chars().count())
+                .unwrap_or(end.saturating_sub(start));
+            let idx = *file_indices.entry(rel.clone()).or_insert_with(|| {
+                let next = files.len();
+                files.push(SearchFileResult {
+                    file_path: path_text.to_string(),
+                    relative_path: rel.clone(),
+                    matches: Vec::new(),
+                    match_count: 0,
+                });
+                next
+            });
+            files[idx].matches.push(SearchMatch {
+                line: line_num,
+                column: col,
+                match_length: match_len.max(1),
+                line_content: line_content.clone(),
+            });
+            files[idx].match_count += 1;
+            total_matches += 1;
+        }
+        if truncated {
+            break;
+        }
+    }
+
+    Some(SearchResult {
+        files,
+        total_matches,
+        truncated,
+    })
+}
+
+fn search_in_root_fallback(
+    root: &Path,
+    request: &SearchRequest,
+    max_matches: usize,
+) -> SearchResult {
+    let candidate_files = list_files_in_root(root, &[], None, false, HARD_LIST_FILES_MAX);
+    let case_sensitive = request.case_sensitive.unwrap_or(false);
+    let whole_word = request.whole_word.unwrap_or(false);
+    let mut files = Vec::new();
+    let mut total_matches = 0usize;
+    let mut truncated = false;
+
+    for rel in candidate_files {
+        if truncated {
+            break;
+        }
+        let full = root.join(&rel);
+        let Ok(meta) = std::fs::metadata(&full) else {
+            continue;
+        };
+        if meta.len() > MAX_SEARCH_FILE_BYTES {
+            continue;
+        }
+        let Ok(bytes) = std::fs::read(&full) else {
+            continue;
+        };
+        if bytes[..bytes.len().min(8_192)].contains(&0) {
+            continue;
+        }
+        let text = String::from_utf8_lossy(&bytes);
+        let mut file_matches = Vec::new();
+        for (idx, line) in text.lines().enumerate() {
+            for (col, match_len) in find_line_matches(line, &request.query, case_sensitive, whole_word)
+            {
+                if total_matches >= max_matches {
+                    truncated = true;
+                    break;
+                }
+                file_matches.push(SearchMatch {
+                    line: idx + 1,
+                    column: col,
+                    match_length: match_len,
+                    line_content: line.to_string(),
+                });
+                total_matches += 1;
+            }
+            if truncated {
+                break;
+            }
+        }
+        if !file_matches.is_empty() {
+            let match_count = file_matches.len();
+            files.push(SearchFileResult {
+                file_path: full.to_string_lossy().into_owned(),
+                relative_path: rel,
+                matches: file_matches,
+                match_count,
+            });
+        }
+    }
+
+    SearchResult {
+        files,
+        total_matches,
+        truncated,
+    }
+}
+
+fn fs_search(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let value = params.ok_or_else(|| "fs.search requires params".to_string())?;
+    let request: SearchRequest =
+        serde_json::from_value(value).map_err(|error| format!("invalid fs.search args: {error}"))?;
+    if request
+        .connection_id
+        .as_deref()
+        .is_some_and(|s| !s.trim().is_empty())
+    {
+        return Err("remote SSH filesystem is not migrated to Tauri host yet".to_string());
+    }
+    if request.query.is_empty() {
+        return to_host_value(SearchResult {
+            files: Vec::new(),
+            total_matches: 0,
+            truncated: false,
+        });
+    }
+    let (resolved, _) = authorize_path(ctx.app, &request.root_path)?;
+    let max_matches = request
+        .max_results
+        .unwrap_or(DEFAULT_SEARCH_MAX_MATCHES)
+        .clamp(1, HARD_SEARCH_MAX_MATCHES);
+    let result = search_with_rg(&resolved, &request, max_matches)
+        .unwrap_or_else(|| search_in_root_fallback(&resolved, &request, max_matches));
+    to_host_value(result)
+}
+
 pub const ROUTES: Routes = &[
     ("fs.readDir", fs_read_dir),
     ("fs.readFile", fs_read_file),
+    ("fs.readFileChunk", fs_read_file_chunk),
     ("fs.writeFile", fs_write_file),
     ("fs.createFile", fs_create_file),
     ("fs.createDir", fs_create_dir),
@@ -552,6 +950,7 @@ pub const ROUTES: Routes = &[
     ("fs.pathExists", fs_path_exists),
     ("fs.pathsExist", fs_paths_exist),
     ("fs.listFiles", fs_list_files),
+    ("fs.search", fs_search),
 ];
 
 #[cfg(test)]
@@ -599,5 +998,17 @@ mod tests {
         assert!(attempt.is_err());
 
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn encodes_base64_and_finds_whole_word_matches() {
+        assert_eq!(encode_base64(b""), "");
+        assert_eq!(encode_base64(b"f"), "Zg==");
+        assert_eq!(encode_base64(b"fo"), "Zm8=");
+        assert_eq!(encode_base64(b"foo"), "Zm9v");
+        assert_eq!(encode_base64(b"Orca!"), "T3JjYSE=");
+
+        let hits = find_line_matches("const foo = foobar + FOO", "foo", false, true);
+        assert_eq!(hits, vec![(7, 3), (22, 3)]);
     }
 }

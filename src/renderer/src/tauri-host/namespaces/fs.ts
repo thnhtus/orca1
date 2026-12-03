@@ -1,4 +1,6 @@
 import type { PreloadApi } from '../../../../preload/api-types'
+import type { RuntimeFileReadChunkResult } from '../../../../shared/file-content/runtime-file-read'
+import type { SearchResult } from '../../../../shared/file-search/code-search-types'
 import {
   validatePathExistenceBatch,
   type PathExistenceResult
@@ -56,6 +58,10 @@ const registration: NamespaceRegistration = {
     },
     readFile: (args: Parameters<FsApi['readFile']>[0]): Promise<ReadFileResult> =>
       hostCall<ReadFileResult>('fs.readFile', args),
+    readFileChunk: (
+      args: Parameters<FsApi['readFileChunk']>[0]
+    ): Promise<RuntimeFileReadChunkResult> =>
+      hostCall<RuntimeFileReadChunkResult>('fs.readFileChunk', args),
     writeFile: (args: Parameters<FsApi['writeFile']>[0]): Promise<FileWriteResult> =>
       writeFileWithPrecondition(args),
     createFile: async (args: Parameters<FsApi['createFile']>[0]): Promise<void> => {
@@ -85,7 +91,9 @@ const registration: NamespaceRegistration = {
       return hostCall<PathExistenceResult[]>('fs.pathsExist', args)
     },
     listFiles: (args: Parameters<FsApi['listFiles']>[0]): Promise<string[]> =>
-      hostCall<string[]>('fs.listFiles', args)
+      hostCall<string[]>('fs.listFiles', args),
+    search: (args: Parameters<FsApi['search']>[0]): Promise<SearchResult> =>
+      hostCall<SearchResult>('fs.search', args)
   },
   smoke: async () => {
     const denied = await hostCall<boolean>('fs.pathExists', {
