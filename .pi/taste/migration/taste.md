@@ -1,0 +1,3 @@
+- When presented with a choice between finishing remaining scope piecemeal vs. doing everything, prefers doing it all at once rather than being asked to prioritize slices (e.g. replied "làm hết đi" — do it all — to a prioritized TODO list; again "xử lý dứt hẳn đi" when asked whether to handle cache piecemeal or fully). Confidence: 0.9
+- Prefers using generator script to create stub files for both Rust + TS proxies. Confidence: 0.8
+- Never overwrites/copy-modifies existing tracked domain files when adding stubs — only add new files or extend; if a mistake corrupts tracked files, revert immediately before proceeding. Confidence: 0.8

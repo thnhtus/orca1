@@ -229,7 +229,7 @@ pub fn write_profile_state_domain(
     let payload = serde_json::to_string(value)
         .map_err(|error| format!("serialize profile state domain '{domain}': {error}"))?;
     let content_hash = profile_state_payload_hash(&payload);
-    let mut conn = Connection::open(&db_path)
+    let conn = Connection::open(&db_path)
         .map_err(|error| format!("open profile state db {}: {error}", db_path.display()))?;
     conn.busy_timeout(std::time::Duration::from_millis(5_000))
         .map_err(|error| format!("configure profile state db {}: {error}", db_path.display()))?;
