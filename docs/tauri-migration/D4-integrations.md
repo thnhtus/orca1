@@ -8,8 +8,8 @@ Mục tiêu: chuyển các miền sản phẩm nặng nhất — Source Control 
 
 ### D4.1 — Git, repos, projects & worktrees (117 members) (ĐANG LÀM)
 
-- [x] Đã migrate catalog read-only (`repos.list` + `onChanged`, `projectGroups.list`, `folderWorkspaces.list`) và lõi `git` (**12/51**): `status` (porcelain v2 `-z` + upstream/ahead/behind + conflict kinds), `diff` (text/binary/10 MiB cap), `stage`, `unstage`, `bulkStage`, `bulkUnstage`, `discard`, `commit`, `abortMerge`, `abortRebase`, `conflictOperation`, `checkIgnored` kèm round-trip test trên repo Git thật.
-- [ ] Port phần còn lại của `repos` (20/22), `projects` (7), `worktrees` (37), `git` (39/51):
+- [x] Đã migrate catalog read-only (`repos.list` + `onChanged`, `projectGroups.list`, `folderWorkspaces.list`), `worktrees` (**3/37**: `listDetected` qua `git worktree list --porcelain`, `listLineage`, `listRetiredNames`) và lõi `git` (**19/51**: `status`, `diff`, `stage`, `unstage`, `bulkStage`, `bulkUnstage`, `discard`, `commit`, `abortMerge`, `abortRebase`, `conflictOperation`, `checkIgnored`, `fetch`, `push`, `pull`, `createBranch`, `refs`, `history`, `blame`) kèm round-trip test trên repo Git thật.
+- [ ] Port phần còn lại của `repos` (20/22), `projects` (7), `worktrees` (34/37), `git` (32/51):
   - Chạy `git` CLI qua Rust async process pool (không chặn Tauri main thread), có `cancel`/timeout và tái sử dụng shared types/parsers ở `src/shared/git/` và `src/shared/worktrees/`.
   - Giữ parity cho worktree sleep/resume, lineage, auto-rename branch, sparse checkout presets, và refresh events không gây churn (`bench:worktree-refresh-churn`).
   - Xác nhận golden journeys: `golden-file-open-edit-save`, `golden-source-control-commit`, `golden-source-control-open-diff`.

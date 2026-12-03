@@ -1,18 +1,16 @@
-# D2 — Process, terminal, PTY, shell & WSL (TODO — 0%)
+# D2 — Process, terminal, PTY, shell & WSL (ĐANG LÀM — ADR 0004 + probe xong)
 
-Mục tiêu: thay thế hoàn toàn `node-pty` và quản lý tiến trình từ Electron main bằng kiến trúc Rust native (hoặc tích hợp trực tiếp với `orcad` daemon) bảo đảm hiệu năng terminal, cold-park/restore và không rò rỉ process trên macOS, Linux, Windows/WSL.
+Mục tiêu: thay thế hoàn toàn `node-pty` và quản lý tiến trình từ Electron main bằng kiến trúc Rust native (kết nối Terminal Daemon ở Giai đoạn 1 → thay bằng `orca-pty-daemon` Rust ở Giai đoạn 2) bảo đảm hiệu năng terminal, cold-park/restore và không rò rỉ process trên macOS, Linux, Windows/WSL.
 
 **Phụ thuộc:** A1.3 (inventory native crates), B1.3 (graceful shutdown), D3 (session scrollback storage).
-**Namespaces thuộc đợt này:** `pty` (66), `shell` (15), `terminalPreview` (6), `hooks` (4), `agentStatus` (21), `automations` (5), `wsl` (3), `wslMove` (15), `wslDriveProject` (2), `wslDriveUnc` (3), `pwsh` (1), `gitBash` (1), `emulator` (12), `ephemeralVm` (19).
+**Namespaces thuộc đợt này:** `pty` (66), `shell` (10/15 còn lại), `terminalPreview` (6), `hooks` (4), `agentStatus` (21), `automations` (5), `wsl` (3), `wslMove` (15), `wslDriveProject` (2), `wslDriveUnc` (3), `pwsh` (1), `gitBash` (1), `emulator` (12), `ephemeralVm` (19).
 
 ## Danh sách task chi tiết
 
-### D2.1 — ADR kiến trúc PTY & daemon (`ADR 0004`) (TODO — ưu tiên làm trước)
+### D2.1 — ADR kiến trúc PTY & daemon ([ADR 0004](ADR-0004-pty-daemon.md)) (DONE)
 
-- [ ] Đánh giá và chốt phương án cho `pty` (66 members):
-  - **Phương án A:** Rust PTY engine trực tiếp trong `orca-tauri` (`portable-pty` / ConPTY / `openpty`) + tái sử dụng `native/provider-exec`.
-  - **Phương án B:** Dùng local `orcad` daemon làm PTY host thống nhất cho cả local và remote (giảm nhân đôi logic, hỗ trợ sẵn reattach sau crash).
-- [ ] Chốt giao thức streaming dữ liệu terminal hiệu năng cao (binary channel Tauri / `ipc::Response` hoặc shared ring buffer) để không bị nghẽn JSON serialization khi terminal xả log lớn (liên quan [performance-findings.md](performance-findings.md)).
+- [x] Chốt kiến trúc 2 giai đoạn tại [ADR-0004-pty-daemon.md](ADR-0004-pty-daemon.md): không nhúng PTY vào process UI; Giai đoạn 1 dùng Rust client kết nối Terminal Daemon (`PROTOCOL_VERSION = 63`), Giai đoạn 2 thay bằng `orca-pty-daemon` Rust trước F1.
+- [x] Tạo nền tảng `native/orca-tauri/src/daemon_client.rs` kiểm tra liveness endpoint không phá hủy (tuân thủ bất biến `src/main/daemon/AGENTS.md` + 2 unit tests).
 
 ### D2.2 — Vòng đời terminal & `pty` core (TODO)
 

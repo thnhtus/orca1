@@ -10,8 +10,8 @@ Mục tiêu: làm chủ hoàn toàn tầng lưu trữ SQLite, file hệ thống 
 ### D3.1 — Kiến trúc SQLite & profile-state concurrency (ĐANG LÀM)
 
 - [ ] Nâng cấp `native/orca-tauri/src/storage.rs` từ kiểu mở/đóng từng lệnh sang connection pool/writer serialized (`WAL` mode, `busy_timeout`, fsync bền vững tương đương `golden-posix-profile-index-fsync`) + tích hợp `native/journal-file-lock` để tránh đụng lock giữa tiến trình.
-- [x] Đã migrate `session` read/flush (`get`, `listHostIds`, `flush` — 3/10) và `settings` (`setDocument`, `updatePRBotAuthorOverride`, `listFonts` — 5/10).
-- [ ] Hoàn thiện write-path còn lại cho `profile-state.db`: `settings.set`, `projectGroups`, `folderWorkspaces`, `session` (`set`, `patch`, `patchEntries`, `applyDesktopRelays`, `closeTerminalSurface`, `readTerminalScrollback`).
+- [x] Đã migrate `session` R/W (`get`, `listHostIds`, `set`, `patch`, `flush` — 5/10) và `settings` (`setDocument`, `updatePRBotAuthorOverride`, `listFonts` — 5/10).
+- [ ] Hoàn thiện write-path còn lại cho `profile-state.db`: `settings.set`, `projectGroups`, `folderWorkspaces`, `session` (`patchEntries`, `applyDesktopRelays`, `closeTerminalSurface`, `readTerminalScrollback`).
 - [ ] Port `orcaProfiles` local CRUD: `createLocal`, `switchProfile`, `transferProject`, `findProjectProfiles` và lưu `orca-profile-index.json` atomic + `.bak` fallback.
 
 ### D3.2 — Secrets, keychain & migration từ Electron `safeStorage` (TODO — rủi ro cao)
@@ -25,9 +25,9 @@ Mục tiêu: làm chủ hoàn toàn tầng lưu trữ SQLite, file hệ thống 
 - [ ] Port các credential namespaces: `opencodeGoCredentials` (3), `minimaxCredentials` (5), `zcodePlanCredentials` (3), `grokAccounts` (1), `cursorAccounts` (1), `browserPasswords` (18).
 - [ ] Audit log & error path: tuyệt đối không in token/password/cookie trong log, panic message hay IPC error.
 
-### D3.3 — Filesystem (`fs` 42 members — hiện 12/42), file watch & code search (ĐANG LÀM)
+### D3.3 — Filesystem (`fs` 42 members — hiện 14/42), file watch & code search (ĐANG LÀM)
 
-- [x] **Đọc/ghi/liệt kê cơ bản có sandbox (`native/orca-tauri/src/domains/fs.rs` + `storage::allowed_local_fs_roots`):** `readDir`, `readFile`, `writeFile` (`diskPrecondition`), `createFile`, `createDir`, `rename`, `copy`, `deletePath`, `stat`, `pathExists`, `pathsExist`, `listFiles` (`git ls-files` cho repo + bounded walk cho folder workspace) + Rust security unit tests chống `..` traversal & symlink escape.
+- [x] **Đọc/ghi/liệt kê/tìm kiếm có sandbox (`native/orca-tauri/src/domains/fs.rs` + `storage::allowed_local_fs_roots`):** `readDir`, `readFile`, `readFileChunk` (base64 chunked read), `writeFile` (`diskPrecondition`), `createFile`, `createDir`, `rename`, `copy`, `deletePath`, `stat`, `pathExists`, `pathsExist`, `listFiles`, `search` (`rg --json` với fallback Rust thuần hỗ trợ `caseSensitive`/`wholeWord`/`includePattern`/`excludePattern`) + Rust security unit tests.
 - [ ] **Đọc chunk / preview / log tail:** `readFileChunk`, `readPreviewRange`, `grantRuntimeFilePreview`, `readLocalLogTail`, `startLocalLogTail`, `stopLocalLogTail`, `onLocalLogTailChanged`, `writeFileBytes`, `findSymlinkBelowRoot`, `listMarkdownDocuments`. 2. **File watch & log tail:** dùng crate `notify` (có debounce/ignore chuẩn như `.git`/`node_modules`) cho `watchWorktree` và `LocalLogTailWatch`. 3. **Code search:** tích hợp `ignore` / `grep-searcher` (cùng lõi ripgrep bằng Rust thuần, không phải spawn tiến trình mỗi lần tìm). 4. **Drag/drop & staging upload:** `prepareDroppedPaths`, `resolveDroppedPaths`, `AgentSessionAttachmentPathUpload`, `RuntimeUploadFileStreamRequest`.
 - [ ] Port `export` (HTML → PDF) và nhóm workspace disk scan (`workspaceCleanup` 9, `workspaceSpace` scan, `workspacePorts` 4, `localhostWorktreeLabels` 1).
 
