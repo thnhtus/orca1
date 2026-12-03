@@ -26,7 +26,7 @@ function rustRouteMethods(): Set<string> {
     }
     const blockEnd = source.indexOf('];', routesStart)
     const block = blockEnd === -1 ? source.slice(routesStart) : source.slice(routesStart, blockEnd)
-    for (const match of block.matchAll(/"([a-zA-Z]+\.[a-zA-Z]+)"/g)) {
+    for (const match of block.matchAll(/"([a-zA-Z0-9]+\.[a-zA-Z0-9]+)"/g)) {
       methods.add(match[1])
     }
   }
@@ -45,7 +45,7 @@ function rendererNamespaces(): Map<string, string[]> {
     if (!namespace) {
       continue
     }
-    const methods = [...source.matchAll(/hostCall\b[^(]*\(\s*'([a-zA-Z]+\.[a-zA-Z]+)'/g)].map(
+    const methods = [...source.matchAll(/hostCall\b[^(]*\(\s*'([a-zA-Z0-9]+\.[a-zA-Z0-9]+)'/g)].map(
       (match) => match[1]
     )
     namespaces.set(namespace, [...new Set(methods)])

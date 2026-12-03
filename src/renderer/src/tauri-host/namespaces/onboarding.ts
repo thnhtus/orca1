@@ -5,6 +5,11 @@ import {
   ONBOARDING_FLOW_VERSION
 } from '../../../../shared/onboarding/onboarding-defaults'
 import { sanitizeOnboardingUpdate } from '../../../../shared/onboarding/onboarding-normalization'
+import {
+  chatUiLaunchTipVariant,
+  parseChatUiLaunchTipAudience,
+  type ChatUiLaunchTipVariant
+} from '../../../../shared/feature-education/chat-ui-launch-tip-audience'
 import { hostCall } from '../host-call'
 import type { NamespaceRegistration } from '../namespace-registry'
 
@@ -35,12 +40,21 @@ async function updateOnboarding(updates: OnboardingUpdates): Promise<OnboardingS
   return next
 }
 
+async function getChatUiLaunchTipVariant(): Promise<ChatUiLaunchTipVariant> {
+  const audience = await hostCall<unknown>('onboarding.getChatUiLaunchTipAudience')
+  return chatUiLaunchTipVariant(parseChatUiLaunchTipAudience(audience))
+}
+
 const registration: NamespaceRegistration = {
   namespace: 'onboarding',
   members: {
     get: () => readStoredOnboarding(),
-    update: (updates: OnboardingUpdates) => updateOnboarding(updates)
-  }
+    update: (updates: OnboardingUpdates) => updateOnboarding(updates),
+    getChatUiLaunchTipVariant: () => getChatUiLaunchTipVariant()
+  },
+  smoke: async () => ({
+    chatUiLaunchTipVariant: await getChatUiLaunchTipVariant()
+  })
 }
 
 export default registration

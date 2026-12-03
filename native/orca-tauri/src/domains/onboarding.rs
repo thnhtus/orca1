@@ -26,7 +26,26 @@ fn onboarding_set_document(
     storage::read_onboarding_state(ctx.app)
 }
 
+/// Returns the stored `chatUiLaunchTipAudience` domain or `null` when absent so the renderer
+/// resolves the launch tip variant through the shared audience parser.
+fn onboarding_get_chat_ui_launch_tip_audience(
+    ctx: &Ctx<'_>,
+    _params: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    match storage::read_profile_state_domain(ctx.app, "chatUiLaunchTipAudience") {
+        Ok(stored) => Ok(stored),
+        Err(error) if error.starts_with("missing profile state domain") => {
+            Ok(serde_json::Value::Null)
+        }
+        Err(error) => Err(error),
+    }
+}
+
 pub const ROUTES: Routes = &[
     ("onboarding.get", onboarding_get),
     ("onboarding.setDocument", onboarding_set_document),
+    (
+        "onboarding.getChatUiLaunchTipAudience",
+        onboarding_get_chat_ui_launch_tip_audience,
+    ),
 ];

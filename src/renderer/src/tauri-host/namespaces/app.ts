@@ -14,7 +14,11 @@ const registration: NamespaceRegistration = {
   members: {
     getIdentity: (): Promise<AppIdentity> => hostCall('app.getIdentity'),
     getMacosUpgradeSupport: (minimumMacosVersion: string): Promise<MacosUpgradeSupport> =>
-      hostCall('app.getMacosUpgradeSupport', minimumMacosVersion)
+      hostCall('app.getMacosUpgradeSupport', minimumMacosVersion),
+    quit: (): Promise<void> => hostCall('app.quit'),
+    relaunch: (): Promise<void> => hostCall('app.relaunch'),
+    restart: (): Promise<void> => hostCall('app.restart'),
+    reload: (): Promise<void> => hostCall('app.reload')
   },
   // Read-only: identity is derived from env + build profile, no user data touched.
   smoke: async () => {

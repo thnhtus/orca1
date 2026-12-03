@@ -1,5 +1,6 @@
 import type { PreloadApi } from '../../../../preload/api-types'
 import { hostCall } from '../host-call'
+import { hostSubscribe } from '../host-events'
 import { readInjectedPlatform } from '../injected'
 import {
   buildKeybindingSnapshot,
@@ -77,6 +78,18 @@ function readTauriPlatformName(): NodeJS.Platform {
   return readInjectedPlatform().platform
 }
 
+async function openKeybindingsFile(): Promise<KeybindingSnapshot> {
+  await ensureKeybindingFile()
+  const read = await hostCall<KeybindingsFileRead>('keybindings.openFile')
+  return toKeybindingSnapshot(read)
+}
+
+async function revealKeybindingsFile(): Promise<KeybindingSnapshot> {
+  await ensureKeybindingFile()
+  const read = await hostCall<KeybindingsFileRead>('keybindings.revealFile')
+  return toKeybindingSnapshot(read)
+}
+
 const registration: NamespaceRegistration = {
   namespace: 'keybindings',
   members: {
@@ -84,7 +97,13 @@ const registration: NamespaceRegistration = {
     reload: () => readKeybindingSnapshot(),
     ensureFile: () => ensureKeybindingFile(),
     setAction: (args: { actionId: KeybindingActionId; bindings: string[] | null }) =>
-      writeKeybindingAction(args)
+      writeKeybindingAction(args),
+    openFile: () => openKeybindingsFile(),
+    revealFile: () => revealKeybindingsFile(),
+    onChanged: (listener: (snapshot: KeybindingSnapshot) => void) =>
+      hostSubscribe<KeybindingsFileRead>('keybindings:changed', (read) => {
+        void toKeybindingSnapshot(read).then(listener)
+      })
   }
 }
 

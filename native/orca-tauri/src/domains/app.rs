@@ -206,7 +206,41 @@ fn app_get_macos_upgrade_support(
     to_host_value(read_intel_ventura_support())
 }
 
+fn app_quit(
+    ctx: &Ctx<'_>,
+    _params: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    ctx.app.exit(0);
+    Ok(serde_json::Value::Null)
+}
+
+fn app_restart(
+    ctx: &Ctx<'_>,
+    _params: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    ctx.app.restart();
+}
+
+fn app_reload(
+    ctx: &Ctx<'_>,
+    _params: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    use tauri::Manager;
+    let webview = ctx
+        .app
+        .get_webview_window(ctx.window.label())
+        .ok_or_else(|| format!("window '{}' not found", ctx.window.label()))?;
+    webview
+        .eval("window.location.reload()")
+        .map_err(|error| format!("reload window: {error}"))?;
+    Ok(serde_json::Value::Null)
+}
+
 pub const ROUTES: Routes = &[
     ("app.getIdentity", app_get_identity),
     ("app.getMacosUpgradeSupport", app_get_macos_upgrade_support),
+    ("app.quit", app_quit),
+    ("app.relaunch", app_restart),
+    ("app.restart", app_restart),
+    ("app.reload", app_reload),
 ];

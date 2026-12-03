@@ -1,6 +1,6 @@
 use super::api::{to_host_value, Ctx, Routes};
+use crate::{os_clipboard, storage};
 use tauri::Emitter;
-use crate::storage;
 
 fn ui_get(ctx: &Ctx<'_>, _params: Option<serde_json::Value>) -> Result<serde_json::Value, String> {
     match storage::read_profile_state_domain(ctx.app, "ui") {
@@ -57,9 +57,81 @@ fn ui_set_document(
         )?;
     }
 
-    let written = storage::read_profile_state_domain(ctx.app, "ui");
+    let written = storage::read_profile_state_domain(ctx.app, "ui")?;
     let _ = ctx.window.emit("host:ui:stateChanged", &written);
-    to_host_value(written)
+    Ok(written)
+}
+
+fn ui_minimize(
+    ctx: &Ctx<'_>,
+    _params: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    ctx.window
+        .minimize()
+        .map_err(|error| format!("minimize window: {error}"))?;
+    Ok(serde_json::Value::Null)
+}
+
+fn ui_maximize(
+    ctx: &Ctx<'_>,
+    _params: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    let maximized = ctx
+        .window
+        .is_maximized()
+        .map_err(|error| format!("read window maximize state: {error}"))?;
+    if maximized {
+        ctx.window
+            .unmaximize()
+            .map_err(|error| format!("unmaximize window: {error}"))?;
+    } else {
+        ctx.window
+            .maximize()
+            .map_err(|error| format!("maximize window: {error}"))?;
+    }
+    Ok(serde_json::Value::Null)
+}
+
+fn ui_is_maximized(
+    ctx: &Ctx<'_>,
+    _params: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    let maximized = ctx
+        .window
+        .is_maximized()
+        .map_err(|error| format!("read window maximize state: {error}"))?;
+    to_host_value(maximized)
+}
+
+fn ui_is_window_active(
+    ctx: &Ctx<'_>,
+    _params: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    let active = ctx
+        .window
+        .is_focused()
+        .map_err(|error| format!("read window focus state: {error}"))?;
+    to_host_value(active)
+}
+
+fn ui_read_clipboard_text(
+    _ctx: &Ctx<'_>,
+    _params: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    to_host_value(os_clipboard::read_text()?)
+}
+
+fn ui_write_clipboard_text(
+    _ctx: &Ctx<'_>,
+    params: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    let text = params
+        .as_ref()
+        .and_then(|value| value.get("text"))
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| "ui.writeClipboardText requires a text string".to_string())?;
+    os_clipboard::write_text(text)?;
+    Ok(serde_json::Value::Null)
 }
 
 pub const ROUTES: Routes = &[
@@ -69,4 +141,10 @@ pub const ROUTES: Routes = &[
         ui_get_feature_interaction_telemetry_buckets,
     ),
     ("ui.setDocument", ui_set_document),
+    ("ui.minimize", ui_minimize),
+    ("ui.maximize", ui_maximize),
+    ("ui.isMaximized", ui_is_maximized),
+    ("ui.isWindowActive", ui_is_window_active),
+    ("ui.readClipboardText", ui_read_clipboard_text),
+    ("ui.writeClipboardText", ui_write_clipboard_text),
 ];

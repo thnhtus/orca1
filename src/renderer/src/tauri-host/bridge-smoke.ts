@@ -38,14 +38,17 @@ async function run(): Promise<void> {
     ) {
       throw new Error(`window.api.onboarding.get(): ${JSON.stringify(onboarding).slice(0, 200)}`)
     }
-    const onboardingWriteRejection = await window.api.onboarding.update({}).then(
-      () => null,
-      (error: Error) => error
-    )
-    if (onboardingWriteRejection?.name !== 'HostMethodNotMigratedError') {
-      throw new Error(
-        `onboarding.update did not reject loudly: ${String(onboardingWriteRejection)}`
-      )
+    const onboardingTipVariant = await window.api.onboarding.getChatUiLaunchTipVariant()
+    if (
+      onboardingTipVariant !== 'none' &&
+      onboardingTipVariant !== 'chat-ui-off' &&
+      onboardingTipVariant !== 'chat-ui-on'
+    ) {
+      throw new Error(`onboarding.getChatUiLaunchTipVariant(): ${String(onboardingTipVariant)}`)
+    }
+    const e2eConfig = window.api.e2e.getConfig()
+    if (typeof e2eConfig.headless !== 'boolean' || typeof e2eConfig.exposeStore !== 'boolean') {
+      throw new Error(`window.api.e2e.getConfig(): ${JSON.stringify(e2eConfig)}`)
     }
     const partialRejection = await window.api.settings.set({}).then(
       () => null,

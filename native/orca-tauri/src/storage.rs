@@ -11,21 +11,52 @@ struct ProfileIndex {
     active_profile_id: Option<String>,
 }
 
-/// Electron resolved userData to <appData>/orca; the host must read the same files or the
-/// migration silently loses existing stats, settings and session state.
-pub fn user_data_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+/// Resolves the canonical Electron userData directory without requiring an AppHandle (used by
+/// the panic hook before Tauri finishes setup).
+pub fn fallback_logs_dir() -> Option<PathBuf> {
+    canonical_user_data_dir().map(|dir| dir.join("logs"))
+}
+
+fn canonical_user_data_dir() -> Option<PathBuf> {
     if let Some(path) = std::env::var_os("ORCA_USER_DATA_PATH") {
         let trimmed = path.to_string_lossy().trim().to_string();
         if !trimmed.is_empty() {
-            return Ok(PathBuf::from(trimmed));
+            return Some(PathBuf::from(trimmed));
         }
     }
     #[cfg(target_os = "macos")]
     if let Some(home) = std::env::var_os("HOME") {
-        return Ok(PathBuf::from(home)
-            .join("Library")
-            .join("Application Support")
-            .join("orca"));
+        return Some(
+            PathBuf::from(home)
+                .join("Library")
+                .join("Application Support")
+                .join("orca"),
+        );
+    }
+    #[cfg(target_os = "windows")]
+    if let Some(app_data) = std::env::var_os("APPDATA") {
+        return Some(PathBuf::from(app_data).join("orca"));
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        if let Some(xdg) = std::env::var_os("XDG_CONFIG_HOME") {
+            let trimmed = xdg.to_string_lossy().trim().to_string();
+            if !trimmed.is_empty() {
+                return Some(PathBuf::from(trimmed).join("orca"));
+            }
+        }
+        if let Some(home) = std::env::var_os("HOME") {
+            return Some(PathBuf::from(home).join(".config").join("orca"));
+        }
+    }
+    None
+}
+
+/// Electron resolved userData to <appData>/orca; the host must read the same files or the
+/// migration silently loses existing stats, settings and session state.
+pub fn user_data_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    if let Some(dir) = canonical_user_data_dir() {
+        return Ok(dir);
     }
     app.path()
         .app_data_dir()
@@ -165,6 +196,8 @@ pub fn read_profile_state_domain(app: &tauri::AppHandle, domain: &str) -> Result
     let db_path = profile_state_db_path(&user_data)?;
     let conn = Connection::open_with_flags(&db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
         .map_err(|error| format!("open profile state db {}: {error}", db_path.display()))?;
+    conn.busy_timeout(std::time::Duration::from_millis(5_000))
+        .map_err(|error| format!("configure profile state db {}: {error}", db_path.display()))?;
 
     let mut stmt = conn
         .prepare("SELECT payload FROM profile_state_documents WHERE domain = ?1")
@@ -184,6 +217,87 @@ pub fn read_profile_state_domain(app: &tauri::AppHandle, domain: &str) -> Result
 
     serde_json::from_str(&payload)
         .map_err(|error| format!("parse profile state domain '{domain}': {error}"))
+}
+
+/// Reads an optional profile-state domain, returning `Ok(None)` when the row does not exist yet.
+pub fn read_optional_profile_state_domain(
+    app: &tauri::AppHandle,
+    domain: &str,
+) -> Result<Option<Value>, String> {
+    match read_profile_state_domain(app, domain) {
+        Ok(value) => Ok(Some(value)),
+        Err(error) if error.starts_with("missing profile state domain") => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// Collects local filesystem roots authorized by the active profile (`settings.workspaceDir`,
+/// local `repos`, `projectGroups`, `folderWorkspaces`, plus optional `ORCA_TAURI_EXTRA_FS_ROOTS`).
+pub fn allowed_local_fs_roots(app: &tauri::AppHandle) -> Result<Vec<PathBuf>, String> {
+    let mut roots = Vec::new();
+    let push_if_abs = |roots: &mut Vec<PathBuf>, raw: Option<&str>| {
+        if let Some(text) = raw.map(str::trim).filter(|s| !s.is_empty()) {
+            let path = PathBuf::from(text);
+            if path.is_absolute() {
+                roots.push(path);
+            }
+        }
+    };
+
+    if let Some(settings) = read_optional_profile_state_domain(app, "settings")? {
+        push_if_abs(
+            &mut roots,
+            settings.get("workspaceDir").and_then(Value::as_str),
+        );
+    }
+
+    if let Some(Value::Array(repos)) = read_optional_profile_state_domain(app, "repos")? {
+        for repo in repos {
+            let is_remote = repo
+                .get("connectionId")
+                .and_then(Value::as_str)
+                .is_some_and(|s| !s.is_empty());
+            if !is_remote {
+                push_if_abs(&mut roots, repo.get("path").and_then(Value::as_str));
+            }
+        }
+    }
+
+    if let Some(Value::Array(groups)) = read_optional_profile_state_domain(app, "projectGroups")? {
+        for group in groups {
+            let is_remote = group
+                .get("connectionId")
+                .and_then(Value::as_str)
+                .is_some_and(|s| !s.is_empty());
+            if !is_remote {
+                push_if_abs(&mut roots, group.get("parentPath").and_then(Value::as_str));
+            }
+        }
+    }
+
+    if let Some(Value::Array(folders)) =
+        read_optional_profile_state_domain(app, "folderWorkspaces")?
+    {
+        for folder in folders {
+            let is_remote = folder
+                .get("connectionId")
+                .and_then(Value::as_str)
+                .is_some_and(|s| !s.is_empty());
+            if !is_remote {
+                push_if_abs(&mut roots, folder.get("folderPath").and_then(Value::as_str));
+            }
+        }
+    }
+
+    if let Ok(extra) = std::env::var("ORCA_TAURI_EXTRA_FS_ROOTS") {
+        for entry in std::env::split_paths(&extra) {
+            if entry.is_absolute() {
+                roots.push(entry);
+            }
+        }
+    }
+
+    Ok(roots)
 }
 
 /// Mirrors Electron's revision fence: rows must never lead `profile_state_meta.revision`.
@@ -233,6 +347,7 @@ pub fn write_profile_state_domain(
         .map_err(|error| format!("open profile state db {}: {error}", db_path.display()))?;
     conn.busy_timeout(std::time::Duration::from_millis(5_000))
         .map_err(|error| format!("configure profile state db {}: {error}", db_path.display()))?;
+    let _ = conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
     conn.execute_batch("BEGIN IMMEDIATE")
         .map_err(|error| format!("begin profile state write: {error}"))?;
     let written = write_profile_state_domain_in_transaction(

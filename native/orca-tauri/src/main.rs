@@ -1,8 +1,15 @@
 mod domains;
+mod os_clipboard;
+mod os_shell;
 mod storage;
 
 use serde::{Deserialize, Serialize};
-use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use std::io::Write;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
+use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -23,6 +30,59 @@ struct EchoRequest {
 struct EchoResponse {
     message: String,
     length: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct InjectedE2EEnv {
+    headless: bool,
+    user_data_dir: Option<String>,
+    terminal_parking_delay_ms: Option<f64>,
+    terminal_retention_limit: Option<f64>,
+}
+
+fn read_e2e_env() -> InjectedE2EEnv {
+    let parse_positive_num = |key: &str| -> Option<f64> {
+        std::env::var(key)
+            .ok()
+            .and_then(|value| value.parse::<f64>().ok())
+            .filter(|value| value.is_finite() && *value != 0.0)
+    };
+    InjectedE2EEnv {
+        headless: std::env::var("ORCA_E2E_HEADLESS").is_ok_and(|value| value == "1"),
+        user_data_dir: std::env::var("ORCA_E2E_USER_DATA_DIR").ok(),
+        terminal_parking_delay_ms: parse_positive_num("ORCA_E2E_TERMINAL_PARKING_DELAY_MS"),
+        terminal_retention_limit: parse_positive_num("ORCA_E2E_TERMINAL_RETENTION_LIMIT"),
+    }
+}
+
+fn install_panic_hook() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let location = info
+            .location()
+            .map(|loc| format!("{}:{}:{}", loc.file(), loc.line(), loc.column()))
+            .unwrap_or_else(|| "unknown".to_string());
+        let payload = info
+            .payload()
+            .downcast_ref::<&str>()
+            .copied()
+            .or_else(|| info.payload().downcast_ref::<String>().map(String::as_str))
+            .unwrap_or("non-string panic payload");
+        let entry = format!("ORCA_TAURI_PANIC location={location} message={payload}\n");
+        eprint!("{entry}");
+        if let Some(log_dir) = storage::fallback_logs_dir() {
+            let _ = std::fs::create_dir_all(&log_dir);
+            if let Ok(mut file) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(log_dir.join("tauri-panic.log"))
+            {
+                let _ = file.write_all(entry.as_bytes());
+            }
+        }
+        previous(info);
+    }));
 }
 
 #[tauri::command]
@@ -49,7 +109,6 @@ fn host_call(
     };
     domains::dispatch(&ctx, &method, params)
         .unwrap_or_else(|| Err(format!("unknown host method: {method}")))
-
 }
 
 #[tauri::command]
@@ -70,12 +129,10 @@ fn host_smoke_report(status: String, detail: String) {
     std::process::exit(if status == "OK" { 0 } else { 1 });
 }
 
-/// `PlatformApi.get` is synchronous in the preload contract and Tauri has no sync IPC, so the
-/// value is injected as an init script that runs before any renderer module.
+/// `PlatformApi.get`, `SettingsApi.getSync`, and `E2EApi.getConfig` are synchronous in the
+/// preload contract and Tauri has no sync IPC, so they are injected before any renderer module.
 fn init_script(app: &tauri::AppHandle) -> String {
     let platform = json_for_script(&domains::platform::resolve_platform());
-    // `settings.getSync` seeds the popout store before first paint; Tauri has no sync IPC, so the
-    // host reads the same row once at window creation and injects it like the platform value.
     let settings = match storage::read_profile_state_domain(app, "settings") {
         Ok(settings) => json_for_script(&settings),
         Err(error) => {
@@ -83,9 +140,11 @@ fn init_script(app: &tauri::AppHandle) -> String {
             "null".to_string()
         }
     };
+    let e2e = json_for_script(&read_e2e_env());
     format!(
         "Object.defineProperty(window, '__ORCA_TAURI_PLATFORM__', {{ configurable: false, enumerable: false, value: {platform} }});\
-         Object.defineProperty(window, '__ORCA_TAURI_SETTINGS__', {{ configurable: false, enumerable: false, value: {settings} }});"
+         Object.defineProperty(window, '__ORCA_TAURI_SETTINGS__', {{ configurable: false, enumerable: false, value: {settings} }});\
+         Object.defineProperty(window, '__ORCA_TAURI_E2E__', {{ configurable: false, enumerable: false, value: {e2e} }});"
     )
 }
 
@@ -148,6 +207,11 @@ fn smoke_mode() -> Option<String> {
     std::env::var("ORCA_TAURI_SMOKE").ok()
 }
 
+fn is_background_launch() -> bool {
+    smoke_mode().is_some()
+        || std::env::var("ORCA_BACKGROUND_LAUNCH").is_ok_and(|value| value == "1")
+}
+
 fn run_smoke(window: tauri::WebviewWindow, script: &'static str) {
     let url = window.url().map(|u| u.to_string()).unwrap_or_default();
     println!("SMOKE_PAGE_LOADED url={url}");
@@ -166,32 +230,54 @@ fn create_main_window(app: &tauri::AppHandle) -> Result<tauri::WebviewWindow, St
         Some(_) => "tauri-smoke.html",
         None => "index.html",
     };
-    WebviewWindowBuilder::new(app, "main", WebviewUrl::App(page.into()))
+    let visible = !is_background_launch();
+    let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(page.into()))
         .title("Orca")
         .inner_size(1440.0, 900.0)
         .min_inner_size(900.0, 600.0)
-        .visible(false)
+        .visible(visible)
         .initialization_script(init_script(app))
         .build()
-        .map_err(|error| format!("build main window: {error}"))
+        .map_err(|error| format!("build main window: {error}"))?;
+
+    // Track maximize and fullscreen transitions on resize so renderer controls stay synced.
+    let last_maximized = Arc::new(AtomicBool::new(window.is_maximized().unwrap_or(false)));
+    let last_fullscreen = Arc::new(AtomicBool::new(window.is_fullscreen().unwrap_or(false)));
+    let event_window = window.clone();
+    window.on_window_event(move |event| match event {
+        WindowEvent::Focused(focused) => {
+            let _ = event_window.emit("host:ui:windowActiveChanged", *focused);
+        }
+        WindowEvent::Resized(_) => {
+            if let Ok(maximized) = event_window.is_maximized() {
+                if last_maximized.swap(maximized, Ordering::Relaxed) != maximized {
+                    let _ = event_window.emit("host:ui:maximizeChanged", maximized);
+                }
+            }
+            if let Ok(fullscreen) = event_window.is_fullscreen() {
+                if last_fullscreen.swap(fullscreen, Ordering::Relaxed) != fullscreen {
+                    let _ = event_window.emit("host:ui:fullscreenChanged", fullscreen);
+                }
+            }
+        }
+        _ => {}
+    });
+
+    Ok(window)
 }
 
 fn main() {
+    install_panic_hook();
     let smoke = smoke_mode();
     let app = tauri::Builder::default()
         .on_page_load(move |webview, payload| {
             println!("PAGE_LOAD {:?} url={}", payload.event(), payload.url());
             if let Some(mode) = smoke.as_deref() {
-                if payload.event() == tauri::webview::PageLoadEvent::Finished {
-                // Only the real desktop entry needs an injected probe: bridge-smoke.html reports
-                // through `window.api` itself, so injecting here too would race and obscure which
-                // layer actually asserted.
-                if mode == "app" {
+                if payload.event() == tauri::webview::PageLoadEvent::Finished && mode == "app" {
                     if let Some(window) = webview.app_handle().get_webview_window(webview.label()) {
                         std::thread::spawn(move || run_smoke(window, APP_SMOKE_SCRIPT));
                     }
                 }
-            }
             }
         })
         .setup(|app| {
@@ -207,5 +293,9 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("failed to build orca tauri host");
 
-    app.run(|_app_handle, _event| {});
+    app.run(|_app_handle, event| {
+        if let tauri::RunEvent::ExitRequested { .. } = event {
+            eprintln!("ORCA_TAURI_LIFECYCLE exit_requested");
+        }
+    });
 }

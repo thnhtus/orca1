@@ -8,6 +8,13 @@ import { stripMainOwnedTelemetryMarkerFromUI } from '../../../../shared/ui-state
 import { isFeatureInteractionId } from '../../../../shared/feature-education/interactions/feature-interactions'
 import { recordFeatureInteractionCounts } from '../../../../shared/feature-education/interactions/feature-interaction-recording'
 import type { FeatureInteractionId } from '../../../../shared/feature-education/interactions/feature-interaction-catalog'
+import { normalizeJiraQuickFilterState } from '../../../../shared/jira/jira-quick-filters'
+import { JiraQuickFilterStateParam } from '../../../../shared/rpc-contract/jira/jira-quick-filter-params'
+import {
+  mutateJiraSavedFilterState,
+  normalizeJiraSavedFilterState
+} from '../../../../shared/jira/jira-saved-filters'
+import { JiraSavedFilterMutationParam } from '../../../../shared/rpc-contract/jira/jira-saved-filter-params'
 import { hostCall } from '../host-call'
 import { hostSubscribe } from '../host-events'
 import type { NamespaceRegistration } from '../namespace-registry'
@@ -79,8 +86,51 @@ const registration: NamespaceRegistration = {
     setWithAck: (updates: Partial<UiState>) => setUi(updates),
     recordFeatureInteraction: (id: FeatureInteractionId) => recordFeatureInteraction(id),
     onStateChanged: (listener: (state: unknown) => void) =>
-      hostSubscribe('ui:stateChanged', listener)
-  }
+      hostSubscribe('ui:stateChanged', listener),
+    getJiraQuickFilters: async () =>
+      normalizeJiraQuickFilterState((await readStoredUi()).jiraQuickFilterState),
+    setJiraQuickFilters: async (input: unknown) => {
+      const state = normalizeJiraQuickFilterState(JiraQuickFilterStateParam.parse(input))
+      await setUi({ jiraQuickFilterState: state })
+      return state
+    },
+    getJiraSavedFilters: async () =>
+      normalizeJiraSavedFilterState((await readStoredUi()).jiraSavedFilterState),
+    mutateJiraSavedFilters: async (input: unknown) => {
+      const mutation = JiraSavedFilterMutationParam.parse(input)
+      const state = mutateJiraSavedFilterState(
+        (await readStoredUi()).jiraSavedFilterState,
+        mutation
+      )
+      await setUi({ jiraSavedFilterState: state })
+      return state
+    },
+    minimize: () => {
+      void hostCall('ui.minimize')
+    },
+    maximize: () => {
+      void hostCall('ui.maximize')
+    },
+    isMaximized: () => hostCall<boolean>('ui.isMaximized'),
+    isWindowActive: () => hostCall<boolean>('ui.isWindowActive'),
+    readClipboardText: () => hostCall<string>('ui.readClipboardText'),
+    writeClipboardText: async (text: string): Promise<void> => {
+      await hostCall<null>('ui.writeClipboardText', { text })
+    },
+    writeTerminalClipboardText: async (text: string): Promise<void> => {
+      await hostCall<null>('ui.writeClipboardText', { text })
+    },
+    onMaximizeChanged: (listener: (maximized: boolean) => void) =>
+      hostSubscribe('ui:maximizeChanged', listener),
+    onWindowActiveChanged: (listener: (active: boolean) => void) =>
+      hostSubscribe('ui:windowActiveChanged', listener),
+    onFullscreenChanged: (listener: (fullscreen: boolean) => void) =>
+      hostSubscribe('ui:fullscreenChanged', listener)
+  },
+  smoke: async () => ({
+    uiIsMaximized: await hostCall<boolean>('ui.isMaximized'),
+    uiIsWindowActive: await hostCall<boolean>('ui.isWindowActive')
+  })
 }
 
 export default registration
