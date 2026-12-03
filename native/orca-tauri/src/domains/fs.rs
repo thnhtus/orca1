@@ -7,6 +7,8 @@ use std::time::UNIX_EPOCH;
 
 const MAX_READ_TEXT_BYTES: u64 = 10 * 1024 * 1024;
 const PATH_EXISTENCE_BATCH_MAX: usize = 128;
+const DEFAULT_LIST_FILES_MAX: usize = 5_000;
+const HARD_LIST_FILES_MAX: usize = 20_000;
 
 fn reject_remote_connection(params: &Value) -> Result<(), String> {
     if params
@@ -390,6 +392,153 @@ fn fs_paths_exist(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String>
     Ok(Value::Array(results))
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ListFilesRequest {
+    root_path: String,
+    #[serde(default)]
+    connection_id: Option<String>,
+    #[serde(default)]
+    exclude_paths: Vec<String>,
+    #[serde(default)]
+    max_results: Option<usize>,
+    #[serde(default)]
+    search_query: Option<String>,
+    #[serde(default)]
+    name_filter: Option<String>,
+    #[serde(default)]
+    include_ignored: Option<bool>,
+}
+
+fn should_exclude_relative(rel: &str, excludes: &[String]) -> bool {
+    excludes.iter().any(|prefix| {
+        let trimmed = prefix.trim_matches('/');
+        !trimmed.is_empty() && (rel == trimmed || rel.starts_with(&format!("{trimmed}/")))
+    })
+}
+
+fn matches_file_filter(rel: &str, query: Option<&str>) -> bool {
+    let Some(q) = query.map(str::trim).filter(|s| !s.is_empty()) else {
+        return true;
+    };
+    rel.to_ascii_lowercase().contains(&q.to_ascii_lowercase())
+}
+
+fn walk_dir_files(
+    root: &Path,
+    dir: &Path,
+    excludes: &[String],
+    query: Option<&str>,
+    limit: usize,
+    out: &mut Vec<String>,
+) {
+    if out.len() >= limit {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if out.len() >= limit {
+            return;
+        }
+        let Ok(ft) = entry.file_type() else {
+            continue;
+        };
+        if ft.is_symlink() {
+            continue;
+        }
+        let name = entry.file_name();
+        let name_str = name.to_string_lossy();
+        if name_str == ".git" || name_str == "node_modules" {
+            continue;
+        }
+        let path = entry.path();
+        let Ok(rel_path) = path.strip_prefix(root) else {
+            continue;
+        };
+        let rel = rel_path.to_string_lossy().replace('\\', "/");
+        if should_exclude_relative(&rel, excludes) {
+            continue;
+        }
+        if ft.is_dir() {
+            walk_dir_files(root, &path, excludes, query, limit, out);
+        } else if ft.is_file() && matches_file_filter(&rel, query) {
+            out.push(rel);
+        }
+    }
+}
+
+fn list_files_in_root(
+    root: &Path,
+    excludes: &[String],
+    query: Option<&str>,
+    include_ignored: bool,
+    limit: usize,
+) -> Vec<String> {
+    // Prefer `git ls-files` inside Git repos so .gitignore rules match Electron's file finder.
+    if root.join(".git").exists() {
+        let mut cmd = std::process::Command::new("git");
+        cmd.arg("-C").arg(root).args(["ls-files", "-z", "--cached", "--others"]);
+        if !include_ignored {
+            cmd.arg("--exclude-standard");
+        }
+        if let Ok(output) = cmd.output() {
+            if output.status.success() {
+                let mut results = Vec::new();
+                for slice in output.stdout.split(|&b| b == 0) {
+                    if slice.is_empty() {
+                        continue;
+                    }
+                    let rel = String::from_utf8_lossy(slice).into_owned();
+                    if should_exclude_relative(&rel, excludes) || !matches_file_filter(&rel, query)
+                    {
+                        continue;
+                    }
+                    results.push(rel);
+                    if results.len() >= limit {
+                        break;
+                    }
+                }
+                return results;
+            }
+        }
+    }
+    let mut results = Vec::new();
+    walk_dir_files(root, root, excludes, query, limit, &mut results);
+    results
+}
+
+fn fs_list_files(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let value = params.ok_or_else(|| "fs.listFiles requires params".to_string())?;
+    let request: ListFilesRequest =
+        serde_json::from_value(value).map_err(|error| format!("invalid fs.listFiles args: {error}"))?;
+    if request
+        .connection_id
+        .as_deref()
+        .is_some_and(|s| !s.trim().is_empty())
+    {
+        return Err("remote SSH filesystem is not migrated to Tauri host yet".to_string());
+    }
+    let (resolved, _) = authorize_path(ctx.app, &request.root_path)?;
+    let limit = request
+        .max_results
+        .unwrap_or(DEFAULT_LIST_FILES_MAX)
+        .clamp(1, HARD_LIST_FILES_MAX);
+    let query = request
+        .search_query
+        .as_deref()
+        .or(request.name_filter.as_deref());
+    let files = list_files_in_root(
+        &resolved,
+        &request.exclude_paths,
+        query,
+        request.include_ignored.unwrap_or(false),
+        limit,
+    );
+    to_host_value(files)
+}
+
 pub const ROUTES: Routes = &[
     ("fs.readDir", fs_read_dir),
     ("fs.readFile", fs_read_file),
@@ -402,6 +551,7 @@ pub const ROUTES: Routes = &[
     ("fs.stat", fs_stat),
     ("fs.pathExists", fs_path_exists),
     ("fs.pathsExist", fs_paths_exist),
+    ("fs.listFiles", fs_list_files),
 ];
 
 #[cfg(test)]

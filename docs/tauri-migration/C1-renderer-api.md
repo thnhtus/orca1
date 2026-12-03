@@ -7,9 +7,9 @@ Mục tiêu: cung cấp lớp `window.api` tương thích [`PreloadApi`](../../s
 - **Đã xong hạ tầng:** bridge `src/renderer/src/tauri-host/`, auto-discovery hai đầu (`build.rs` + `import.meta.glob`), event bus (`host-events.ts`), init-script cho API sync (`platform.get`, `settings.getSync`, `e2e.getConfig`), contract test (`host-call-contract.test.ts`).
 - **Tiến độ namespace trên 100 top-level keys của `PreloadApi`:**
   - **7/100 hoàn tất 100% members:** `platform` (1/1), `stats` (1/1), `sparsePresets` (4/4 — có gap `assertWslMoveProjectWritable`), `cache` (2/2), `onboarding` (3/3), `e2e` (1/1), `keybindings` (7/7).
-  - **14/100 làm một phần:** `settings` (5/10), `orcaProfiles` (2/21), `app` (6/31), `workspaceSpace` (1/18), `ui` (19/147), `pet` (2/4), `appIcon` (1/3), `shell` (5/15), `session` (3/10), `fs` (11/42), `repos` (2/22), `projectGroups` (1/11), `folderWorkspaces` (1/5), `git` (2/51).
+  - **14/100 làm một phần:** `settings` (5/10), `orcaProfiles` (2/21), `app` (6/31), `workspaceSpace` (1/18), `ui` (19/147), `pet` (2/4), `appIcon` (1/3), `shell` (5/15), `session` (3/10), `fs` (12/42), `repos` (2/22), `projectGroups` (1/11), `folderWorkspaces` (1/5), `git` (12/51).
   - **79/100 chưa bắt đầu:** reject `HostMethodNotMigratedError` (không trả default giả).
-  - **Tổng đã nối:** **80 members** renderer ↔ **60 routes** Rust.
+  - **Tổng đã nối:** **91 members** renderer ↔ **71 routes** Rust.
 
 ## Danh sách task chi tiết
 
@@ -97,7 +97,7 @@ Mỗi namespace mới gồm **hai file độc lập**, không sửa file dùng c
 
 ### Lệnh kiểm chứng đã chạy (2026-12-03)
 
-- `pnpm run test:tauri` → Rust `cargo test` **17/17 pass** (`cache`, `sparse_presets`, `pet`, `shell`, `os_shell`, `fs`, `git`) + `host-call-contract.test.ts` **2/2 pass**.
+- `pnpm run test:tauri` → Rust `cargo test` **19/19 pass** (`cache`, `sparse_presets`, `pet`, `shell`, `os_shell`, `fs`, `git` bao gồm round-trip repo thật) + `host-call-contract.test.ts` **2/2 pass**.
 - `pnpm tc:web` → **pass**.
 - `pnpm run build:tauri && pnpm run smoke:tauri` (packaged/release trên macOS): cả `tauri-smoke.html` (phủ `e2e`, `onboarding`, `pet`, `session`, `shell`, `fs`, `repos`, `projectGroups`, `folderWorkspaces`, `ui`, `app`, `cache`, `sparsePresets`, `workspaceSpace`, `keybindings`, `host:echo`) lẫn app desktop thật `index.html` (`rootChildren === 1`) đều trả `SMOKE OK`. _(Lưu ý: asset nhúng vào binary lúc `cargo build`, phải chạy `vite build` trước `cargo build` — `pnpm run build:tauri` tự làm điều này.)_
 

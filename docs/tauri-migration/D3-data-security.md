@@ -25,9 +25,9 @@ Mục tiêu: làm chủ hoàn toàn tầng lưu trữ SQLite, file hệ thống 
 - [ ] Port các credential namespaces: `opencodeGoCredentials` (3), `minimaxCredentials` (5), `zcodePlanCredentials` (3), `grokAccounts` (1), `cursorAccounts` (1), `browserPasswords` (18).
 - [ ] Audit log & error path: tuyệt đối không in token/password/cookie trong log, panic message hay IPC error.
 
-### D3.3 — Filesystem (`fs` 42 members — hiện 11/42), file watch & code search (ĐANG LÀM)
+### D3.3 — Filesystem (`fs` 42 members — hiện 12/42), file watch & code search (ĐANG LÀM)
 
-- [x] **Đọc/ghi/liệt kê cơ bản có sandbox (`native/orca-tauri/src/domains/fs.rs` + `storage::allowed_local_fs_roots`):** `readDir` (sort chung `sortDirEntries`), `readFile` (UTF-8 + phát hiện binary + giới hạn 10 MiB), `writeFile` (hỗ trợ `diskPrecondition` qua `compareDiskWritePrecondition`), `createFile`, `createDir`, `rename`, `copy`, `deletePath` (chặn xóa root), `stat`, `pathExists`, `pathsExist` (batch max 128) + Rust security unit tests chống `..` traversal & symlink escape.
+- [x] **Đọc/ghi/liệt kê cơ bản có sandbox (`native/orca-tauri/src/domains/fs.rs` + `storage::allowed_local_fs_roots`):** `readDir`, `readFile`, `writeFile` (`diskPrecondition`), `createFile`, `createDir`, `rename`, `copy`, `deletePath`, `stat`, `pathExists`, `pathsExist`, `listFiles` (`git ls-files` cho repo + bounded walk cho folder workspace) + Rust security unit tests chống `..` traversal & symlink escape.
 - [ ] **Đọc chunk / preview / log tail:** `readFileChunk`, `readPreviewRange`, `grantRuntimeFilePreview`, `readLocalLogTail`, `startLocalLogTail`, `stopLocalLogTail`, `onLocalLogTailChanged`, `writeFileBytes`, `findSymlinkBelowRoot`, `listMarkdownDocuments`. 2. **File watch & log tail:** dùng crate `notify` (có debounce/ignore chuẩn như `.git`/`node_modules`) cho `watchWorktree` và `LocalLogTailWatch`. 3. **Code search:** tích hợp `ignore` / `grep-searcher` (cùng lõi ripgrep bằng Rust thuần, không phải spawn tiến trình mỗi lần tìm). 4. **Drag/drop & staging upload:** `prepareDroppedPaths`, `resolveDroppedPaths`, `AgentSessionAttachmentPathUpload`, `RuntimeUploadFileStreamRequest`.
 - [ ] Port `export` (HTML → PDF) và nhóm workspace disk scan (`workspaceCleanup` 9, `workspaceSpace` scan, `workspacePorts` 4, `localhostWorktreeLabels` 1).
 

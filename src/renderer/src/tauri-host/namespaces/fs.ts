@@ -83,7 +83,9 @@ const registration: NamespaceRegistration = {
     }): Promise<PathExistenceResult[]> => {
       validatePathExistenceBatch(args.filePaths)
       return hostCall<PathExistenceResult[]>('fs.pathsExist', args)
-    }
+    },
+    listFiles: (args: Parameters<FsApi['listFiles']>[0]): Promise<string[]> =>
+      hostCall<string[]>('fs.listFiles', args)
   },
   smoke: async () => {
     const denied = await hostCall<boolean>('fs.pathExists', {
