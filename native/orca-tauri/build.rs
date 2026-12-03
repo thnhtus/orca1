@@ -24,7 +24,10 @@ fn main() {
             if path.extension().and_then(|ext| ext.to_str()) != Some("rs") {
                 continue;
             }
-            let stem = path.file_stem().and_then(|stem| stem.to_str()).unwrap_or_default();
+            let stem = path
+                .file_stem()
+                .and_then(|stem| stem.to_str())
+                .unwrap_or_default();
             if stem != "mod" && stem != "api" {
                 modules.push((stem.to_string(), path));
             }

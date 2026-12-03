@@ -1,6 +1,7 @@
 mod daemon_client;
 mod domains;
 mod os_clipboard;
+mod os_keychain;
 mod os_shell;
 mod storage;
 

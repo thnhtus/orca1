@@ -25,7 +25,10 @@ pub fn read_text() -> Result<String, String> {
             .output()
             .map_err(|error| format!("read clipboard: {error}"))?;
         if !output.status.success() {
-            return Err(format!("Get-Clipboard exited with status {}", output.status));
+            return Err(format!(
+                "Get-Clipboard exited with status {}",
+                output.status
+            ));
         }
         Ok(String::from_utf8_lossy(&output.stdout).into_owned())
     }

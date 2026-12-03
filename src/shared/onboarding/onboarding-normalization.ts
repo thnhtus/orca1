@@ -200,14 +200,14 @@ export function sanitizeOnboardingUpdate(
       // Partial checklist updates must not reset omitted items.
       const defaults = getDefaultOnboardingState().checklist
       const rc = rawChecklist as Record<string, unknown>
-      const checklist: Partial<OnboardingChecklistState> = {}
+      const entries: [string, boolean][] = []
       for (const key of Object.keys(defaults)) {
-        const memberKey: keyof OnboardingChecklistState = key as keyof OnboardingChecklistState
-        if (key in rc && typeof rc[key] === 'boolean') {
-          checklist[memberKey] = rc[key] as boolean
+        const rawValue = rc[key]
+        if (typeof rawValue === 'boolean') {
+          entries.push([key, rawValue])
         }
       }
-      out.checklist = checklist
+      out.checklist = Object.fromEntries(entries)
     }
   }
   if (options.migrateLegacyProgress) {

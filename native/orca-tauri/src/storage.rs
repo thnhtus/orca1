@@ -174,10 +174,7 @@ pub fn write_keybindings(document: &Value) -> Result<(), String> {
     let path = keybindings_path();
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|error| {
-            format!(
-                "create keybindings directory {}: {error}",
-                parent.display()
-            )
+            format!("create keybindings directory {}: {error}", parent.display())
         })?;
     }
     let serialized = serde_json::to_string_pretty(document)
@@ -203,17 +200,17 @@ pub fn read_profile_state_domain(app: &tauri::AppHandle, domain: &str) -> Result
         .prepare("SELECT payload FROM profile_state_documents WHERE domain = ?1")
         .map_err(|error| format!("prepare domain query ({domain}): {error}"))?;
 
-    let payload: String = stmt
-        .query_row([domain], |row| row.get(0))
-        .map_err(|error| match error {
-            rusqlite::Error::QueryReturnedNoRows => {
-                format!(
-                    "missing profile state domain '{domain}' in {}",
-                    db_path.display()
-                )
-            }
-            other => format!("query profile state domain '{domain}': {other}"),
-        })?;
+    let payload: String =
+        stmt.query_row([domain], |row| row.get(0))
+            .map_err(|error| match error {
+                rusqlite::Error::QueryReturnedNoRows => {
+                    format!(
+                        "missing profile state domain '{domain}' in {}",
+                        db_path.display()
+                    )
+                }
+                other => format!("query profile state domain '{domain}': {other}"),
+            })?;
 
     serde_json::from_str(&payload)
         .map_err(|error| format!("parse profile state domain '{domain}': {error}"))
@@ -305,13 +302,13 @@ fn read_profile_state_revision(conn: &Connection) -> Result<u64, String> {
     let mut stmt = conn
         .prepare("SELECT value FROM profile_state_meta WHERE key = 'revision'")
         .map_err(|error| format!("prepare profile revision query: {error}"))?;
-    let value: Option<String> = stmt
-        .query_row([], |row| row.get(0))
-        .map(Some)
-        .or_else(|error| match error {
-            rusqlite::Error::QueryReturnedNoRows => Ok(None),
-            other => Err(format!("query profile revision: {other}")),
-        })?;
+    let value: Option<String> =
+        stmt.query_row([], |row| row.get(0))
+            .map(Some)
+            .or_else(|error| match error {
+                rusqlite::Error::QueryReturnedNoRows => Ok(None),
+                other => Err(format!("query profile revision: {other}")),
+            })?;
     let Some(value) = value else {
         return Ok(0);
     };
@@ -368,6 +365,44 @@ pub fn write_profile_state_domain(
             Err(error)
         }
     }
+}
+
+/// Writes several domains inside one transaction. A catalog delete spans `projectGroups`,
+/// `repos` and `folderWorkspaces`, so a partial commit would leave the sidebar inconsistent.
+pub fn write_profile_state_domains(
+    app: &tauri::AppHandle,
+    documents: &[(&str, &Value)],
+) -> Result<u64, String> {
+    let user_data = user_data_dir(app)?;
+    let db_path = profile_state_db_path(&user_data)?;
+    let mut encoded: Vec<(&str, String, String)> = Vec::with_capacity(documents.len());
+    for (domain, value) in documents {
+        let payload = serde_json::to_string(value)
+            .map_err(|error| format!("serialize profile state domain '{domain}': {error}"))?;
+        let content_hash = profile_state_payload_hash(&payload);
+        encoded.push((domain, payload, content_hash));
+    }
+    let conn = Connection::open(&db_path)
+        .map_err(|error| format!("open profile state db {}: {error}", db_path.display()))?;
+    conn.busy_timeout(std::time::Duration::from_millis(5_000))
+        .map_err(|error| format!("configure profile state db {}: {error}", db_path.display()))?;
+    let _ = conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
+    conn.execute_batch("BEGIN IMMEDIATE")
+        .map_err(|error| format!("begin profile state write: {error}"))?;
+    let mut revision = 0;
+    for (domain, payload, content_hash) in &encoded {
+        match write_profile_state_domain_in_transaction(&conn, domain, payload, content_hash, None)
+        {
+            Ok(written) => revision = written,
+            Err(error) => {
+                let _ = conn.execute_batch("ROLLBACK");
+                return Err(error);
+            }
+        }
+    }
+    conn.execute_batch("COMMIT")
+        .map_err(|error| format!("commit profile state write: {error}"))?;
+    Ok(revision)
 }
 
 fn write_profile_state_domain_in_transaction(
@@ -454,11 +489,28 @@ pub fn read_onboarding_state(app: &tauri::AppHandle) -> Result<Value, String> {
     }
 }
 
-fn now_millis() -> u64 {
+pub fn now_millis() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|elapsed| elapsed.as_millis() as u64)
         .unwrap_or(0)
+}
+
+/// Hyphenated lowercase v4 UUID, matching `createNonSecureContextUuid()`/`randomUUID()`.
+pub fn random_uuid_v4() -> Result<String, String> {
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes).map_err(|error| format!("generate uuid: {error}"))?;
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+    Ok(format!(
+        "{}-{}-{}-{}-{}",
+        &hex[0..8],
+        &hex[8..12],
+        &hex[12..16],
+        &hex[16..20],
+        &hex[20..32]
+    ))
 }
 
 fn default_onboarding_state() -> Value {
@@ -521,7 +573,8 @@ fn normalize_onboarding_state(stored: Value, mut merged: Value) -> Value {
     }
 
     if let Some(step) = raw.get("lastCompletedStep").and_then(Value::as_i64) {
-        let is_legacy = raw.get("flowVersion").and_then(Value::as_i64) != Some(ONBOARDING_FLOW_VERSION);
+        let is_legacy =
+            raw.get("flowVersion").and_then(Value::as_i64) != Some(ONBOARDING_FLOW_VERSION);
         let normalized = if is_legacy && step >= 0 {
             remap_legacy_onboarding_step(step, raw)
         } else {
@@ -594,6 +647,110 @@ pub fn read_orca_profiles(app: &tauri::AppHandle) -> Result<Value, String> {
     }))
 }
 
+fn write_profile_index_atomic(user_data: &Path, index: &LoadedProfileIndex) -> Result<(), String> {
+    std::fs::create_dir_all(user_data)
+        .map_err(|error| format!("create user data dir {}: {error}", user_data.display()))?;
+    let index_path = user_data.join("orca-profile-index.json");
+    let backup_path = index_path.with_extension("json.bak");
+    if index_path.exists() {
+        let _ = std::fs::copy(&index_path, &backup_path);
+    }
+    let payload = serde_json::json!({
+        "schemaVersion": 1,
+        "activeProfileId": index.active_profile_id,
+        "profiles": index.profiles,
+    });
+    let serialized = serde_json::to_string_pretty(&payload)
+        .map_err(|error| format!("serialize profile index: {error}"))?;
+    let tmp_path = index_path.with_extension("json.tmp");
+    std::fs::write(&tmp_path, format!("{serialized}\n"))
+        .map_err(|error| format!("write profile index {}: {error}", tmp_path.display()))?;
+    std::fs::rename(&tmp_path, &index_path)
+        .map_err(|error| format!("replace profile index {}: {error}", index_path.display()))
+}
+
+fn profile_initials(name: &str) -> String {
+    let mut chars = name
+        .split_whitespace()
+        .filter_map(|part| part.chars().next())
+        .map(|ch| ch.to_ascii_uppercase())
+        .take(2)
+        .collect::<String>();
+    if chars.is_empty() {
+        chars.push('P');
+    }
+    chars
+}
+
+fn random_profile_id() -> Result<String, String> {
+    let mut bytes = [0u8; 8];
+    getrandom::fill(&mut bytes).map_err(|error| format!("generate profile id: {error}"))?;
+    let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    Ok(format!("local-{hex}"))
+}
+
+pub fn create_local_orca_profile(
+    app: &tauri::AppHandle,
+    requested_name: Option<&str>,
+) -> Result<Value, String> {
+    let user_data = user_data_dir(app)?;
+    let mut index = load_or_create_profile_index(&user_data)?;
+    let name = requested_name
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| format!("Profile {}", index.profiles.len() + 1));
+    let id = random_profile_id()?;
+    let now = now_millis();
+    let profile = serde_json::json!({
+        "id": id,
+        "name": name,
+        "avatar": { "kind": "initials", "initials": profile_initials(&name), "color": "neutral" },
+        "kind": "local",
+        "createdAt": now,
+        "updatedAt": now,
+        "lastOpenedAt": now,
+    });
+    let profile_dir = user_data.join("profiles").join(&id);
+    std::fs::create_dir_all(&profile_dir)
+        .map_err(|error| format!("create profile dir {}: {error}", profile_dir.display()))?;
+    index.profiles.push(profile.clone());
+    write_profile_index_atomic(&user_data, &index)?;
+    Ok(serde_json::json!({
+        "profile": profile,
+        "activeProfileId": index.active_profile_id,
+        "profiles": index.profiles,
+    }))
+}
+
+pub fn switch_active_orca_profile(
+    app: &tauri::AppHandle,
+    profile_id: &str,
+) -> Result<Value, String> {
+    let trimmed = profile_id.trim();
+    if !is_safe_profile_id(trimmed) {
+        return Err("invalid_orca_profile_id".to_string());
+    }
+    let user_data = user_data_dir(app)?;
+    let mut index = load_or_create_profile_index(&user_data)?;
+    if index.active_profile_id == trimmed {
+        return Ok(serde_json::json!({ "status": "already-active" }));
+    }
+    let now = now_millis();
+    let Some(target) = index
+        .profiles
+        .iter_mut()
+        .find(|entry| entry.get("id").and_then(Value::as_str) == Some(trimmed))
+    else {
+        return Err(format!("profile '{trimmed}' not found"));
+    };
+    target["lastOpenedAt"] = Value::from(now);
+    target["updatedAt"] = Value::from(now);
+    index.active_profile_id = trimmed.to_string();
+    write_profile_index_atomic(&user_data, &index)?;
+    Ok(serde_json::json!({ "status": "relaunching" }))
+}
+
 /// Mirrors getOrcaProfileAuthStatusFromProfile() in
 /// src/main/orca-profiles/cloud-auth/profile-cloud-auth-status.ts. Every branch that Electron
 /// reports must be reported here too, including the ones that mean "sign in again".
@@ -603,8 +760,13 @@ pub fn read_orca_profile_auth_status(app: &tauri::AppHandle) -> Result<Value, St
     let profile = index
         .profiles
         .iter()
-        .find(|profile| profile["id"] == Value::from(index.active_profile_id.clone()))
-        .ok_or_else(|| format!("active profile {} is missing from the index", index.active_profile_id))?;
+        .find(|profile| profile["id"] == index.active_profile_id.clone())
+        .ok_or_else(|| {
+            format!(
+                "active profile {} is missing from the index",
+                index.active_profile_id
+            )
+        })?;
     let active_profile_id = index.active_profile_id.clone();
     let (configured, setup_message) = cloud_auth_config();
     let Some(cloud) = profile.get("cloud").filter(|cloud| !cloud.is_null()) else {
@@ -618,7 +780,10 @@ pub fn read_orca_profile_auth_status(app: &tauri::AppHandle) -> Result<Value, St
     };
     // Why: `setupMessage` is omitted rather than null so the renderer sees the same optional field.
     let mut base = serde_json::Map::new();
-    base.insert("activeProfileId".into(), Value::from(active_profile_id.clone()));
+    base.insert(
+        "activeProfileId".into(),
+        Value::from(active_profile_id.clone()),
+    );
     base.insert("configured".into(), Value::Bool(configured));
     base.insert("cloud".into(), cloud.clone());
 
@@ -629,7 +794,10 @@ pub fn read_orca_profile_auth_status(app: &tauri::AppHandle) -> Result<Value, St
         if let Some(error) = session.error {
             base.insert("credentialError".into(), Value::from(error));
         }
-        base.insert("setupMessage".into(), Value::from(setup_message.unwrap_or_default()));
+        base.insert(
+            "setupMessage".into(),
+            Value::from(setup_message.unwrap_or_default()),
+        );
         return Ok(Value::Object(base));
     }
     if session.status == SessionStatus::Found {
@@ -642,7 +810,9 @@ pub fn read_orca_profile_auth_status(app: &tauri::AppHandle) -> Result<Value, St
             base.insert("persistence".into(), Value::from("none"));
             base.insert(
                 "credentialError".into(),
-                Value::from("The saved sign-in belongs to a different Orca account. Sign in again."),
+                Value::from(
+                    "The saved sign-in belongs to a different Orca account. Sign in again.",
+                ),
             );
             return Ok(Value::Object(base));
         }
@@ -720,9 +890,14 @@ fn normalize_profile_index(raw: &Value) -> Option<LoadedProfileIndex> {
     let profiles: Vec<Value> = files.iter().filter_map(normalized_profile).collect();
     let requested = object.get("activeProfileId").and_then(Value::as_str);
     let active_profile_id = requested
-        .filter(|id| profiles.iter().any(|profile| profile["id"] == Value::from(*id)))
+        .filter(|id| profiles.iter().any(|profile| profile["id"] == *id))
         .map(str::to_string)
-        .or_else(|| profiles.first().and_then(|profile| profile["id"].as_str()).map(str::to_string))?;
+        .or_else(|| {
+            profiles
+                .first()
+                .and_then(|profile| profile["id"].as_str())
+                .map(str::to_string)
+        })?;
     Some(LoadedProfileIndex {
         active_profile_id,
         profiles,
@@ -784,8 +959,8 @@ fn cloud_auth_config() -> (bool, Option<String>) {
         && std::env::var("ORCA_CLOUD_DEV_AUTH").is_ok_and(|value| value == "1")
         && std::env::var("NODE_ENV").map_or(true, |value| value != "production");
     let configured = (api_base_url.is_some() && client_id.is_some()) || dev_auth;
-    let setup_message = (!configured)
-        .then(|| "Orca Cloud sign-in is not configured for this build.".to_string());
+    let setup_message =
+        (!configured).then(|| "Orca Cloud sign-in is not configured for this build.".to_string());
     (configured, setup_message)
 }
 
@@ -843,7 +1018,10 @@ fn read_cloud_session(profile_id: &str, user_data: &Path) -> CloudSessionRead {
             error: Some("Cannot read the saved Orca account session: the read failed.".into()),
         };
     };
-    let format = document.get("format").and_then(Value::as_str).unwrap_or_default();
+    let format = document
+        .get("format")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
     match format {
         "electron-safe-storage-v1" => sealed(
             "The saved Orca account session is sealed by the Electron build. Sign in again on this host.",

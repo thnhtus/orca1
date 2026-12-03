@@ -7,8 +7,10 @@ pub struct Ctx<'a> {
     pub window: &'a tauri::Window,
 }
 
-pub type Handler =
-    for<'ctx, 'app> fn(&'ctx Ctx<'app>, Option<serde_json::Value>) -> Result<serde_json::Value, String>;
+pub type Handler = for<'ctx, 'app> fn(
+    &'ctx Ctx<'app>,
+    Option<serde_json::Value>,
+) -> Result<serde_json::Value, String>;
 
 /// Every route is registered here; `host_call` answers only methods that appear in some ROUTES.
 pub type Routes = &'static [(&'static str, Handler)];

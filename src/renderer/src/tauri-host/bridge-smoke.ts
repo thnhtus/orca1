@@ -129,13 +129,13 @@ async function run(): Promise<void> {
         `window.api.orcaProfiles.authStatus(): ${JSON.stringify(authStatus).slice(0, 200)}`
       )
     }
-    const profileWriteRejection = await window.api.orcaProfiles.createLocal({}).then(
+    const profileWriteRejection = await window.api.orcaProfiles.createCloudLinked({}).then(
       () => null,
       (error: Error) => error
     )
     if (profileWriteRejection?.name !== 'HostMethodNotMigratedError') {
       throw new Error(
-        `orcaProfiles.createLocal did not reject loudly: ${String(profileWriteRejection)}`
+        `orcaProfiles.createCloudLinked did not reject loudly: ${String(profileWriteRejection)}`
       )
     }
     const syncSettings = window.api.settings.getSync()

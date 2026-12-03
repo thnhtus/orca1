@@ -1,2 +1,3 @@
 - Prefers using generator script to create stub files. Confidence: 0.8
+- Wants recaps/summaries delivered in Vietnamese ("recap in vietnamese"). Confidence: 0.7
 - Prefers following waves to migrate namespaces. Confidence: 0.9
