@@ -1,4 +1,4 @@
-# B2 — Thay build/dev/CI bằng Tauri (TODO — 0%)
+# B2 — Thay build/dev/CI bằng Tauri (ĐANG LÀM)
 
 Mục tiêu: tích hợp build, test, lint và smoke test Tauri vào `package.json` và GitHub Actions trên cả 3 OS (macOS, Windows, Linux) song song với Electron trong giai đoạn chuyển tiếp, đảm bảo tới F1 có thể rút Electron ra mà CI còn lại không gãy.
 
@@ -6,15 +6,10 @@ Mục tiêu: tích hợp build, test, lint và smoke test Tauri vào `package.js
 
 ## Danh sách task chi tiết
 
-### B2.1 — Scripts cục bộ trong `package.json` (TODO)
+### B2.1 — Scripts cục bộ trong `package.json` (ĐANG LÀM)
 
-- [ ] Thêm nhóm script chuẩn (chạy song song với Electron scripts hiện tại):
-  - `dev:tauri`: khởi chạy Vite renderer (`config/vite.tauri.config.ts`) + `cargo run` host ở port riêng.
-  - `build:tauri:web`: `vite build --config config/vite.tauri.config.ts`.
-  - `build:tauri`: build renderer + `cargo build --release --manifest-path native/orca-tauri/Cargo.toml`.
-  - `test:tauri`: `cargo test --manifest-path native/orca-tauri/Cargo.toml` + `vitest run src/renderer/src/tauri-host/host-call-contract.test.ts`.
-  - `lint:tauri`: `cargo clippy --manifest-path native/orca-tauri/Cargo.toml --all-targets -- -D warnings` + `cargo fmt --check`.
-  - `smoke:tauri`: build packaged + chạy `ORCA_TAURI_SMOKE=app node native/orca-tauri/scripts/smoke.mjs --release` (với `ORCA_BACKGROUND_LAUNCH=1`).
+- [x] Thêm nhóm script chuẩn đa nền tảng trong `package.json` + wrapper `native/orca-tauri/scripts/build.mjs`:
+  - `dev:tauri:web`, `build:tauri:web`, `build:tauri`, `test:tauri`, `lint:tauri`, `smoke:tauri`.
 - [ ] Đảm bảo `pnpm check:changed` phát hiện thay đổi trong `native/orca-tauri/` và `src/renderer/src/tauri-host/` để tự chạy contract test + Rust check.
 
 ### B2.2 — Tách bạch artifact dùng chung khỏi Electron (TODO)
@@ -22,14 +17,10 @@ Mục tiêu: tích hợp build, test, lint và smoke test Tauri vào `package.js
 - [ ] Rà soát các script trong `config/scripts/` đang dùng chung cho CLI, `orcad`, web, mobile và desktop (`workspace-package-build`, `cli-build`, `orcad-distribution`, `web-build`, `mobile-web-app`) — đảm bảo không script nào ngoài desktop kéo `electron` hoặc `ensure:electron-runtime`.
 - [ ] Giữ `check:runtime-electron-ratchet` và mở rộng kiểm tra không để `src/renderer/src/tauri-host/` hay `src/shared/` import `electron`.
 
-### B2.3 — GitHub Actions CI cho Tauri (macOS, Windows, Linux) (TODO)
+### B2.3 — GitHub Actions CI cho Tauri (macOS, Windows, Linux) (ĐANG LÀM)
 
-- [ ] Tạo workflow `.github/workflows/tauri-check.yml` chạy trên PR khi đụng `native/orca-tauri/**`, `src/renderer/src/tauri-host/**`, `src/shared/**`, `config/vite.tauri.config.ts`:
-  - Pin Rust toolchain bằng `native/orca-tauri/rust-toolchain.toml` (MSRV + `rustfmt` + `clippy`).
-  - Cache Cargo an toàn (`Swatinem/rust-cache` với `workspaces: native/orca-tauri`).
-  - Matrix 3 OS: `macos-latest`, `windows-latest`, `ubuntu-latest` (cài sẵn deps WebKitGTK/libgtk-3 trên Ubuntu).
-  - Chạy: `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, `pnpm tc:web`, `host-call-contract.test.ts`, và `build:tauri`.
-- [ ] Thêm bước smoke test headless/ẩn cửa sổ (`ORCA_BACKGROUND_LAUNCH=1`) trên macOS (và xvfb trên Linux / runner phù hợp trên Windows).
+- [x] Tạo `native/orca-tauri/rust-toolchain.toml` (kèm `rustfmt` + `clippy`) và workflow `.github/workflows/tauri-check.yml` chạy matrix 3 OS (`ubuntu-24.04`, `macos-15`, `windows-2025`) với `Swatinem/rust-cache@v2`, `cargo fmt`/`clippy`/`test`, `host-call-contract.test.ts`, `tc:web`, và packaged `build:tauri`.
+- [ ] Xác nhận lần chạy xanh trên GitHub Actions PR cho cả 3 OS và thêm bước smoke test headless.
 
 ### B2.4 — Chuẩn bị đường thay thế các workflow release & E2E (TODO)
 

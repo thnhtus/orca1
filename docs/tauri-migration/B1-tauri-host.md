@@ -13,18 +13,18 @@ Mục tiêu: tạo host Tauri + Rust (`native/orca-tauri/`) chạy ổn định 
 - [x] Kênh event renderer ← host qua `plugin:event|listen` / `unlisten` (`src/renderer/src/tauri-host/host-events.ts`).
 - [x] Capability deny-by-default tại `native/orca-tauri/capabilities/main-window.json` (chỉ cấp `core:event:allow-listen`, `core:event:allow-unlisten`).
 
-### B1.2 — Dev mode cục bộ & hot reload cho renderer (TODO)
+### B1.2 — Dev mode cục bộ & hot reload cho renderer (ĐANG LÀM)
 
-- [ ] Gán port dev server riêng cho Orca Tauri (tránh 5173/5174 đang đụng project khác; dùng port cố định ví dụ `5291` qua env `ORCA_TAURI_DEV_PORT`) trong `config/vite.tauri.config.ts` và `tauri.conf.json`.
-- [ ] Hỗ trợ chạy `tauri dev` song song với renderer Vite HMR mà không cần rebuild Rust binary mỗi lần sửa TS/CSS.
-- [ ] Cập nhật `native/orca-tauri/scripts/smoke.mjs` hỗ trợ chạy cả dev URL lẫn packaged binary.
+- [x] Gán port dev server riêng cho Orca Tauri (`5291`, override qua `ORCA_TAURI_DEV_PORT`) trong `config/vite.tauri.config.ts` và `native/orca-tauri/tauri.conf.json`.
+- [ ] Hỗ trợ lệnh `dev:tauri` khởi chạy đồng thời Vite HMR và `cargo run` host.
+- [x] Cập nhật `native/orca-tauri/scripts/smoke.mjs` hỗ trợ `.exe` trên Windows, cờ `--app` và luôn đặt `ORCA_BACKGROUND_LAUNCH=1`.
 
-### B1.3 — App lifecycle, logging, panic/crash capture & graceful shutdown (TODO)
+### B1.3 — App lifecycle, logging, panic/crash capture & graceful shutdown (ĐANG LÀM)
 
-- [ ] Thiết lập structured logging (ví dụ `tracing` + file rotation theo đúng thư mục log của Orca trên macOS/Windows/Linux, lọc bỏ secret/token).
-- [ ] Bắt panic Rust (`std::panic::set_hook`) ghi crash report cục bộ + mã thoát rõ ràng; liên kết với `crashReports` (D4).
-- [ ] Xử lý vòng đời app: single-instance lock, `before-unload` / flush profile-state & PTY cleanup khi nhận `SIGTERM`/`SIGINT`/window close, bảo đảm không để lại child process mồ côi.
-- [ ] Đảm bảo `ORCA_BACKGROUND_LAUNCH=1` luôn giữ window ẩn (`visible: false`, không lấy focus) để chạy test nền trên desktop an toàn theo quy định repo.
+- [ ] Thiết lập structured logging (`tracing` + file rotation + lọc secret/token).
+- [x] Bắt panic Rust (`std::panic::set_hook`) ghi vào `<userData>/logs/tauri-panic.log` + stderr; phân giải `userData` đồng nhất Electron trên macOS, Windows và Linux trong `storage.rs`.
+- [ ] Xử lý single-instance lock và flush/cleanup PTY khi shutdown.
+- [x] Đảm bảo `ORCA_BACKGROUND_LAUNCH=1` luôn giữ window ẩn (`visible: false`, không lấy focus).
 
 ### B1.4 — Kiểm chứng Windows & Linux build/runtime (TODO)
 

@@ -7,7 +7,7 @@
 - **Electron surface:** `src/main` (~163 thư mục con, 735 file import Electron), `src/preload` (244 file TS + 8 preload phụ cho browser/plugin/doc-preview), `src/renderer` (0 import Electron — toàn bộ đi qua `window.api: PreloadApi`).
 - **Inventory tĩnh ([inventory/summary.json](inventory/summary.json)):** 1.035 chỗ đăng ký `ipcMain.handle`/`ipcMain.on`, 977 channel unique (47 dynamic). Contract `PreloadApi` ([`src/preload/api-types.ts`](../../src/preload/api-types.ts)) có **100 top-level keys** (~1.300+ members).
 - **Tauri host:** đặt tại `native/orca-tauri/` (cùng 18 native crate/tool khác trong `native/`, không đặt `src-tauri/` ở root vì `check-root-directory-entries`).
-- **Build hiện tại:** Electron build dùng `electron.vite.config.ts`, `electron-builder`, `electron-updater`; Tauri build có `config/vite.tauri.config.ts` → `out/tauri`, **chưa** tích hợp vào `package.json` hay `.github/workflows/`.
+- **Build hiện tại:** Electron build dùng `electron.vite.config.ts`, `electron-builder`, `electron-updater`; Tauri build có `config/vite.tauri.config.ts` → `out/tauri`, scripts `dev:tauri:web` / `build:tauri` / `test:tauri` / `lint:tauri` / `smoke:tauri` trong `package.json` và workflow `.github/workflows/tauri-check.yml`.
 
 ## Nguyên tắc và điều kiện chung
 
@@ -34,40 +34,31 @@ A1 (Inventory) + A2 (ADR — DONE)
 
 ## Bảng trạng thái các work item
 
-| Đợt | Work item                                         | Trạng thái   | Tiến độ & điểm nghẽn chính                                                                                                          |
-| --- | ------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| A   | [A1 — Inventory](A1-inventory.md)                 | **ĐANG LÀM** | Snapshot tĩnh + bảng 100 namespace xong; còn đối chiếu semantic, preload phụ (browser/plugin), owner & parity matrix.               |
-| A   | [A2 — Kiến trúc](A2-architecture.md)              | **DONE**     | ADR 0001–0003 đã chốt.                                                                                                              |
-| B   | [B1 — Tauri host](B1-tauri-host.md)               | **ĐANG LÀM** | Host chạy + smoke OK trên macOS (packaged); còn lifecycle/logging/crash capture, dev server port riêng, Windows & Linux.            |
-| B   | [B2 — Build & CI](B2-build-ci.md)                 | **TODO**     | Chưa có scripts Tauri trong `package.json`, chưa có workflow CI macOS/Windows/Linux.                                                |
-| C   | [C1 — Renderer API](C1-renderer-api.md)           | **ĐANG LÀM** | Hạ tầng bridge + auto-register + contract test xong; **11/100** namespace đã chạm (**4 full, 7 partial**; 27 members).              |
-| C   | [C2 — IPC domains](C2-ipc-domains.md)             | **ĐANG LÀM** | Mới chuyển lát mỏng file IO/SQLite (~3% IPC); chưa có domain nào xóa handler Electron.                                              |
-| D   | [D1 — OS shell & window](D1-os-shell.md)          | **TODO**     | Window/menu/tray/clipboard/dialog/notifications/deep-links/TCC permissions (`ui` 147 members, `app`, `macosTcc*`).                  |
-| D   | [D2 — Process & PTY](D2-process-terminal.md)      | **TODO**     | `pty` (66), `shell` (15), `wsl*` (23), `emulator` (12), `ephemeralVm` (19); cần ADR PTY (Rust vs sidecar/orcad).                    |
-| D   | [D3 — Data & security](D3-data-security.md)       | **TODO**     | SQLite write-concurrency, keychain/safeStorage migration (`orcaProfiles`, `browserPasswords`), `fs` (42), `aiVault`.                |
-| D   | [D4 — Integrations & browser](D4-integrations.md) | **TODO**     | `browser` (74+ sub-APIs), `git` (51), `worktrees` (37), `ssh` (29), `gh`/`gl`/`jira`/`linear`, `runtime*`, `plugins`.               |
-| E   | [E1 — Packaging & updater](E1-packaging.md)       | **TODO**     | Installer macOS/Win/Linux, signing/notarization, Tauri updater thay `electron-updater`.                                             |
-| E   | [E2 — Data upgrade](E2-data-upgrade.md)           | **TODO**     | Upgrade path từ Electron userData/keychain/DB, backup & rollback.                                                                   |
-| E   | [E3 — QA, security & perf](E3-qa-security.md)     | **TODO**     | Golden E2E journeys trên Tauri, security audit capabilities/CSP, benchmark theo [performance-findings.md](performance-findings.md). |
-| F   | [F1 — Cutover & removal](F1-cutover-removal.md)   | **TODO**     | Phát hành mặc định Tauri, xóa sạch `electron*`, `src/preload`, `electron.vite.config.ts`.                                           |
+| Đợt | Work item                                         | Trạng thái   | Tiến độ & điểm nghẽn chính                                                                                                                                                                |
+| --- | ------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A   | [A1 — Inventory](A1-inventory.md)                 | **ĐANG LÀM** | Snapshot tĩnh + bảng 100 namespace xong; còn đối chiếu semantic, preload phụ (browser/plugin), owner & parity matrix.                                                                     |
+| A   | [A2 — Kiến trúc](A2-architecture.md)              | **DONE**     | ADR 0001–0003 đã chốt.                                                                                                                                                                    |
+| B   | [B1 — Tauri host](B1-tauri-host.md)               | **ĐANG LÀM** | Host chạy + smoke OK trên macOS (packaged), đã có port dev `5291`, panic hook, userData 3 OS, window events; còn logging đầy đủ, single-instance, kiểm chứng Windows & Linux.             |
+| B   | [B2 — Build & CI](B2-build-ci.md)                 | **ĐANG LÀM** | Đã thêm scripts Tauri trong `package.json`, `rust-toolchain.toml`, `scripts/build.mjs`, và `.github/workflows/tauri-check.yml` 3 OS; chờ CI run + tách release workflows.                 |
+| C   | [C1 — Renderer API](C1-renderer-api.md)           | **ĐANG LÀM** | Hạ tầng bridge + auto-register + contract test xong; **21/100** namespace đã chạm (**7 full, 14 partial**; 80 members / 60 Rust routes).                                                  |
+| C   | [C2 — IPC domains](C2-ipc-domains.md)             | **ĐANG LÀM** | Đã chuyển file IO/SQLite, `fs` core (11), window/shell/clipboard, `session`, catalog `repos`/`projectGroups`/`folderWorkspaces`, `git` cơ bản (~7% IPC); chưa xóa handler Electron.       |
+| D   | [D1 — OS shell & window](D1-os-shell.md)          | **ĐANG LÀM** | Đã có window controls/events, OS shell (`os_shell.rs`, `keybindings` 7/7, `shell` 5/15), text clipboard (`os_clipboard.rs`) & `app` lifecycle; còn menu/tray, dialog, notifications, TCC. |
+| D   | [D2 — Process & PTY](D2-process-terminal.md)      | **TODO**     | `pty` (66), `shell` (10/15 còn lại), `wsl*` (23), `emulator` (12), `ephemeralVm` (19); cần ADR PTY (Rust vs sidecar/orcad).                                                               |
+| D   | [D3 — Data & security](D3-data-security.md)       | **ĐANG LÀM** | Đã có SQLite WAL + `allowed_local_fs_roots`, `fs` core có sandbox (11/42), `session` (3/10), `settings` (5/10); còn `fs` watch/search, `aiVault`, keychain/safeStorage migration.         |
+| D   | [D4 — Integrations & browser](D4-integrations.md) | **ĐANG LÀM** | Đã có catalog read (`repos` 2/22, `projectGroups` 1/11, `folderWorkspaces` 1/5) + `git` (`conflictOperation`, `checkIgnored`); còn `git` full, `worktrees`, `ssh`, `browser`, `plugins`.  |
+| E   | [E1 — Packaging & updater](E1-packaging.md)       | **TODO**     | Installer macOS/Win/Linux, signing/notarization, Tauri updater thay `electron-updater`.                                                                                                   |
+| E   | [E2 — Data upgrade](E2-data-upgrade.md)           | **TODO**     | Upgrade path từ Electron userData/keychain/DB, backup & rollback.                                                                                                                         |
+| E   | [E3 — QA, security & perf](E3-qa-security.md)     | **TODO**     | Golden E2E journeys trên Tauri, security audit capabilities/CSP, benchmark theo [performance-findings.md](performance-findings.md).                                                       |
+| F   | [F1 — Cutover & removal](F1-cutover-removal.md)   | **TODO**     | Phát hành mặc định Tauri, xóa sạch `electron*`, `src/preload`, `electron.vite.config.ts`.                                                                                                 |
 
 ## Tiến độ migrate namespace (C1/C2 — đối chiếu code 2026-12-03)
 
-- **Tổng mặt bằng:** **100** top-level keys trong [`src/preload/api-types.ts`](../../src/preload/api-types.ts) · **20** Rust routes trong `native/orca-tauri/src/domains/*.rs` · **27** members đã nối trong `src/renderer/src/tauri-host/namespaces/*.ts`.
-- **Hoàn tất 100% members (4/100):**
-  - `platform` (1/1): `get`
-  - `stats` (1/1): `getSummary`
-  - `sparsePresets` (4/4): `list`, `save`, `remove`, `onChanged` _(gap đã biết: chưa có `assertWslMoveProjectWritable` — chờ D2/D3)_
-  - `cache` (2/2): `getGitHub`, `setGitHub`
-- **Đã làm một phần (7/100):**
-  - `keybindings` (4/7): `get`, `reload`, `ensureFile`, `setAction` _(thiếu `onChanged` dù Rust đã emit, và `openFile`/`revealFile` chờ D1)_
-  - `onboarding` (2/3): `get`, `update` _(thiếu `getChatUiLaunchTipVariant`)_
-  - `settings` (3/10): `get`, `getSync`, `onChanged` _(thiếu `set` và 6 method cấu hình/import)_
-  - `orcaProfiles` (2/21): `list`, `authStatus` _(chưa giải mã session Electron keychain → báo `reconnect-required`, chờ D3)_
-  - `app` (2/31): `getIdentity`, `getMacosUpgradeSupport`
-  - `workspaceSpace` (1/18): `getCachedAnalysis`
-  - `ui` (5/147): `get`, `set`, `setWithAck`, `recordFeatureInteraction`, `onStateChanged`
-- **Chưa bắt đầu (89/100):** toàn bộ reject `HostMethodNotMigratedError` (không trả default). Xem bảng đầy đủ tại [namespace-inventory.md](namespace-inventory.md).
+- **Tổng mặt bằng:** **100** top-level keys trong [`src/preload/api-types.ts`](../../src/preload/api-types.ts) · **60** Rust routes trong `native/orca-tauri/src/domains/*.rs` · **80** members đã nối trong `src/renderer/src/tauri-host/namespaces/*.ts`.
+- **Hoàn tất 100% members (7/100):**
+  - `platform` (1/1), `stats` (1/1), `sparsePresets` (4/4*), `cache` (2/2), `onboarding` (3/3), `e2e` (1/1), `keybindings` (7/7).
+- **Đã làm một phần (14/100):**
+  - `settings` (5/10), `orcaProfiles` (2/21), `app` (6/31), `workspaceSpace` (1/18), `ui` (19/147), `pet` (2/4), `appIcon` (1/3), `shell` (5/15), `session` (3/10), `fs` (11/42), `repos` (2/22), `projectGroups` (1/11), `folderWorkspaces` (1/5), `git` (2/51).
+- **Chưa bắt đầu (79/100):** toàn bộ reject `HostMethodNotMigratedError` (không trả default). Xem bảng đầy đủ tại [namespace-inventory.md](namespace-inventory.md).
 
 ### Ưu tiên ngắn hạn đề xuất (unblock song song)
 

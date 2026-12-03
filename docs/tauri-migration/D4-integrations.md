@@ -1,4 +1,4 @@
-# D4 — Git, SSH, remote runtime, browser, integrations & plugins (TODO — 0%)
+# D4 — Git, SSH, remote runtime, browser, integrations & plugins (ĐANG LÀM)
 
 Mục tiêu: chuyển các miền sản phẩm nặng nhất — Source Control (Git/Worktrees), Remote/SSH/`orcad`, Embedded Browser, Plugin host, và toàn bộ tích hợp bên thứ ba (GitHub/GitLab/Bitbucket/Jira/Linear/Agent providers) — ra khỏi Electron main.
 
@@ -6,9 +6,10 @@ Mục tiêu: chuyển các miền sản phẩm nặng nhất — Source Control 
 
 ## Danh sách task chi tiết
 
-### D4.1 — Git, repos, projects & worktrees (117 members) (TODO)
+### D4.1 — Git, repos, projects & worktrees (117 members) (ĐANG LÀM)
 
-- [ ] Port `repos` (22), `projects` (7), `worktrees` (37), `git` (51):
+- [x] Đã migrate catalog read-only (`repos.list` + `onChanged`, `projectGroups.list`, `folderWorkspaces.list`) và lát `git` core (`git.conflictOperation` hỗ trợ cả repo thường lẫn linked worktree `.git`, `git.checkIgnored` qua `git check-ignore -z --stdin` có validate path chống flag/traversal injection + Rust unit tests).
+- [ ] Port phần còn lại của `repos` (20/22), `projects` (7), `worktrees` (37), `git` (49/51):
   - Chạy `git` CLI qua Rust async process pool (không chặn Tauri main thread), có `cancel`/timeout và tái sử dụng shared types/parsers ở `src/shared/git/` và `src/shared/worktrees/`.
   - Giữ parity cho worktree sleep/resume, lineage, auto-rename branch, sparse checkout presets, và refresh events không gây churn (`bench:worktree-refresh-churn`).
   - Xác nhận golden journeys: `golden-file-open-edit-save`, `golden-source-control-commit`, `golden-source-control-open-diff`.
