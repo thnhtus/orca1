@@ -1,26 +1,40 @@
-# C2 — Chuyển IPC theo domain (TODO)
+# C2 — Chuyển IPC theo domain (ĐANG LÀM — ~3% IPC đã lên host)
 
-## Quy tắc
+Mục tiêu: điều phối quá trình di chuyển toàn bộ **100 namespace (`PreloadApi`) / 977 unique IPC channels** theo từng domain sản phẩm gắn trực tiếp với đợt D1–D4, tránh migrate manh mún và tránh giữ shim IPC dài hạn.
 
-Mỗi nhóm xử lý theo chu trình: inventory channel/consumer → contract mới → migrate caller/handler → kiểm thử → xóa handler Electron và preload liên quan. Không để shim IPC chạy dài hạn.
+## Quy tắc mỗi domain
 
-## Nhóm dự kiến (chốt lại theo inventory A1)
+1. **Inventory chuẩn:** liệt kê đủ channel, `handle`/`on`/event, payload schema, consumer renderer và ngoại lệ OS (từ [A1](A1-inventory.md) & [namespace-inventory.md](namespace-inventory.md)).
+2. **Tách logic chung:** đưa pure logic (validation, normalization, merge) sang `src/shared/**` để Electron và Tauri dùng chung.
+3. **Implement Rust + TS bridge:** viết `native/orca-tauri/src/domains/<name>.rs` + `src/renderer/src/tauri-host/namespaces/<name>.ts` + unit/contract test.
+4. **Kiểm chứng thực tế:** smoke test hoặc E2E trên macOS (và Windows/Linux khi B2 sẵn sàng).
+5. **Đánh dấu sẵn sàng xóa Electron:** ghi rõ handler `src/main/ipc/**` và `src/preload/api/**` tương ứng để xóa ở F1 (không xóa sớm khi Electron vẫn phát hành).
 
-Đã chuyển (read-only slice, host Rust): `settings`, `ui`, `onboarding`, `keybindings` (get), `orcaProfiles` (list/authStatus), `platform`, `stats` + event bus `settings.changed`/`ui.stateChanged`. Đánh dấu dưới đây là nhóm có ít nhất một method đã lên host; còn lại TODO.
+## Phân nhóm 100 namespace theo 10 domain thực thi
 
-- [ ] App lifecycle, identity, startup/shutdown, settings. (partial: `settings.get`/`getSync`/`onChanged`)
-- [ ] Window/screen/focus, menu, tray, shortcut. (partial: `ui.get`/`onStateChanged`)
-- [ ] Dialog, clipboard, shell/protocol/deep links.
-- [ ] Filesystem/workspaces, file watch, assets. (partial: `orcaProfiles.list`/`authStatus`; `keybindings.get` file IO)
-- [ ] Browser/session/webContents/guest views.
-- [ ] Terminal, PTY, process, command execution.
-- [ ] Git/source control, SSH, remote hosts.
-- [ ] Database, secrets, credentials, keychain. (partial: profile-state DB read-only cho `settings.get`/`ui.get`; keychain còn TODO — D3)
-- [ ] Agent/provider, integrations, usage, notifications. (partial: `stats.getSummary`, `onboarding.get`)
-- [ ] Plugin/extension surfaces, webview isolation.
+| #   | Domain                                       | Đợt triển khai | Namespaces chính (số members)                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Tiến độ hiện tại                                                           |
+| --- | -------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| 1   | **App identity, lifecycle & settings**       | B1 + C1 + D1   | `platform` (1), `app` (31), `settings` (10), `onboarding` (3), `starNag` (12), `preflight` (7), `e2e` (1), `appIcon` (3), `pet` (4)                                                                                                                                                                                                                                                                                                                                                         | **Partial:** `platform` 1/1, `onboarding` 2/3, `settings` 3/10, `app` 2/31 |
+| 2   | **Window, UI commands, menu, tray**          | D1             | `ui` (147), `keybindings` (7), `dashboard` (11), `terminalPreview` (6), `notifications` (9), `macosTccPrompts` (5), `developerPermissions` (4), `computerUsePermissions` (3)                                                                                                                                                                                                                                                                                                                | **Partial:** `ui` 5/147, `keybindings` 4/7                                 |
+| 3   | **Profile, storage, secrets & cache**        | C1 + D3        | `orcaProfiles` (21), `cache` (2), `session` (10), `aiVault` (15), `browserPasswords` (18), `opencodeGoCredentials` (3), `minimaxCredentials` (5), `zcodePlanCredentials` (3)                                                                                                                                                                                                                                                                                                                | **Partial:** `cache` 2/2, `orcaProfiles` 2/21                              |
+| 4   | **Filesystem, workspaces & docs**            | D3 + D1        | `fs` (42), `export` (1), `notebook` (9), `docPreview` (5), `folderWorkspaces` (5), `sparsePresets` (4), `workspaceCleanup` (9), `workspaceSpace` (18), `workspacePorts` (4), `localhostWorktreeLabels` (1)                                                                                                                                                                                                                                                                                  | **Partial:** `sparsePresets` 4/4, `workspaceSpace` 1/18                    |
+| 5   | **Projects, repos & Git**                    | D4             | `repos` (22), `projects` (7), `projectGroups` (11), `worktrees` (37), `git` (51)                                                                                                                                                                                                                                                                                                                                                                                                            | **TODO (0%)**                                                              |
+| 6   | **Terminal, PTY, shell & Windows/WSL**       | D2             | `pty` (66), `shell` (15), `wsl` (3), `wslMove` (15), `wslDriveProject` (2), `wslDriveUnc` (3), `pwsh` (1), `gitBash` (1), `emulator` (12), `ephemeralVm` (19)                                                                                                                                                                                                                                                                                                                               | **TODO (0%)**                                                              |
+| 7   | **SSH, remote runtime & mobile**             | D4 + D2        | `ssh` (29), `plainSsh?` (6), `runtime` (22), `runtimeEnvironments` (24), `mobile` (15), `legacyRelayBridge?` (11)                                                                                                                                                                                                                                                                                                                                                                           | **TODO (0%)**                                                              |
+| 8   | **Browser & extensions**                     | D4             | `browser` (74+ sub-APIs), `linkPreview` (1) + 6 preload phụ browser                                                                                                                                                                                                                                                                                                                                                                                                                         | **TODO (0%)**                                                              |
+| 9   | **Integrations, agents & accounts**          | D4             | `gh` (61), `gl` (28), `bitbucket` (3), `hostedReview` (4), `linear` (25), `jira` (28), `codexAccounts` (12), `claudeAccounts` (10), `codexConfigSync` (1), `grokAccounts` (1), `cursorAccounts` (1), `claudeUsage`/`codexUsage`/`openCodeUsage`/`museUsage` (9×4), `rateLimits` (11), `agentStatus` (21), `agentAwake` (2), `hooks` (4), `skills` (28), `nativeChat` (4), `automations` (5), `botChanges` (1), `googleSetup` (5), `slackHandOff` (1), `avatarGeneration` (3), `speech` (24) | **TODO (0%)**                                                              |
+| 10  | **Diagnostics, telemetry, updater, plugins** | D4 + E1        | `stats` (1), `memory` (5), `diagnostics` (6), `feedback` (1), `crashReports` (9), `backgroundWorker?` (4), `telemetry*` (5 top-level fns), `updater` (13), `cli` (6), `orcaUninstall` (3), `plugins` (49)                                                                                                                                                                                                                                                                                   | **Partial:** `stats` 1/1                                                   |
+
+## Thứ tự thực thi theo sóng (Waves)
+
+- **Wave 1 — Quick wins (file IO / SQLite / không cần crate mới):** đóng gọn `keybindings.onChanged`, `onboarding.getChatUiLaunchTipVariant`, `settings` (nhóm JSON/SQLite), `appIcon`, `pet`, `folderWorkspaces`, `projectGroups`, `workspacePorts`, `localhostWorktreeLabels`, `starNag`, `memory`, `telemetry*` (5 fn), `e2e`.
+- **Wave 2 — Nền tảng OS & lưu trữ (D1 + D3):** `fs`, `session`, `orcaProfiles` (local CRUD + keychain), `ui` (window/clipboard/menu/commands), `app` (lifecycle/dialog/shortcuts), `notifications`, `workspaceCleanup`, `workspaceSpace`, `aiVault`.
+- **Wave 3 — Lõi sản phẩm (D2 + D4 core):** `pty`, `shell`, `git`, `repos`, `projects`, `worktrees`, `ssh`, `runtime`/`runtimeEnvironments`, `gh`/`gl`/`jira`/`linear`, `agentStatus`/`hooks`/`skills`/`nativeChat`.
+- **Wave 4 — Kiến trúc đặc thù / cần thiết kế lại (X):** `browser` + extensions, `browserPasswords`, `plugins`, `macosTccPrompts`/`developerPermissions`/`computerUsePermissions`, `wsl*`, `emulator`, `ephemeralVm`, `updater`, `speech`, `mobile`, `plainSsh?`/`legacyRelayBridge?`.
 
 ## Hoàn tất khi
 
-- Mỗi domain có bảng channel→API mới→consumer→test→PR xóa Electron.
-- API được chia command/event theo capability least privilege.
-- Không còn channel chưa có owner hoặc đích.
+- [ ] Mỗi domain trong 10 domain có bảng mapping channel → Rust command/event → consumer → test pass.
+- [ ] Quyền capability Tauri được cấp theo nguyên tắc least-privilege cho từng window.
+- [ ] Không còn channel IPC nào trong `inventory/summary.json` chưa có owner hoặc đích xử lý.
+- [ ] Toàn bộ danh sách handler Electron cần xóa đã sẵn sàng cho F1.

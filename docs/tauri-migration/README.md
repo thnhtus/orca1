@@ -2,56 +2,86 @@
 
 **Đích:** loại bỏ hoàn toàn Electron. Không giữ Electron runtime, fallback hay preload tương thích trong sản phẩm cuối. Kế hoạch và các work item dưới đây là tài liệu điều phối; hoàn thành từng đợt phải được xác nhận bằng kiểm chứng thực tế.
 
-## Hiện trạng sơ bộ
+## Hiện trạng thực tế (cập nhật 2026-12-03)
 
-- Electron main: `src/main` (163 thư mục con ở lần khảo sát), preload: `src/preload` (244 file TS), renderer: `src/renderer`.
-- Tìm kiếm thô cho thấy hơn 1.000 chỗ đăng ký `ipcMain.handle`/`ipcMain.on`, 734 file `src/main` import Electron. Đây là số liệu grep, không phải inventory đã khử trùng lặp.
-- Rust native crates đã có trong `native/`; Tauri host đặt tại `native/orca-tauri/` (không phải `src-tauri/` ở root: `check-root-directory-entries` chặn entry mới ở root). Xem [B1](B1-tauri-host.md).
-- Build hiện tại phụ thuộc `electron.vite.config.ts`, script `dev`, `build:electron-vite`, `build:desktop` và pipeline release trong `package.json`.
+- **Electron surface:** `src/main` (~163 thư mục con, 735 file import Electron), `src/preload` (244 file TS + 8 preload phụ cho browser/plugin/doc-preview), `src/renderer` (0 import Electron — toàn bộ đi qua `window.api: PreloadApi`).
+- **Inventory tĩnh ([inventory/summary.json](inventory/summary.json)):** 1.035 chỗ đăng ký `ipcMain.handle`/`ipcMain.on`, 977 channel unique (47 dynamic). Contract `PreloadApi` ([`src/preload/api-types.ts`](../../src/preload/api-types.ts)) có **100 top-level keys** (~1.300+ members).
+- **Tauri host:** đặt tại `native/orca-tauri/` (cùng 18 native crate/tool khác trong `native/`, không đặt `src-tauri/` ở root vì `check-root-directory-entries`).
+- **Build hiện tại:** Electron build dùng `electron.vite.config.ts`, `electron-builder`, `electron-updater`; Tauri build có `config/vite.tauri.config.ts` → `out/tauri`, **chưa** tích hợp vào `package.json` hay `.github/workflows/`.
 
 ## Nguyên tắc và điều kiện chung
 
 1. Chia theo miền sản phẩm, contract và dependency; không tạo một IPC bridge khổng lồ.
-2. Giữ renderer/UI trước; chuyển host capability và backend theo từng work item. Chỉ viết lại logic TypeScript bằng Rust khi có lý do rõ (native access, security, performance, process lifecycle).
+2. Giữ renderer/UI trước; chuyển host capability và backend theo từng work item. Logic nghiệp vụ dùng chung đặt ở `src/shared/**`; chỉ viết Rust cho native access, security, performance, IO và process lifecycle.
 3. Không cho phép hoàn thành một work item nếu còn consumer Electron chưa được chuyển hoặc xóa.
 4. Kiểm tra macOS, Windows, Linux theo ma trận hỗ trợ hiện hành; ghi rõ ngoại lệ nền tảng.
 5. Bảo toàn DB, config, secrets và workspace khi nâng cấp. Mọi thao tác dữ liệu phải có đường phục hồi.
 6. Không cutover nếu tính năng bắt buộc thiếu parity, packaging/update chưa đạt, hoặc chưa có xác nhận nâng cấp dữ liệu.
 
-## Các đợt
+## Bản đồ các đợt và thứ tự phụ thuộc
 
-| Đợt | Tên                              | Work item                                                                                               |
-| --- | -------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| A   | Inventory và kiến trúc đích      | [A1](A1-inventory.md), [A2](A2-architecture.md)                                                         |
-| B   | Tauri host và build nền tảng     | [B1](B1-tauri-host.md), [B2](B2-build-ci.md)                                                            |
-| C   | Renderer boundary và IPC         | [C1](C1-renderer-api.md), [C2](C2-ipc-domains.md)                                                       |
-| D   | Chuyển backend/native theo miền  | [D1](D1-os-shell.md), [D2](D2-process-terminal.md), [D3](D3-data-security.md), [D4](D4-integrations.md) |
-| E   | Packaging, migration dữ liệu, QA | [E1](E1-packaging.md), [E2](E2-data-upgrade.md), [E3](E3-qa-security.md)                                |
-| F   | Cutover và xóa Electron          | [F1](F1-cutover-removal.md)                                                                             |
+```text
+A1 (Inventory) + A2 (ADR — DONE)
+   └─▶ B1 (Tauri host) ──▶ B2 (Build & CI đa nền tảng)
+          └─▶ C1 (Renderer API boundary) ──▶ C2 (Chuyển IPC theo domain)
+                 ├─▶ D1 (OS shell, window, menu, tray, clipboard, permissions)
+                 ├─▶ D2 (Process, terminal, PTY, shell, WSL, provider-exec)
+                 ├─▶ D3 (DB, profile-state, secrets/keychain, filesystem)
+                 └─▶ D4 (Git, SSH, remote/orcad, browser, integrations, plugins)
+                        └─▶ E1 (Packaging/signing/updater) + E2 (Data upgrade) + E3 (QA/Security/Perf)
+                               └─▶ F1 (Cutover & xóa hoàn toàn Electron)
+```
+
+## Bảng trạng thái các work item
+
+| Đợt | Work item                                         | Trạng thái   | Tiến độ & điểm nghẽn chính                                                                                                          |
+| --- | ------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| A   | [A1 — Inventory](A1-inventory.md)                 | **ĐANG LÀM** | Snapshot tĩnh + bảng 100 namespace xong; còn đối chiếu semantic, preload phụ (browser/plugin), owner & parity matrix.               |
+| A   | [A2 — Kiến trúc](A2-architecture.md)              | **DONE**     | ADR 0001–0003 đã chốt.                                                                                                              |
+| B   | [B1 — Tauri host](B1-tauri-host.md)               | **ĐANG LÀM** | Host chạy + smoke OK trên macOS (packaged); còn lifecycle/logging/crash capture, dev server port riêng, Windows & Linux.            |
+| B   | [B2 — Build & CI](B2-build-ci.md)                 | **TODO**     | Chưa có scripts Tauri trong `package.json`, chưa có workflow CI macOS/Windows/Linux.                                                |
+| C   | [C1 — Renderer API](C1-renderer-api.md)           | **ĐANG LÀM** | Hạ tầng bridge + auto-register + contract test xong; **11/100** namespace đã chạm (**4 full, 7 partial**; 27 members).              |
+| C   | [C2 — IPC domains](C2-ipc-domains.md)             | **ĐANG LÀM** | Mới chuyển lát mỏng file IO/SQLite (~3% IPC); chưa có domain nào xóa handler Electron.                                              |
+| D   | [D1 — OS shell & window](D1-os-shell.md)          | **TODO**     | Window/menu/tray/clipboard/dialog/notifications/deep-links/TCC permissions (`ui` 147 members, `app`, `macosTcc*`).                  |
+| D   | [D2 — Process & PTY](D2-process-terminal.md)      | **TODO**     | `pty` (66), `shell` (15), `wsl*` (23), `emulator` (12), `ephemeralVm` (19); cần ADR PTY (Rust vs sidecar/orcad).                    |
+| D   | [D3 — Data & security](D3-data-security.md)       | **TODO**     | SQLite write-concurrency, keychain/safeStorage migration (`orcaProfiles`, `browserPasswords`), `fs` (42), `aiVault`.                |
+| D   | [D4 — Integrations & browser](D4-integrations.md) | **TODO**     | `browser` (74+ sub-APIs), `git` (51), `worktrees` (37), `ssh` (29), `gh`/`gl`/`jira`/`linear`, `runtime*`, `plugins`.               |
+| E   | [E1 — Packaging & updater](E1-packaging.md)       | **TODO**     | Installer macOS/Win/Linux, signing/notarization, Tauri updater thay `electron-updater`.                                             |
+| E   | [E2 — Data upgrade](E2-data-upgrade.md)           | **TODO**     | Upgrade path từ Electron userData/keychain/DB, backup & rollback.                                                                   |
+| E   | [E3 — QA, security & perf](E3-qa-security.md)     | **TODO**     | Golden E2E journeys trên Tauri, security audit capabilities/CSP, benchmark theo [performance-findings.md](performance-findings.md). |
+| F   | [F1 — Cutover & removal](F1-cutover-removal.md)   | **TODO**     | Phát hành mặc định Tauri, xóa sạch `electron*`, `src/preload`, `electron.vite.config.ts`.                                           |
+
+## Tiến độ migrate namespace (C1/C2 — đối chiếu code 2026-12-03)
+
+- **Tổng mặt bằng:** **100** top-level keys trong [`src/preload/api-types.ts`](../../src/preload/api-types.ts) · **20** Rust routes trong `native/orca-tauri/src/domains/*.rs` · **27** members đã nối trong `src/renderer/src/tauri-host/namespaces/*.ts`.
+- **Hoàn tất 100% members (4/100):**
+  - `platform` (1/1): `get`
+  - `stats` (1/1): `getSummary`
+  - `sparsePresets` (4/4): `list`, `save`, `remove`, `onChanged` _(gap đã biết: chưa có `assertWslMoveProjectWritable` — chờ D2/D3)_
+  - `cache` (2/2): `getGitHub`, `setGitHub`
+- **Đã làm một phần (7/100):**
+  - `keybindings` (4/7): `get`, `reload`, `ensureFile`, `setAction` _(thiếu `onChanged` dù Rust đã emit, và `openFile`/`revealFile` chờ D1)_
+  - `onboarding` (2/3): `get`, `update` _(thiếu `getChatUiLaunchTipVariant`)_
+  - `settings` (3/10): `get`, `getSync`, `onChanged` _(thiếu `set` và 6 method cấu hình/import)_
+  - `orcaProfiles` (2/21): `list`, `authStatus` _(chưa giải mã session Electron keychain → báo `reconnect-required`, chờ D3)_
+  - `app` (2/31): `getIdentity`, `getMacosUpgradeSupport`
+  - `workspaceSpace` (1/18): `getCachedAnalysis`
+  - `ui` (5/147): `get`, `set`, `setWithAck`, `recordFeatureInteraction`, `onStateChanged`
+- **Chưa bắt đầu (89/100):** toàn bộ reject `HostMethodNotMigratedError` (không trả default). Xem bảng đầy đủ tại [namespace-inventory.md](namespace-inventory.md).
+
+### Ưu tiên ngắn hạn đề xuất (unblock song song)
+
+1. **Sửa nhanh / đóng gọn C1 nhỏ:** nối `keybindings.onChanged`, `onboarding.getChatUiLaunchTipVariant`, `settings.set`, `appIcon`, `pet`, `folderWorkspaces`, `workspacePorts`, `localhostWorktreeLabels`, `projectGroups`, `repos`/`projects` read-only.
+2. **Dựng lưới bảo vệ sớm (B1 + B2):** thêm `package.json` scripts (`tauri:build`, `tauri:check`, `tauri:smoke`) và CI compile/test trên macOS + Windows + Linux để chặn regression đa nền tảng ngay từ đầu.
+3. **Spike sớm các blocker kiến trúc (D1–D4):** viết ADR + PoC cho **D2 (PTY/terminal)**, **D3 (keychain/safeStorage + SQLite concurrency)** và **D4 (browser guest view / webview architecture)** trước khi mở rộng migrate hàng loạt.
 
 ## Hiệu năng
 
-Xem [performance-findings.md](performance-findings.md) để biết các hotspot nghi vấn, bằng chứng scan, giới hạn kết luận và kế hoạch profiling baseline trước/sau Tauri. Báo cáo này là static scan; chưa chứng minh runtime bottleneck.
+Xem [performance-findings.md](performance-findings.md) để biết các hotspot nghi vấn, bằng chứng scan, giới hạn kết luận và kế hoạch profiling baseline trước/sau Tauri.
 
-## Trạng thái
+## Quy ước cập nhật tài liệu
 
-| Work item       | Trạng thái                                                                                  |
-| --------------- | ------------------------------------------------------------------------------------------- |
-| A1 inventory    | ĐANG LÀM — snapshot tĩnh xong, chưa đối chiếu semantic                                      |
-| A2 architecture | DONE (ADR 0001–0003)                                                                        |
-| B1 Tauri host   | ĐANG LÀM — host chạy + smoke OK trên macOS (packaged); còn lifecycle/logging, Windows/Linux |
-| C1 renderer API | ĐANG LÀM — 11/99 namespace migrate, đăng ký theo file; còn xóa preload                      |
-| B2, C2, D1–D4   | TODO                                                                                        |
-| E1–E3, F1       | TODO                                                                                        |
-
-### Tiến độ migrate namespace (C1/C2)
-
-Đã chạy dưới Tauri host (renderer thật, macOS): `platform.get`, `stats.getSummary`, `settings.get`/`getSync`, `ui.get`/`setDocument`/`getFeatureInteractionTelemetryBuckets`/`recordFeatureInteraction`, `onboarding.get`/`setDocument`, `keybindings` (get/reload/ensureFile/setAction), `orcaProfiles.list`/`authStatus`, `app.getIdentity`/`getMacosUpgradeSupport`, `sparsePresets.list`/`save`/`remove`, `workspaceSpace.getCachedAnalysis`, `cache.getGitHub`/`setGitHub`, event `settings.onChanged` + `ui.onStateChanged` + `sparsePresets.onChanged`. Mọi namespace khác reject `HostMethodNotMigratedError` — không trả default.
-
-Ghi chú parity `sparsePresets`: bản Rust không tái hiện `assertWslMoveProjectWritable` (fence chuyển repo sang WSL nằm trong userData của Electron) — ghi nhận là gap, xử lý khi D1/D3 chuyển WSL move sang host.
-
-Contract renderer↔Rust được giữ bằng test `src/renderer/src/tauri-host/host-call-contract.test.ts` (mọi `hostCall('<ns>.<method>')` phải có route trong `ROUTES`, và mỗi prefix route phải có file namespace đăng ký).
-
-Đăng ký namespace theo file (song song an toàn): Rust `native/orca-tauri/src/domains/<name>.rs` export `pub const ROUTES`, renderer `src/renderer/src/tauri-host/namespaces/<name>.ts` export default `NamespaceRegistration`. `build.rs` và `import.meta.glob` tự nhận file mới — xem hợp đồng ở [C1](C1-renderer-api.md#hợp-đồng-thêm-namespace-song-song-an-toàn).
-
-Chỉ cập nhật thành `DONE` kèm liên kết commit/evidence và lệnh kiểm tra đã chạy. Thứ tự phụ thuộc: A → B → C; D chạy theo dependency của inventory; E sau các miền bắt buộc; F cuối cùng.
+- Chỉ cập nhật một work item thành `DONE` kèm commit SHA/evidence và lệnh kiểm tra đã chạy.
+- Mọi thay đổi namespace phải giữ pass:
+  - `pnpm exec vitest run src/renderer/src/tauri-host/host-call-contract.test.ts --maxWorkers=2`
+  - `cargo test --manifest-path native/orca-tauri/Cargo.toml`

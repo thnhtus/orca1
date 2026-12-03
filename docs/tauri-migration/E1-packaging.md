@@ -1,15 +1,39 @@
-# E1 — Packaging, signing, updater (TODO)
+# E1 — Packaging, signing, notarization & updater (TODO — 0%)
 
-## Việc cần làm
+Mục tiêu: xây dựng pipeline đóng gói, ký số và tự động cập nhật thuần Tauri cho macOS, Windows và Linux trên toàn bộ kênh phát hành (`hourly`/`daily`/`dev`/`release`), thay thế hoàn toàn `electron-builder`, `@electron/osx-sign` và `electron-updater`.
 
-- [ ] Chốt installer/bundle cho macOS, Windows, Linux theo kênh phát hành hiện tại.
-- [ ] Thiết lập ký code, notarization, entitlements, Windows signing và Linux package metadata.
-- [ ] Tích hợp updater Tauri: ký metadata, rollout, rollback, delta/full update.
-- [ ] Kiểm tra cài mới, update, downgrade policy, uninstall và repair.
-- [ ] Cập nhật website/docs/CLI release metadata nếu cần.
+**Phụ thuộc:** B2 (CI đa nền tảng), D1–D4 (tính năng lõi + `updater` namespace).
+**Namespace thuộc đợt này:** `updater` (13 members).
+
+## Danh sách task chi tiết
+
+### E1.1 — Bundle & installer cho 3 hệ điều hành (TODO)
+
+- [ ] **macOS:** cấu hình `.app` + `.dmg` (Universal binary `aarch64-apple-darwin` + `x86_64-apple-darwin` hoặc tách theo kiến trúc hiện hành), icon, `Info.plist` (`orca://` URL scheme, file associations, camera/mic/accessibility usage strings).
+- [ ] **Windows:** cấu hình NSIS / WiX `.msi` (x64 + arm64), nhúng hoặc bootstrap WebView2 Evergreen, đăng ký `orca://` protocol, `native/windows-cli-launcher`, cấu hình shortcut Start Menu/uninstall.
+- [ ] **Linux:** cấu hình `.AppImage`, `.deb`, `.rpm` với `.desktop` entry, icon, MIME/URL handler `orca://`.
+- [ ] Đóng gói kèm các binary phụ cần thiết (sidecar/resources: `orcad`, `native/*` helpers nếu chạy ngoài process) trong `bundle.externalBin` / `bundle.resources`.
+
+### E1.2 — Code signing, notarization & entitlements (TODO)
+
+- [ ] **macOS:** thiết lập Developer ID Application signing, Hardened Runtime, notarization (`notarytool`), và kiểm tra entitlements bằng `verify:macos-entitlements` (`config/scripts/desktop-distribution/macos/verify-macos-entitlements.mjs`) — kiểm tra tương thích với `native/macos-shipit-scheduling` (hoặc loại bỏ nếu không còn dùng Squirrel.Mac).
+- [ ] **Windows:** tích hợp quy trình ký Authenticode (tương đương `windows-signing-rehearsal.yml`) cho cả binary chính lẫn installer/updater.
+- [ ] **Linux:** tạo checksum SHA256 + chữ ký GPG/minisign cho artifact phát hành.
+
+### E1.3 — Auto-updater (`tauri-plugin-updater` + `updater` 13 members) (TODO)
+
+- [ ] Cấu hình `tauri-plugin-updater` với cặp khóa ký manifest (public key nhúng trong `tauri.conf.json`, private key lưu trên CI secrets).
+- [ ] Thiết kế kênh phát hành (stable / daily / hourly / dev) và định dạng `latest.json` trên R2 mirror (cập nhật `release-mirror-r2.yml` và `homebrew-bump.yml`).
+- [ ] Port 13 members của namespace `updater`: kiểm tra bản mới, tải nền có tiến trình, cài khi thoát hoặc khởi động lại ngay, xử lý lỗi mạng/sai chữ ký, và rollback nếu bản mới crash lúc boot.
+
+### E1.4 — Ma trận kiểm thử cài đặt & cập nhật (TODO)
+
+- [ ] Test cài mới (clean machine) trên macOS (arm64/x64), Windows 11, Ubuntu (X11 & Wayland).
+- [ ] Test nâng cấp trực tiếp từ **bản Electron cuối cùng** lên **bản Tauri đầu tiên** (xác nhận tên app, bundle ID `com.stablyai.orca`, thay thế binary cũ sạch sẽ không tạo 2 bản song song).
+- [ ] Test auto-update Tauri `vN → vN+1`, lỗi mạng giữa chừng, uninstall sạch (`orcaUninstall`) và chính sách downgrade.
 
 ## Hoàn tất khi
 
-- Artifact phát hành ký hợp lệ trên từng OS mục tiêu.
-- Update/rollback được thử trên phiên bản cũ và mới.
-- Release pipeline không gọi Electron tooling.
+- [ ] Artifact ký hợp lệ (Gatekeeper pass trên macOS, SmartScreen/Authenticode sạch trên Windows, checksum hợp lệ trên Linux).
+- [ ] Tự động cập nhật `Electron → Tauri` và `Tauri vN → vN+1` đã chạy thử và có bằng chứng trên từng OS.
+- [ ] Toàn bộ pipeline phát hành mới không gọi `electron-builder`, `electron-updater` hay `@electron/osx-sign`.

@@ -1,38 +1,44 @@
 # A1 — Inventory Electron surface (ĐANG LÀM)
 
-Mục tiêu: có danh mục chính xác, khử trùng lặp của mọi thứ Electron đang cung cấp, gắn với consumer và miền sản phẩm, làm đầu vào cho các đợt sau.
+Mục tiêu: có danh mục chính xác, khử trùng lặp của mọi thứ Electron đang cung cấp, gắn với consumer, mức độ rủi ro và đích thay thế trên Tauri + Rust.
 
-## Snapshot tĩnh (2026-11-27)
+## Snapshot tĩnh đã có (2026-11-27, đối chiếu lại `PreloadApi` 2026-12-03)
 
-Các số dưới đây được tạo từ regex/static scan trong `inventory/`, chưa phải xác nhận semantic đầy đủ. Dùng để định cỡ và chia miền; không dùng làm tiêu chí xóa handler hoặc kết luận parity.
+Các số dưới đây tạo từ static scan trong `inventory/` + kiểm đếm `src/preload/api-types.ts`.
 
-- `inventory/surface-inventory.json`: 12.415 file TS trong `src/main`; 735 file có import Electron; 1.035 chỗ đăng ký IPC, 999 channel khác nhau đã resolve, 18 biểu thức chưa resolve.
-- 244 file TS trong `src/preload`; 183 file có export `*Api`; 1.083 channel literal khác nhau.
-- 11.825 file TS/TSX renderer, 0 import Electron; 6 web shim/fallback files. Renderer literal IPC chỉ là 9; nhiều lời gọi đi qua wrapper/API.
-- 99 domain IPC có tên. Dải lớn nhất: `browser` (73), `gh` (59), `pty` (52), `git` (49), `runtimeEnvironments` (41), `fs` (39), `plugins` (37), `worktrees` (29), `jira` (28), `gitlab` (28), `linear` (24).
-- Electron API tham chiếu trong file import Electron: `BrowserWindow` 497 refs/175 files; `session` 1.158/220; `app` 940/226; `ipcMain` 1.565/235; `dialog` 146/51; `shell` 124/49; `clipboard` 136/22; `protocol` 99/60; `autoUpdater` 44/13; `powerMonitor` 60/17. Đây là lexical counts, không phải số call sites thực.
-- Các API khác cần phân loại theo source: PTY package 72 files; `ssh2` 58; SQLite keywords 23; fs-watch 14. Keyword scan không chứng minh đầy đủ dependency hay ownership.
+- `inventory/surface-inventory.json` & `inventory/summary.json`:
+  - `src/main`: 12.415 file TS; **735** file import `electron`; **1.035** chỗ đăng ký IPC (**977** unique named channels, **47** biểu thức dynamic).
+  - `src/preload`: 244 file TS; **100** top-level keys trong [`src/preload/api-types.ts`](../../src/preload/api-types.ts) (~1.300+ members, đã lập bảng đầy đủ tại [namespace-inventory.md](namespace-inventory.md)) + **8 preload phụ** (`browser-guest.ts`, `browser-extension-preload.ts`, `browser-extension-content-script-api.ts`, `browser-extension-worker-shim.ts`, `browser-offscreen-page.ts`, `browser-system-dialogs.ts`, `doc-preview-link.ts`, `plugin-frame-guest.ts`).
+  - `src/renderer`: 11.825 file TS/TSX, **0** import Electron.
+- **Native crates hiện có trong `native/` (18 crate/tool ngoài `orca-tauri`):** `computer-use-{macos,linux,windows}`, `journal-file-lock`, `keyboard-layout-macos`, `macos-menu-dead-key`, `macos-shipit-scheduling`, `notification-status-macos`, `process-footprint-macos`, `provider-exec`, `socket-owner-macos`, `wayland-clipboard`, `windows-agent-hook`, `windows-cli-launcher`, `windows-notifications`, `windows-registry`, `windows-security`.
+- **Electron API được tham chiếu nhiều nhất (lexical refs/files):** `ipcMain` (1.565/235), `session` (1.158/220), `app` (940/226), `BrowserWindow` (497/175), `dialog` (146/51), `clipboard` (136/22), `shell` (124/49), `protocol` (99/60), `powerMonitor` (60/17), `autoUpdater` (44/13).
 
-## Việc cần làm
+## Danh sách task chi tiết
 
-- [ ] Tạo inventory IPC: channel, `handle`/`on`/`send`, payload schema, consumer (preload export → renderer call site), miền sản phẩm, OS liên quan.
-- [ ] Tạo inventory preload exports: `src/preload/api`, `src/preload/index.ts`, các preload chuyên biệt (browser, plugin, native-chat, document-preview).
-- [ ] Tạo inventory Electron API dùng trong `src/main`: `BrowserWindow`, `WebContentsView`, `session`, `protocol`, `dialog`, `shell`, `clipboard`, `Menu`, `Tray`, `globalShortcut`, `Notification`, `powerMonitor`, `screen`, `autoUpdater`, `utilityProcess`, `MessagePortMain`.
-- [ ] Tạo inventory process/PTY/terminal, filesystem watch, SQLite/native addons, SSH, Git, browser.
-- [ ] Tạo inventory build/packaging: `electron.vite.config.ts`, `config/scripts/desktop-build`, installer, updater manifest, code signing/notarization.
-- [ ] Gắn mỗi mục một đích: Tauri plugin, Rust command, giữ TypeScript sau boundary mới, hoặc bỏ.
-- [ ] Đo lại số liệu đã nêu trong `README.md` bằng lệnh thật, ghi ngày và lệnh đã chạy.
+### A1.1 — Hoàn thiện inventory IPC & 47 channel dynamic (TODO)
 
-## Lệnh khảo sát đã dùng (tham chiếu, không phải bằng chứng đầy đủ)
+- [x] Chạy static scan IPC (`inventory/ipc-main-channels.json`, `inventory/summary.json`) và đối chiếu 100 top-level namespaces trong [namespace-inventory.md](namespace-inventory.md).
+- [ ] Giải quyết 47 chỗ đăng ký IPC động (`still_dynamic` trong `inventory/summary.json`) thành danh sách channel cụ thể để không sót handler khi tới F1.
+- [ ] Gắn từng channel với consumer renderer (`window.api.*` call sites) và phân loại: `invoke` (request/response), `send` (one-way), `event` (main → renderer).
 
-```bash
-grep -rhoE "ipcMain\.(handle|on)\(['\"]([^'\"]+)['\"]" src/main --include=*.ts
-find src/preload -name "*.ts" | wc -l
-grep -rln "from 'electron'" src/main --include=*.ts | wc -l
-```
+### A1.2 — Inventory 8 preload phụ & WebContents/guest surfaces (TODO)
+
+- [ ] Liệt kê mọi API expose từ 6 preload browser (`src/preload/browser-*.ts`), `src/preload/plugin-frame-guest.ts` và `src/preload/doc-preview-link.ts`.
+- [ ] Xác định rõ bề mặt nào bắt buộc giữ trên Tauri và bề mặt nào bỏ/thiết kế lại (đầu vào trực tiếp cho ADR `browser` và `plugins` ở D4).
+
+### A1.3 — Inventory Electron API trong `src/main` & native addons (TODO)
+
+- [ ] Phân loại call sites của `BrowserWindow`, `WebContentsView`, `session`, `protocol`, `dialog`, `shell`, `clipboard`, `Menu`, `Tray`, `globalShortcut`, `Notification`, `powerMonitor`, `screen`, `safeStorage`, `autoUpdater`, `utilityProcess`, `MessagePortMain` → gán vào D1, D2, D3, D4 hoặc E1.
+- [ ] Đánh giá 18 crate trong `native/`: crate nào gắn trực tiếp làm Cargo dependency của `native/orca-tauri` (tránh viết lại), crate nào là binary chạy kèm.
+- [ ] Chốt phương án cho các native/Node deps nặng: `node-pty`, `ssh2`, `better-sqlite3` / SQLite readers (`src/main/foreign-sqlite-readers`), `electron-updater`.
+
+### A1.4 — Inventory build, packaging, signing & test harness (TODO)
+
+- [ ] Liệt kê toàn bộ script/workflow đang phụ thuộc Electron: `electron.vite.config.ts`, `config/scripts/desktop-build/`, `config/scripts/desktop-distribution/`, `config/scripts/electron-installation/`, các workflow `*-mac-build.yml`, `dev-channel-win-*.yml`, `release-*.yml`, `e2e.yml`.
+- [ ] Liệt kê các tính năng **bắt buộc parity** cho E3/F1 (kèm ngoại lệ nền tảng macOS/Windows/Linux và tính năng được phép bỏ như `legacyRelayBridge?`).
 
 ## Hoàn tất khi
 
-- Inventory có thể truy vấn theo miền và theo consumer; không còn mục "chưa rõ đích".
-- Mỗi miền có owner, OS, mức rủi ro và thứ tự chuyển.
-- Có danh sách tính năng bắt buộc parity dùng cho E3/F1.
+- [ ] 0 channel dynamic chưa rõ tên; 100/100 namespace + 8 preload phụ có đích rõ (Tauri command, Tauri plugin, shared TS, sidecar có hạn, hoặc bỏ).
+- [ ] Có danh sách **Mandatory Parity Matrix** dùng làm gate cho E3 và F1.
+- [ ] Mỗi đợt D1–D4 có đầu vào rõ về crate `native/` tái sử dụng được.
