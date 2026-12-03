@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * Headless proof that the Tauri host boots the renderer and round-trips a typed command.
+ * Headless proof that the Tauri host boots the renderer and round-trips typed commands.
  *
- * Starts nothing itself: run `pnpm dev:web` first (or set ORCA_TAURI_SMOKE_URL for a
- * built dist). The window stays hidden; the result comes back through a Tauri command.
+ * Flags:
+ *   --release  Run target/release/orca-tauri instead of target/debug/orca-tauri.
+ *   --app      Boot the real desktop entry (index.html) instead of tauri-smoke.html.
  */
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -11,7 +12,8 @@ import { join } from 'node:path'
 
 const root = join(import.meta.dirname, '..')
 const profile = process.argv.includes('--release') ? 'release' : 'debug'
-const bin = join(root, 'target', profile, 'orca-tauri')
+const binName = process.platform === 'win32' ? 'orca-tauri.exe' : 'orca-tauri'
+const bin = join(root, 'target', profile, binName)
 
 if (!existsSync(bin)) {
   console.error(
@@ -20,9 +22,9 @@ if (!existsSync(bin)) {
   process.exit(1)
 }
 
-const smokeMode = process.env.ORCA_TAURI_SMOKE || '1'
+const smokeMode = process.argv.includes('--app') ? 'app' : process.env.ORCA_TAURI_SMOKE || '1'
 const child = spawn(bin, [], {
-  env: { ...process.env, ORCA_TAURI_SMOKE: smokeMode },
+  env: { ...process.env, ORCA_TAURI_SMOKE: smokeMode, ORCA_BACKGROUND_LAUNCH: '1' },
   stdio: ['ignore', 'pipe', 'pipe']
 })
 

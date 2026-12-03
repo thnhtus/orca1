@@ -18,6 +18,11 @@ export default defineConfig({
   root: resolve(repoRoot, 'src/renderer'),
   cacheDir: resolve(repoRoot, '.cache/vite/tauri'),
   base: './',
+  server: {
+    host: '127.0.0.1',
+    port: Number(process.env.ORCA_TAURI_DEV_PORT) || 5291,
+    strictPort: true
+  },
   plugins: [
     react(reactPluginOptions()),
     tailwindcss(),

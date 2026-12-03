@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "identifier": "com.stablyai.orca",
   "build": {
-    "devUrl": "http://127.0.0.1:5174",
+    "devUrl": "http://127.0.0.1:5291",
     "frontendDist": "../../out/tauri"
   },
   "app": {
