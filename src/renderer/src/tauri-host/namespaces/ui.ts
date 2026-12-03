@@ -5,10 +5,7 @@ import {
   uiUpdateClearsProtectedSecret
 } from '../../../../shared/ui-state/ui-update'
 import { stripMainOwnedTelemetryMarkerFromUI } from '../../../../shared/ui-state/ui-interaction-merge'
-import {
-  isFeatureInteractionId,
-  type FeatureInteractionState
-} from '../../../../shared/feature-education/interactions/feature-interactions'
+import { isFeatureInteractionId } from '../../../../shared/feature-education/interactions/feature-interactions'
 import { recordFeatureInteractionCounts } from '../../../../shared/feature-education/interactions/feature-interaction-recording'
 import type { FeatureInteractionId } from '../../../../shared/feature-education/interactions/feature-interaction-catalog'
 import { hostCall } from '../host-call'
@@ -62,7 +59,7 @@ async function recordFeatureInteraction(id: FeatureInteractionId): Promise<UiSta
   })
   const nextUI: UiState = {
     ...currentUI,
-    featureInteractions: recording.featureInteractions as FeatureInteractionState
+    featureInteractions: recording.featureInteractions
   }
   const written = await writeUi(nextUI, recording.telemetryBuckets)
   return { ...getDefaultUIState(), ...stripMainOwnedTelemetryMarkerFromUI(written) }
