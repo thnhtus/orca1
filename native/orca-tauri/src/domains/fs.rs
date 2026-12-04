@@ -721,6 +721,7 @@ fn search_with_rg(
     root: &Path,
     request: &SearchRequest,
     max_matches: usize,
+    cancel: &crate::cancellation::CancelToken,
 ) -> Option<SearchResult> {
     let mut cmd = std::process::Command::new("rg");
     cmd.args(["--json", "--line-number", "--column"]);
@@ -754,7 +755,7 @@ fn search_with_rg(
         }
     }
     cmd.arg("--").arg(&request.query).arg(root);
-    let output = cmd.output().ok()?;
+    let output = crate::cancellation::run_command(&mut cmd, cancel, "fs.search rg").ok()?;
     let code = output.status.code().unwrap_or(2);
     if code != 0 && code != 1 {
         return None;
@@ -850,6 +851,7 @@ fn search_in_root_fallback(
     root: &Path,
     request: &SearchRequest,
     max_matches: usize,
+    cancel: &crate::cancellation::CancelToken,
 ) -> SearchResult {
     let candidate_files = list_files_in_root(root, &[], None, false, HARD_LIST_FILES_MAX);
     let case_sensitive = request.case_sensitive.unwrap_or(false);
@@ -859,7 +861,7 @@ fn search_in_root_fallback(
     let mut truncated = false;
 
     for rel in candidate_files {
-        if truncated {
+        if truncated || cancel.is_cancelled() {
             break;
         }
         let full = root.join(&rel);
@@ -880,7 +882,7 @@ fn search_in_root_fallback(
         for (idx, line) in text.lines().enumerate() {
             for (col, match_len) in find_line_matches(line, &request.query, case_sensitive, whole_word)
             {
-                if total_matches >= max_matches {
+                if total_matches >= max_matches || cancel.is_cancelled() {
                     truncated = true;
                     break;
                 }
@@ -937,8 +939,9 @@ fn fs_search(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
         .max_results
         .unwrap_or(DEFAULT_SEARCH_MAX_MATCHES)
         .clamp(1, HARD_SEARCH_MAX_MATCHES);
-    let result = search_with_rg(&resolved, &request, max_matches)
-        .unwrap_or_else(|| search_in_root_fallback(&resolved, &request, max_matches));
+    let result = search_with_rg(&resolved, &request, max_matches, &ctx.cancel)
+        .unwrap_or_else(|| search_in_root_fallback(&resolved, &request, max_matches, &ctx.cancel));
+    ctx.cancel.check("fs.search")?;
     to_host_value(result)
 }
 

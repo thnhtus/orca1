@@ -65,7 +65,7 @@ A1 (Inventory) + A2 (ADR — DONE)
 
 1. **Chốt duyệt 3 ADR kiến trúc còn ở trạng thái Đề xuất:** [ADR 0004](ADR-0004-pty-daemon.md) (PTY daemon), [ADR 0005](ADR-0005-embedded-browser.md) (Embedded Browser & phạm vi Chrome Extensions), [ADR 0006](ADR-0006-plugin-host.md) (Plugin Host isolation).
 2. **Xác nhận CI 3 OS & wiring `check:changed` (B1 + B2):** xác nhận `.github/workflows/tauri-check.yml` xanh trên macOS, Windows, Linux; nối `native/orca-tauri/` + `src/renderer/src/tauri-host/` vào `pnpm check:changed`; thêm `dev:tauri` HMR song song.
-3. **Đã chuyển `host_call` sang `async` + `spawn_blocking` (`native/orca-tauri/src/main.rs`):** giải phóng UI main thread khỏi subprocess đồng bộ; bước tiếp theo là chuẩn hóa cancellation/timeout (`C1.3`) cho command chạy lâu.
+3. **`host_call` đã async + `spawn_blocking`, lỗi có cấu trúc và cancellation xong (`C1.3`):** `host_error.rs` phân loại `code`/`retryable`, `cancellation.rs` cho phép renderer abort qua `host_cancel` (đã áp cho `fs.search` + toàn bộ `git`). Còn lại: rà input validation các domain chưa có guard.
 4. **E2 data upgrade, E1/E3 & thay stub:** 100/100 namespace đã nối (`0 TODO`, `0 PARTIAL`); trọng tâm tiếp theo là `E2` (nâng cấp dữ liệu từ Electron + backup/rollback), B1/B2 (`check:changed` + smoke app thực), và chuyển dần 15 namespace `WIRED (STUB)` + ranh giới `DONE*` sang logic đầy đủ.
 
 ## Hiệu năng

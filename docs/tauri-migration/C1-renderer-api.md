@@ -37,11 +37,11 @@ Mục tiêu: cung cấp lớp `window.api` tương thích [`PreloadApi`](../../s
 - [x] `orcaProfiles` (**21/21 DONE**): `list`, `authStatus`, `createLocal`, `switchProfile`, `findProjectProfiles`, `transferProject` (`profile-state.db` giữa profile), `signInProgress`, `cancelSignIn`, `signOutCurrent`, `openCloudConsole`, `onAuthStatusChanged`, `onSignInProgressChanged`, cùng cloud/org boundaries (`createCloudLinked`, `connectCurrent`, `refreshAuth`, `selectOrg`, `orgMembers*`).
 - [x] `workspaceSpace` (**18/18 DONE**): `analyze`, `getCachedAnalysis`, `cancel`, `onProgress`, window/worktree/issue sync & events.
 
-### C1.3 — Chuẩn hóa lỗi, validation & cancellation tại boundary (TODO)
+### C1.3 — Chuẩn hóa lỗi, validation & cancellation tại boundary (ĐANG LÀM — lỗi + cancellation xong)
 
-- [ ] Chuẩn hóa cấu trúc lỗi Rust → TS (mã lỗi có cấu trúc `{ code, message, retryable? }` thay vì `Result<Value, String>` thuần để renderer không phải parse chuỗi lỗi).
-- [ ] Bổ sung schema/input validation ở biên Rust cho mọi command nhận path, id hoặc JSON không tin cậy (tái sử dụng pattern validate path traversal như `sparse_presets.rs`).
-- [ ] Chuẩn hóa cơ chế cancellation / timeout cho command chạy lâu (`AbortSignal` hoặc `requestId` + `host_cancel`) phục vụ `worktrees.listDetected`, `workspaceSpace.analyze`, `fs` search, `git`.
+- [x] Chuẩn hóa cấu trúc lỗi Rust → TS: `native/orca-tauri/src/host_error.rs` (`HostError { code, message, retryable }`) phân loại tại `host_call`, và `HostCallError` ở `src/renderer/src/tauri-host/host-call.ts` chuẩn hóa mọi rejection về `code`/`retryable`. Mã: `not_found`, `invalid_input`, `permission_denied`, `timeout`, `cancelled`, `not_implemented`, `transport`, `unknown`; chỉ `timeout`/`transport` là retryable.
+- [ ] Bổ sung schema/input validation ở biên Rust cho mọi command nhận path, id hoặc JSON không tin cậy (tái sử dụng pattern validate path traversal như `sparse_presets.rs`). — phần lớn domain đã có (`fs`, `git`, `plugins`, `pet`, `orca_profiles`, `doc_preview`, `sparse_presets`, `diagnostics`); cần rà các domain còn lại.
+- [x] Chuẩn hóa cơ chế cancellation cho command chạy lâu (`native/orca-tauri/src/cancellation.rs`): `host_call` nhận `requestId`, route mới `host_cancel`, `CancelToken` + thread-local token để helper subprocess tự thấy cancel; `fs.search` (rg + fallback) và mọi lệnh `git` đã dừng và kill child khi bị abort. Phía renderer: `hostCall(method, params, { signal })` gửi `host_cancel` khi `AbortSignal` fire và trả `HostCallError('cancelled')`.
 - [x] Bảo vệ contract test kiểm tra thêm mọi `namespace` đăng ký trong `namespaces/*.ts` đều là top-level key hợp lệ của `PreloadApi` (`host-call-contract.test.ts` — 3/3 pass); còn mở rộng kiểm tra từng tên member nằm trong `keyof PreloadApi[ns]`.
 
 ### C1.4 — Preload phụ & dọn dẹp Electron preload (TODO — bám theo C2/D1–D4/F1)

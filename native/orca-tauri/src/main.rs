@@ -1,6 +1,8 @@
+mod cancellation;
 mod daemon_client;
 mod domains;
 mod floating_workspace;
+mod host_error;
 mod host_log;
 mod migration;
 mod os_clipboard;
@@ -108,17 +110,38 @@ async fn host_call(
     window: tauri::Window,
     method: String,
     params: Option<serde_json::Value>,
-) -> Result<serde_json::Value, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let ctx = domains::api::Ctx {
-            app: &app,
-            window: &window,
-        };
-        domains::dispatch(&ctx, &method, params)
-            .unwrap_or_else(|| Err(format!("unknown host method: {method}")))
+    request_id: Option<String>,
+) -> Result<serde_json::Value, host_error::HostError> {
+    let dispatched = tauri::async_runtime::spawn_blocking({
+        let method = method.clone();
+        move || {
+            let token = cancellation::register(request_id.as_deref());
+            cancellation::with_token(token.clone(), || {
+                let ctx = domains::api::Ctx {
+                    app: &app,
+                    window: &window,
+                    cancel: token,
+                };
+                domains::dispatch(&ctx, &method, params)
+                    .unwrap_or_else(|| Err(format!("unknown host method: {method}")))
+            })
+        }
     })
     .await
-    .map_err(|error| format!("host_call worker join error: {error}"))?
+    .map_err(|error| {
+        host_error::new(
+            host_error::UNKNOWN,
+            format!("host_call worker join error: {error}"),
+        )
+    })?;
+
+    dispatched.map_err(|message| host_error::classify(&message))
+}
+
+/// Aborts the `host_call` with this `requestId`; a handler that polls its token stops early.
+#[tauri::command]
+fn host_cancel(request_id: String) -> bool {
+    cancellation::cancel(&request_id)
 }
 
 #[tauri::command]
@@ -492,6 +515,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             host_info,
             host_call,
+            host_cancel,
             host_echo,
             host_smoke_report
         ])

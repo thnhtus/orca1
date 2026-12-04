@@ -146,7 +146,12 @@ fn run_git_with_env(worktree: &Path, args: &[&str], envs: &[(&str, &str)]) -> Re
     for (k, v) in envs {
         cmd.env(k, v);
     }
-    cmd.output().map_err(|error| format!("spawn git: {error}"))
+    crate::cancellation::run_command(
+        &mut cmd,
+        &crate::cancellation::current_token(),
+        "git",
+    )
+    .map_err(|error| error.replace("git failed to spawn: ", "spawn git: "))
 }
 
 fn run_git(worktree: &Path, args: &[&str]) -> Result<Output, String> {
@@ -656,9 +661,12 @@ fn unstage_paths(worktree: &Path, paths: &[String]) -> Result<(), String> {
     for spec in &validated {
         cmd.arg(spec);
     }
-    let output = cmd
-        .output()
-        .map_err(|error| format!("spawn git unstage: {error}"))?;
+    let output = crate::cancellation::run_command(
+        &mut cmd,
+        &crate::cancellation::current_token(),
+        "git unstage",
+    )
+    .map_err(|error| error.replace("git unstage failed to spawn: ", "spawn git unstage: "))?;
     if !output.status.success() {
         return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
     }

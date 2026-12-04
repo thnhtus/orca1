@@ -5,6 +5,8 @@ use serde::Serialize;
 pub struct Ctx<'a> {
     pub app: &'a tauri::AppHandle,
     pub window: &'a tauri::Window,
+    /// Cancelled when the renderer aborts this request (`host_cancel` with the same requestId).
+    pub cancel: crate::cancellation::CancelToken,
 }
 
 pub type Handler = for<'ctx, 'app> fn(
