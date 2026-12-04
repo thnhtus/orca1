@@ -448,6 +448,7 @@ fn main() {
     install_panic_hook();
     let smoke = smoke_mode();
     let app = tauri::Builder::default()
+        .register_uri_scheme_protocol("orca-plugin", domains::plugins::handle_plugin_protocol)
         .on_page_load(move |webview, payload| {
             println!("PAGE_LOAD {:?} url={}", payload.event(), payload.url());
             if let Some(mode) = smoke.as_deref() {
