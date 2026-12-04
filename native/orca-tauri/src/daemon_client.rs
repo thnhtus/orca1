@@ -450,6 +450,26 @@ fn make_stream_emitter(
 }
 
 #[cfg(unix)]
+fn paired_client_cell() -> &'static std::sync::Mutex<Option<PersistentDaemonClient>> {
+    static CLIENT: std::sync::OnceLock<std::sync::Mutex<Option<PersistentDaemonClient>>> =
+        std::sync::OnceLock::new();
+    CLIENT.get_or_init(|| std::sync::Mutex::new(None))
+}
+
+/// Closes the shared control/stream connections so the daemon can exit once its sessions end.
+/// Quit keeps sessions alive unless the caller kills them, mirroring Electron's warm reattach.
+#[cfg(unix)]
+pub fn disconnect_paired_client() {
+    if let Ok(mut guard) = paired_client_cell().lock() {
+        // Dropping the client shuts both sockets down.
+        *guard = None;
+    }
+}
+
+#[cfg(not(unix))]
+pub fn disconnect_paired_client() {}
+
+#[cfg(unix)]
 pub fn send_paired_rpc(
     app: &tauri::AppHandle,
     socket_path: &Path,
@@ -458,10 +478,7 @@ pub fn send_paired_rpc(
     request_type: &str,
     payload: Option<Value>,
 ) -> Result<Value, String> {
-    use std::sync::{Mutex, OnceLock};
-
-    static CLIENT: OnceLock<Mutex<Option<PersistentDaemonClient>>> = OnceLock::new();
-    let cell = CLIENT.get_or_init(|| Mutex::new(None));
+    let cell = paired_client_cell();
     let mut guard = cell
         .lock()
         .map_err(|_| "daemon client lock poisoned".to_string())?;

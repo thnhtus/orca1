@@ -18,14 +18,16 @@ Mục tiêu: bảo đảm người dùng hiện tại nâng cấp từ Orca Elec
   - Scrollback logs, crash reports, AI vault DB, skills & plugins đã cài.
 - [ ] Khẳng định nguyên tắc **giữ nguyên thư mục dữ liệu** của Orca (không đổi sang đường dẫn mới làm người dùng mất profile).
 
-### E2.2 — Cơ chế migration có version, backup & rollback (TODO)
+### E2.2 — Cơ chế migration có version, backup & rollback (ĐANG LÀM — code xong, thiếu fixture E2.3)
 
-- [ ] Thiết kế `migration-state.json` (versioned schema) chạy 1 lần lúc khởi động lần đầu của Tauri host:
+Đã implement tại `native/orca-tauri/src/migration.rs` (`CURRENT_MIGRATION_VERSION = 1`) và chạy trong `setup()` qua `run_startup_migration`.
+
+- [x] Thiết kế `migration-state.json` (versioned schema) chạy 1 lần lúc khởi động lần đầu của Tauri host:
   1. Tạo snapshot backup toàn bộ metadata + `profile-state.db` (`profiles/<id>/backups/pre-tauri-<timestamp>/`) **trước** khi ghi bất kỳ thay đổi nào.
   2. Chạy bước kiểm tra toàn vẹn SQLite (`PRAGMA integrity_check`).
-  3. Di chuyển/dọn dữ liệu cần chuyển đổi (ví dụ `orca-github-cache.db` → bỏ hoặc migrate; re-seal credentials nếu đọc được từ keychain Electron, hoặc gắn cờ `reconnect-required` kèm thông báo UX rõ ràng không âm thầm mất tài khoản).
+  3. Di chuyển/dọn dữ liệu cần chuyển đổi: đã phát hiện `account-session.json.enc` định dạng `electron-safe-storage-v1` và ghi vào `sealedElectronSessions` của migration report (UX re-connect chưa làm).
   4. Ghi marker hoàn tất atomic (`write temp + fsync + rename`).
-- [ ] Đường phục hồi khi migration fail giữa chừng: khôi phục bản backup tự động, hiển thị hộp thoại lỗi kèm đường dẫn backup và nút mở thư mục log/backup.
+- [x] Đường phục hồi khi migration fail giữa chừng: tự động `restore_backup` rồi trả lỗi kèm đường dẫn backup (hộp thoại lỗi/nút mở folder log-backup **chưa** làm — hiện chỉ ghi `host_log` event `migration_failed`).
 
 ### E2.3 — Kiểm thử nâng cấp trên bộ fixture dữ liệu thật (TODO)
 

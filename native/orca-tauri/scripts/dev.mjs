@@ -57,6 +57,6 @@ await waitForVite()
 hostProc = spawn('cargo', ['run', '--manifest-path', 'native/orca-tauri/Cargo.toml'], {
   cwd: repoRoot,
   stdio: 'inherit',
-  env: { ...process.env, ORCA_TAURI_DEV_PORT: String(port) }
+  env: { ...process.env, ORCA_TAURI_DEV_PORT: String(port), ORCA_TAURI_DEV_PARENT_SHUTDOWN: '1' }
 })
 hostProc.on('exit', (code) => shutdown(code ?? 0))

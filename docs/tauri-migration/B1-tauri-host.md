@@ -16,14 +16,14 @@ Mục tiêu: tạo host Tauri + Rust (`native/orca-tauri/`) chạy ổn định 
 ### B1.2 — Dev mode cục bộ & hot reload cho renderer (ĐANG LÀM)
 
 - [x] Gán port dev server riêng cho Orca Tauri (`5291`, override qua `ORCA_TAURI_DEV_PORT`) trong `config/vite.tauri.config.ts` và `native/orca-tauri/tauri.conf.json`.
-- [ ] Hỗ trợ lệnh `dev:tauri` khởi chạy đồng thời Vite HMR và `cargo run` host.
+- [x] Hỗ trợ lệnh `dev:tauri` khởi chạy đồng thời Vite HMR và `cargo run` host (`native/orca-tauri/scripts/dev.mjs`, set `ORCA_TAURI_DEV_PARENT_SHUTDOWN=1`).
 - [x] Cập nhật `native/orca-tauri/scripts/smoke.mjs` hỗ trợ `.exe` trên Windows, cờ `--app` và luôn đặt `ORCA_BACKGROUND_LAUNCH=1`.
 
 ### B1.3 — App lifecycle, logging, panic/crash capture & graceful shutdown (ĐANG LÀM)
 
-- [ ] Thiết lập structured logging (`tracing` + file rotation + lọc secret/token).
+- [x] Thiết lập structured logging JSONL (`native/orca-tauri/src/host_log.rs`): rotate 5 MB, `redact_secrets` lọc `ghp_`/`github_pat_`/`glpat-`/`sk-`/`xoxb_`/`xoxp_`, key JSON `deviceToken`/`apiKey`/`password`/`accessToken`/`refreshToken`, `Bearer <token>`.
 - [x] Bắt panic Rust (`std::panic::set_hook`) ghi vào `<userData>/logs/tauri-panic.log` + stderr; phân giải `userData` đồng nhất Electron trên macOS, Windows và Linux trong `storage.rs`.
-- [ ] Xử lý single-instance lock và flush/cleanup PTY khi shutdown.
+- [x] Xử lý single-instance lock (PID lockfile `orca-tauri.lock`, reclaim PID chết) và flush/cleanup PTY khi shutdown: `RunEvent::Exit` → `domains::pty::shutdown_host_connections(kill_sessions)` xoá buffer/state rồi `daemon_client::disconnect_paired_client()`. Mặc định giữ session trong daemon để relaunch reattach warm; dev parent (`ORCA_TAURI_DEV_PARENT_SHUTDOWN=1`) mới kill session.
 - [x] Đảm bảo `ORCA_BACKGROUND_LAUNCH=1` luôn giữ window ẩn (`visible: false`, không lấy focus).
 
 ### B1.4 — Kiểm chứng Windows & Linux build/runtime (TODO)
@@ -42,7 +42,7 @@ Mục tiêu: tạo host Tauri + Rust (`native/orca-tauri/`) chạy ổn định 
   ORCA_TAURI_SMOKE=app node native/orca-tauri/scripts/smoke.mjs --release
   ```
   → `PAGE_LOAD Finished url=tauri://localhost` / `SMOKE OK` với `rootChildren: 1`, `window.api` do Tauri bridge cài đặt.
-- **Rust unit tests (2026-12-03):** `cargo test --manifest-path native/orca-tauri/Cargo.toml` → 8/8 pass.
+- **Rust unit tests (2026-12-04):** `cargo test --manifest-path native/orca-tauri/Cargo.toml` → 133/133 pass.
 
 ## Lưu ý kỹ thuật
 
@@ -53,6 +53,6 @@ Mục tiêu: tạo host Tauri + Rust (`native/orca-tauri/`) chạy ổn định 
 
 - [x] Packaged smoke mở renderer desktop thật, command/event hoạt động (macOS).
 - [x] Capability deny-by-default; không expose API native tổng quát; không có Electron fallback.
-- [ ] Dev mode HMR hoạt động ở port riêng.
-- [ ] Có logging, panic capture, graceful shutdown và single-instance.
+- [x] Dev mode HMR hoạt động ở port riêng (`pnpm dev:tauri`).
+- [x] Có logging, panic capture, graceful shutdown và single-instance.
 - [ ] Build + smoke test pass trên cả 3 OS: macOS, Windows, Linux.

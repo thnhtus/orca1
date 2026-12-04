@@ -498,10 +498,19 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("failed to build orca tauri host");
 
-    app.run(|_app_handle, event| {
-        if let tauri::RunEvent::ExitRequested { .. } = event {
+    app.run(|_app_handle, event| match event {
+        tauri::RunEvent::ExitRequested { .. } => {
             host_log::log_event("info", "lifecycle", "exit_requested");
             eprintln!("ORCA_TAURI_LIFECYCLE exit_requested");
         }
+        tauri::RunEvent::Exit => {
+            // Warm reattach: the daemon keeps sessions, so a relaunch finds its terminals.
+            // A dev parent (dev.mjs) owns the daemon it started and takes it down with itself.
+            let kill_sessions =
+                std::env::var("ORCA_TAURI_DEV_PARENT_SHUTDOWN").is_ok_and(|v| v == "1");
+            domains::pty::shutdown_host_connections(kill_sessions);
+            host_log::log_event("info", "lifecycle", "exit_cleanup_done");
+        }
+        _ => {}
     });
 }

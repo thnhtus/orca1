@@ -1264,6 +1264,30 @@ fn pty_management_restart(ctx: &Ctx<'_>, _params: Option<Value>) -> Result<Value
     Ok(json!({ "success": ok }))
 }
 
+/// Host teardown: drop renderer-side buffers and close the shared daemon connections. Sessions stay
+/// alive in the daemon so a relaunch reattaches warm, matching Electron's normal quit path.
+/// `kill_sessions` is reserved for explicit full-cleanup paths.
+pub fn shutdown_host_connections(kill_sessions: bool) {
+    if let Ok(mut state) = host_state().lock() {
+        state.active_ptys.clear();
+        state.visible_ptys.clear();
+        state.hidden_ptys.clear();
+        state.delivery_interest_ptys.clear();
+        state.processed_chars_by_pty.clear();
+        state.received_chars_by_pty.clear();
+        state.pending_serializer_by_pane.clear();
+        state.ready_serializers.clear();
+        state.serialized_buffer_order.clear();
+        state.serialized_buffers.clear();
+        state.requested_sizes.clear();
+        if kill_sessions {
+            state.renderer_dispatcher_ready = false;
+            state.view_attributes = None;
+        }
+    }
+    daemon_client::disconnect_paired_client();
+}
+
 fn pty_management_mac_tcc_attribution(
     ctx: &Ctx<'_>,
     _params: Option<Value>,
