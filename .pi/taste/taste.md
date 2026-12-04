@@ -1,4 +1,6 @@
 - Prefers using generator script to create stub files. Confidence: 0.8
-- Wants recaps/summaries delivered in Vietnamese ("recap in vietnamese"). Confidence: 0.7
+- Wants recaps/summaries delivered in Vietnamese ("recap in vietnamese"); writes prompts in casual Vietnamese too. Confidence: 0.8
 - Prefers following waves to migrate namespaces. Confidence: 0.9
+- Wants lightweight, non-Chromium tooling (asked for a Chromium-free browser replacement rather than tuning the heavy Chromium app); values open-source, low-telemetry, low-RAM options over feature parity. Keeps asking for more candidate tools ("cái này thì sao") instead of settling once one option is recommended. Confidence: 0.7
+- Uses skill commands (e.g. `/skill:deep-research`) for research questions and expects the result written out as a markdown report file plus a short recommendation summary in Vietnamese. Confidence: 0.5
 - Prefers commit + push as one combined step (terse "commit push đi") — go straight through to remote rather than stopping at a local commit for review. Confidence: 0.6

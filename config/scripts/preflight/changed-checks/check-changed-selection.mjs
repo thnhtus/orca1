@@ -90,6 +90,11 @@ const RATCHET_INPUTS = {
 // runs when its own script changes.
 export const VERIFY_CHECKS = [
   {
+    name: 'tauri host and bridge contract',
+    args: ['native/orca-tauri/scripts/check-tauri.mjs'],
+    inputs: ['native/orca-tauri/', 'src/renderer/src/tauri-host/']
+  },
+  {
     name: 'rpc params catalog',
     args: [
       'config/scripts/plugin-authoring/rpc-catalog/generate-rpc-params-catalog.mjs',

@@ -125,6 +125,7 @@
     "dev:fresh": "pnpm run build:packages && node config/scripts/development/profile-seeding/dev-fresh-profile.mjs",
     "dev:seed-profile": "node config/scripts/development/profile-seeding/dev-profile-seed.mjs",
     "dev:web": "vite --config vite.web.config.ts --host 127.0.0.1",
+    "dev:tauri": "node native/orca-tauri/scripts/dev.mjs",
     "dev:tauri:web": "vite --config config/vite.tauri.config.ts",
     "build:tauri:web": "pnpm run build:packages && vite build --config config/vite.tauri.config.ts",
     "build:tauri": "pnpm run build:tauri:web && node native/orca-tauri/scripts/build.mjs --release",

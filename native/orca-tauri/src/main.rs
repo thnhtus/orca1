@@ -1,5 +1,7 @@
 mod daemon_client;
 mod domains;
+mod host_log;
+mod migration;
 mod os_clipboard;
 mod os_dialogs;
 mod os_keychain;
@@ -447,6 +449,15 @@ fn install_app_menu(app: &tauri::AppHandle) {
 fn main() {
     install_panic_hook();
     let smoke = smoke_mode();
+    let _instance_guard = match host_log::SingleInstanceGuard::acquire_for_app() {
+        Ok(guard) => guard,
+        Err(err) => {
+            host_log::log_event("warn", "single_instance_blocked", &err);
+            eprintln!("ORCA_TAURI_SINGLE_INSTANCE {err}");
+            return;
+        }
+    };
+    host_log::log_event("info", "startup", &format!("smoke={smoke:?}"));
     let app = tauri::Builder::default()
         .register_uri_scheme_protocol("orca-plugin", domains::plugins::handle_plugin_protocol)
         .on_page_load(move |webview, payload| {
@@ -460,6 +471,19 @@ fn main() {
             }
         })
         .setup(|app| {
+            match migration::run_startup_migration(app.handle()) {
+                Ok(report) => host_log::log_event(
+                    "info",
+                    "migration",
+                    &format!(
+                        "upgraded={} already={} checked={}",
+                        report.upgraded_from_electron,
+                        report.already_migrated,
+                        report.checked_profiles.len()
+                    ),
+                ),
+                Err(err) => host_log::log_event("error", "migration_failed", &err),
+            }
             install_app_menu(app.handle());
             create_main_window(app.handle())?;
             Ok(())
@@ -475,6 +499,7 @@ fn main() {
 
     app.run(|_app_handle, event| {
         if let tauri::RunEvent::ExitRequested { .. } = event {
+            host_log::log_event("info", "lifecycle", "exit_requested");
             eprintln!("ORCA_TAURI_LIFECYCLE exit_requested");
         }
     });
