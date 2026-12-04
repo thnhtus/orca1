@@ -28,14 +28,21 @@ pub(crate) fn compute_rate_limit_state() -> Value {
         &super::cursor_accounts::CursorAuthPaths::default(),
     );
 
+    // Real provider readings (network calls; synchronous in the host's curl-based design).
+    let claude_reading = crate::rate_limit_providers::claude::fetch();
+    let codex_reading = crate::rate_limit_providers::codex::fetch();
+    let kimi_reading = crate::rate_limit_providers::kimi::fetch();
+    let grok_reading = crate::rate_limit_providers::grok::fetch();
+    let cursor_reading = crate::rate_limit_providers::cursor::fetch();
+
     json!({
-        "claude": Value::Null,
-        "codex": Value::Null,
+        "claude": claude_reading,
+        "codex": codex_reading,
         "opencodeGo": Value::Null,
-        "kimi": Value::Null,
+        "kimi": kimi_reading,
         "minimax": Value::Null,
-        "grok": Value::Null,
-        "cursor": Value::Null,
+        "grok": grok_reading,
+        "cursor": cursor_reading,
         "zcode": Value::Null,
         "muse": Value::Null,
         "minimaxCookieConfigured": minimax_cookie,

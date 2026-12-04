@@ -76,7 +76,7 @@ pub enum TokenSource {
 }
 
 impl TokenSource {
-    fn as_str(self) -> &'static str {
+    pub fn as_str(self) -> &'static str {
         match self {
             TokenSource::Keychain => "keychain",
             TokenSource::Cli => "cli",

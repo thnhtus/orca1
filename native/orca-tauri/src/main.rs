@@ -9,6 +9,7 @@ mod os_clipboard;
 mod os_dialogs;
 mod os_keychain;
 mod os_shell;
+mod rate_limit_providers;
 mod storage;
 
 use serde::{Deserialize, Serialize};
