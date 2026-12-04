@@ -1,10 +1,15 @@
 use super::api::{to_host_value, Ctx, Routes};
-use crate::storage;
+use super::profile_catalog as catalog;
+use crate::{os_dialogs, storage};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::UNIX_EPOCH;
+use tauri::Emitter;
 
 const MAX_READ_TEXT_BYTES: u64 = 10 * 1024 * 1024;
 const MAX_READ_CHUNK_BYTES: usize = 4 * 1024 * 1024;
@@ -1384,6 +1389,583 @@ fn fs_cancel_request(_ctx: &Ctx<'_>, _params: Option<Value>) -> Result<Value, St
     Ok(Value::Null)
 }
 
+const NATIVE_FILE_DROP_MAX_PATHS: usize = 256;
+const NATIVE_FILE_DROP_MAX_PATH_BYTES: usize = 256 * 1024;
+
+fn active_log_tails() -> &'static Mutex<HashMap<String, Arc<AtomicBool>>> {
+    static MAP: OnceLock<Mutex<HashMap<String, Arc<AtomicBool>>>> = OnceLock::new();
+    MAP.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+struct DownloadTransfer {
+    dest_path: PathBuf,
+    tmp_path: PathBuf,
+}
+
+fn active_download_transfers() -> &'static Mutex<HashMap<String, DownloadTransfer>> {
+    static MAP: OnceLock<Mutex<HashMap<String, DownloadTransfer>>> = OnceLock::new();
+    MAP.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn fs_start_local_log_tail(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let params = params.ok_or_else(|| "fs.startLocalLogTail requires params".to_string())?;
+    let file_path = params
+        .get("filePath")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "fs.startLocalLogTail requires filePath".to_string())?;
+    let subscription_id = params
+        .get("subscriptionId")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "fs.startLocalLogTail requires subscriptionId".to_string())?
+        .to_string();
+    let (resolved, _) = authorize_path(ctx.app, file_path)?;
+
+    let stop_flag = Arc::new(AtomicBool::new(false));
+    if let Ok(mut map) = active_log_tails().lock() {
+        if let Some(prev) = map.insert(subscription_id.clone(), Arc::clone(&stop_flag)) {
+            prev.store(true, Ordering::Relaxed);
+        }
+    }
+
+    let app = ctx.app.clone();
+    std::thread::spawn(move || {
+        let mut last_meta = std::fs::metadata(&resolved).ok();
+        let mut last_identity = last_meta.as_ref().map(log_file_identity);
+        let mut last_size = last_meta.as_ref().map(|m| m.len()).unwrap_or(0);
+        let mut last_mtime = last_meta.as_ref().and_then(|m| m.modified().ok());
+
+        while !stop_flag.load(Ordering::Relaxed) {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            if stop_flag.load(Ordering::Relaxed) {
+                break;
+            }
+            let current_meta = std::fs::metadata(&resolved).ok();
+            let current_identity = current_meta.as_ref().map(log_file_identity);
+            let current_size = current_meta.as_ref().map(|m| m.len()).unwrap_or(0);
+            let current_mtime = current_meta.as_ref().and_then(|m| m.modified().ok());
+
+            if current_identity != last_identity {
+                let _ = app.emit(
+                    "host:fs:localLogTailChanged",
+                    json!({
+                        "subscriptionId": subscription_id,
+                        "eventType": "rename",
+                    }),
+                );
+                last_identity = current_identity;
+                last_size = current_size;
+                last_mtime = current_mtime;
+                last_meta = current_meta;
+            } else if current_size != last_size || current_mtime != last_mtime {
+                let _ = app.emit(
+                    "host:fs:localLogTailChanged",
+                    json!({
+                        "subscriptionId": subscription_id,
+                        "eventType": "change",
+                    }),
+                );
+                last_size = current_size;
+                last_mtime = current_mtime;
+                last_meta = current_meta;
+            }
+            let _ = &last_meta;
+        }
+    });
+
+    Ok(Value::Null)
+}
+
+fn fs_stop_local_log_tail(_ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    if let Some(sub_id) = params
+        .as_ref()
+        .and_then(|p| p.get("subscriptionId"))
+        .and_then(Value::as_str)
+    {
+        if let Ok(mut map) = active_log_tails().lock() {
+            if let Some(flag) = map.remove(sub_id) {
+                flag.store(true, Ordering::Relaxed);
+            }
+        }
+    }
+    Ok(Value::Null)
+}
+
+fn sanitize_suggested_filename(raw: &str) -> String {
+    let base = raw
+        .replace('\\', "/")
+        .rsplit('/')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if base.is_empty() || base == "." || base == ".." {
+        "download".to_string()
+    } else {
+        base
+    }
+}
+
+fn fs_save_downloaded_file(_ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let params = params.ok_or_else(|| "fs.saveDownloadedFile requires params".to_string())?;
+    let suggested = params
+        .get("suggestedName")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "suggestedName is required".to_string())?;
+    let content = params
+        .get("content")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "content is required".to_string())?;
+    let encoding = params
+        .get("encoding")
+        .and_then(Value::as_str)
+        .unwrap_or("utf8");
+
+    let clean_name = sanitize_suggested_filename(suggested);
+    let Some(dest_str) = os_dialogs::save_file("Save file", None, Some(&clean_name))? else {
+        return Ok(json!({ "canceled": true }));
+    };
+    let dest_path = PathBuf::from(&dest_str);
+    let bytes = match encoding {
+        "base64" => decode_base64(content)?,
+        "utf8" => content.as_bytes().to_vec(),
+        other => return Err(format!("unsupported encoding: {other}")),
+    };
+    let tmp_name = format!(".orca-save-{}.tmp", catalog::random_id()?);
+    let tmp_path = dest_path
+        .parent()
+        .map(|p| p.join(&tmp_name))
+        .unwrap_or_else(|| PathBuf::from(&tmp_name));
+    std::fs::write(&tmp_path, &bytes).map_err(|e| format!("write download temp: {e}"))?;
+    if let Err(e) = std::fs::rename(&tmp_path, &dest_path) {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(format!("finalize download {}: {e}", dest_path.display()));
+    }
+    Ok(json!({
+        "canceled": false,
+        "destinationPath": dest_str,
+    }))
+}
+
+fn start_download_transfer_at(
+    map: &Mutex<HashMap<String, DownloadTransfer>>,
+    dest_path: PathBuf,
+) -> Result<String, String> {
+    let transfer_id = catalog::random_id()?;
+    let tmp_name = format!(".orca-download-{transfer_id}.tmp");
+    let tmp_path = dest_path
+        .parent()
+        .map(|p| p.join(&tmp_name))
+        .unwrap_or_else(|| PathBuf::from(&tmp_name));
+    std::fs::File::create(&tmp_path)
+        .map_err(|e| format!("create download temp {}: {e}", tmp_path.display()))?;
+    let mut guard = map
+        .lock()
+        .map_err(|_| "download transfer lock poisoned".to_string())?;
+    guard.insert(
+        transfer_id.clone(),
+        DownloadTransfer {
+            dest_path,
+            tmp_path,
+        },
+    );
+    Ok(transfer_id)
+}
+
+fn append_download_chunk_inner(
+    map: &Mutex<HashMap<String, DownloadTransfer>>,
+    transfer_id: &str,
+    content_base64: &str,
+) -> Result<(), String> {
+    use std::io::Write;
+    let tmp_path = {
+        let guard = map
+            .lock()
+            .map_err(|_| "download transfer lock poisoned".to_string())?;
+        guard
+            .get(transfer_id)
+            .map(|t| t.tmp_path.clone())
+            .ok_or_else(|| format!("unknown download transfer: {transfer_id}"))?
+    };
+    let bytes = decode_base64(content_base64)?;
+    let mut file = std::fs::OpenOptions::new()
+        .append(true)
+        .open(&tmp_path)
+        .map_err(|e| format!("open download temp {}: {e}", tmp_path.display()))?;
+    file.write_all(&bytes)
+        .map_err(|e| format!("append download temp {}: {e}", tmp_path.display()))?;
+    Ok(())
+}
+
+fn finish_download_inner(
+    map: &Mutex<HashMap<String, DownloadTransfer>>,
+    transfer_id: &str,
+) -> Result<String, String> {
+    let transfer = {
+        let mut guard = map
+            .lock()
+            .map_err(|_| "download transfer lock poisoned".to_string())?;
+        guard
+            .remove(transfer_id)
+            .ok_or_else(|| format!("unknown download transfer: {transfer_id}"))?
+    };
+    if let Err(e) = std::fs::rename(&transfer.tmp_path, &transfer.dest_path) {
+        let _ = std::fs::remove_file(&transfer.tmp_path);
+        return Err(format!(
+            "finalize download {}: {e}",
+            transfer.dest_path.display()
+        ));
+    }
+    Ok(transfer.dest_path.to_string_lossy().into_owned())
+}
+
+fn cancel_download_inner(
+    map: &Mutex<HashMap<String, DownloadTransfer>>,
+    transfer_id: &str,
+) -> Result<(), String> {
+    let transfer = {
+        let mut guard = map
+            .lock()
+            .map_err(|_| "download transfer lock poisoned".to_string())?;
+        guard.remove(transfer_id)
+    };
+    if let Some(t) = transfer {
+        let _ = std::fs::remove_file(&t.tmp_path);
+    }
+    Ok(())
+}
+
+fn fs_start_downloaded_file(_ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let params = params.ok_or_else(|| "fs.startDownloadedFile requires params".to_string())?;
+    let suggested = params
+        .get("suggestedName")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "suggestedName is required".to_string())?;
+    let clean_name = sanitize_suggested_filename(suggested);
+    let Some(dest_str) = os_dialogs::save_file("Save file", None, Some(&clean_name))? else {
+        return Ok(json!({ "canceled": true }));
+    };
+    let transfer_id =
+        start_download_transfer_at(active_download_transfers(), PathBuf::from(&dest_str))?;
+    Ok(json!({
+        "canceled": false,
+        "transferId": transfer_id,
+        "destinationPath": dest_str,
+    }))
+}
+
+fn fs_append_downloaded_file_chunk(_ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let params =
+        params.ok_or_else(|| "fs.appendDownloadedFileChunk requires params".to_string())?;
+    let transfer_id = params
+        .get("transferId")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "transferId is required".to_string())?;
+    let content_base64 = params
+        .get("contentBase64")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "contentBase64 is required".to_string())?;
+    append_download_chunk_inner(active_download_transfers(), transfer_id, content_base64)?;
+    Ok(json!({ "ok": true }))
+}
+
+fn fs_finish_downloaded_file(_ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let params = params.ok_or_else(|| "fs.finishDownloadedFile requires params".to_string())?;
+    let transfer_id = params
+        .get("transferId")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "transferId is required".to_string())?;
+    let dest = finish_download_inner(active_download_transfers(), transfer_id)?;
+    Ok(json!({
+        "canceled": false,
+        "destinationPath": dest,
+    }))
+}
+
+fn fs_cancel_downloaded_file(_ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let params = params.ok_or_else(|| "fs.cancelDownloadedFile requires params".to_string())?;
+    let transfer_id = params
+        .get("transferId")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "transferId is required".to_string())?;
+    cancel_download_inner(active_download_transfers(), transfer_id)?;
+    Ok(json!({ "ok": true }))
+}
+
+fn prepare_dropped_paths_inner(paths: &[String]) -> Value {
+    let path_count = paths.len();
+    if path_count > NATIVE_FILE_DROP_MAX_PATHS {
+        return json!({
+            "paths": [],
+            "failures": [{
+                "byteLength": 0,
+                "pathCount": path_count,
+                "reason": "too-many-paths",
+                "target": "rejected",
+            }],
+        });
+    }
+    let total_bytes: usize = paths.iter().map(|p| p.len()).sum();
+    if total_bytes > NATIVE_FILE_DROP_MAX_PATH_BYTES {
+        return json!({
+            "paths": [],
+            "failures": [{
+                "byteLength": total_bytes,
+                "pathCount": path_count,
+                "reason": "paths-too-large",
+                "target": "rejected",
+            }],
+        });
+    }
+    let mut accepted = Vec::new();
+    let mut unresolved_count = 0usize;
+    for raw in paths {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() || trimmed.contains('\0') {
+            unresolved_count += 1;
+            continue;
+        }
+        let p = Path::new(trimmed);
+        if p.exists() {
+            accepted.push(trimmed.to_string());
+        } else {
+            unresolved_count += 1;
+        }
+    }
+    let mut failures = Vec::new();
+    if unresolved_count > 0 && accepted.is_empty() {
+        failures.push(json!({
+            "byteLength": total_bytes,
+            "pathCount": path_count,
+            "reason": "unresolved-paths",
+            "target": "rejected",
+        }));
+    }
+    json!({
+        "paths": accepted,
+        "failures": failures,
+    })
+}
+
+fn fs_prepare_dropped_paths(_ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let params = params.ok_or_else(|| "fs.prepareDroppedPaths requires params".to_string())?;
+    let paths: Vec<String> = params
+        .get("paths")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    Ok(prepare_dropped_paths_inner(&paths))
+}
+
+fn unique_dest_path(dest_dir: &Path, file_name: &str) -> (PathBuf, bool) {
+    let direct = dest_dir.join(file_name);
+    if !direct.exists() {
+        return (direct, false);
+    }
+    let p = Path::new(file_name);
+    let stem = p
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or(file_name);
+    let ext = p.extension().and_then(|s| s.to_str());
+    for n in 2..10_000 {
+        let candidate_name = match ext {
+            Some(e) if !e.is_empty() => format!("{stem} ({n}).{e}"),
+            _ => format!("{stem} ({n})"),
+        };
+        let candidate = dest_dir.join(candidate_name);
+        if !candidate.exists() {
+            return (candidate, true);
+        }
+    }
+    (dest_dir.join(format!("{stem}-copy")), true)
+}
+
+fn copy_dir_no_symlinks(src: &Path, dst: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(dst).map_err(|e| format!("create dir {}: {e}", dst.display()))?;
+    for entry in std::fs::read_dir(src).map_err(|e| format!("read dir {}: {e}", src.display()))? {
+        let entry = entry.map_err(|e| format!("read dir entry: {e}"))?;
+        let file_type = entry
+            .file_type()
+            .map_err(|e| format!("stat dir entry: {e}"))?;
+        if file_type.is_symlink() {
+            continue;
+        }
+        let target = dst.join(entry.file_name());
+        if file_type.is_dir() {
+            copy_dir_no_symlinks(&entry.path(), &target)?;
+        } else if file_type.is_file() {
+            std::fs::copy(entry.path(), &target)
+                .map_err(|e| format!("copy {}: {e}", entry.path().display()))?;
+        }
+    }
+    Ok(())
+}
+
+fn import_external_paths_inner(source_paths: &[String], dest_dir: &Path) -> Vec<Value> {
+    let mut results = Vec::new();
+    for raw in source_paths {
+        let src = Path::new(raw);
+        let meta = match std::fs::symlink_metadata(src) {
+            Ok(m) => m,
+            Err(err) => {
+                let reason = match err.kind() {
+                    std::io::ErrorKind::NotFound => "missing",
+                    std::io::ErrorKind::PermissionDenied => "permission-denied",
+                    _ => "unsupported",
+                };
+                results.push(json!({
+                    "sourcePath": raw,
+                    "status": "skipped",
+                    "reason": reason,
+                }));
+                continue;
+            }
+        };
+        let ft = meta.file_type();
+        if ft.is_symlink() {
+            results.push(json!({
+                "sourcePath": raw,
+                "status": "skipped",
+                "reason": "symlink",
+            }));
+            continue;
+        }
+        if !ft.is_file() && !ft.is_dir() {
+            results.push(json!({
+                "sourcePath": raw,
+                "status": "skipped",
+                "reason": "unsupported",
+            }));
+            continue;
+        }
+        let Some(file_name) = src.file_name().and_then(|s| s.to_str()) else {
+            results.push(json!({
+                "sourcePath": raw,
+                "status": "skipped",
+                "reason": "unsupported",
+            }));
+            continue;
+        };
+        let (dest_path, renamed) = unique_dest_path(dest_dir, file_name);
+        let copy_res = if ft.is_dir() {
+            copy_dir_no_symlinks(src, &dest_path).map(|()| "directory")
+        } else {
+            std::fs::copy(src, &dest_path)
+                .map(|_| "file")
+                .map_err(|e| format!("copy {}: {e}", src.display()))
+        };
+        match copy_res {
+            Ok(kind) => results.push(json!({
+                "sourcePath": raw,
+                "status": "imported",
+                "destPath": dest_path.to_string_lossy().into_owned(),
+                "kind": kind,
+                "renamed": renamed,
+            })),
+            Err(reason) => results.push(json!({
+                "sourcePath": raw,
+                "status": "failed",
+                "reason": reason,
+            })),
+        }
+    }
+    results
+}
+
+fn fs_import_external_paths(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let params = params.ok_or_else(|| "fs.importExternalPaths requires params".to_string())?;
+    reject_remote_connection(&params)?;
+    let dest_dir_raw = params
+        .get("destDir")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "destDir is required".to_string())?;
+    let (dest_dir, _) = authorize_path(ctx.app, dest_dir_raw)?;
+    if params.get("ensureDir").and_then(Value::as_bool) == Some(true) {
+        std::fs::create_dir_all(&dest_dir)
+            .map_err(|e| format!("create destDir {}: {e}", dest_dir.display()))?;
+    }
+    let source_paths: Vec<String> = params
+        .get("sourcePaths")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    let results = import_external_paths_inner(&source_paths, &dest_dir);
+    Ok(json!({ "results": results }))
+}
+
+fn resolve_dropped_paths_inner(paths: &[String]) -> Value {
+    let mut resolved_paths = Vec::new();
+    let mut skipped = Vec::new();
+    let mut failed = Vec::new();
+    for raw in paths {
+        let p = Path::new(raw);
+        match std::fs::symlink_metadata(p) {
+            Ok(meta) => {
+                if meta.file_type().is_symlink() {
+                    skipped.push(json!({ "sourcePath": raw, "reason": "symlink" }));
+                } else if !meta.file_type().is_file() && !meta.file_type().is_dir() {
+                    skipped.push(json!({ "sourcePath": raw, "reason": "unsupported" }));
+                } else {
+                    match std::fs::canonicalize(p) {
+                        Ok(canon) => resolved_paths.push(canon.to_string_lossy().into_owned()),
+                        Err(e) => failed.push(json!({ "sourcePath": raw, "reason": e.to_string() })),
+                    }
+                }
+            }
+            Err(err) => {
+                let reason = match err.kind() {
+                    std::io::ErrorKind::NotFound => "missing",
+                    std::io::ErrorKind::PermissionDenied => "permission-denied",
+                    _ => "unsupported",
+                };
+                skipped.push(json!({ "sourcePath": raw, "reason": reason }));
+            }
+        }
+    }
+    json!({
+        "resolvedPaths": resolved_paths,
+        "skipped": skipped,
+        "failed": failed,
+    })
+}
+
+fn fs_resolve_dropped_paths_for_agent(
+    ctx: &Ctx<'_>,
+    params: Option<Value>,
+) -> Result<Value, String> {
+    let params =
+        params.ok_or_else(|| "fs.resolveDroppedPathsForAgent requires params".to_string())?;
+    reject_remote_connection(&params)?;
+    let worktree_raw = params
+        .get("worktreePath")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "worktreePath is required".to_string())?;
+    let _ = authorize_path(ctx.app, worktree_raw)?;
+    let paths: Vec<String> = params
+        .get("paths")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    Ok(resolve_dropped_paths_inner(&paths))
+}
+
 pub const ROUTES: Routes = &[
     ("fs.readDir", fs_read_dir),
     ("fs.readFile", fs_read_file),
@@ -1402,6 +1984,19 @@ pub const ROUTES: Routes = &[
     ("fs.listMarkdownDocuments", fs_list_markdown_documents),
     ("fs.findSymlinkBelowRoot", fs_find_symlink_below_root),
     ("fs.readLocalLogTail", fs_read_local_log_tail),
+    ("fs.startLocalLogTail", fs_start_local_log_tail),
+    ("fs.stopLocalLogTail", fs_stop_local_log_tail),
+    ("fs.saveDownloadedFile", fs_save_downloaded_file),
+    ("fs.startDownloadedFile", fs_start_downloaded_file),
+    ("fs.appendDownloadedFileChunk", fs_append_downloaded_file_chunk),
+    ("fs.finishDownloadedFile", fs_finish_downloaded_file),
+    ("fs.cancelDownloadedFile", fs_cancel_downloaded_file),
+    ("fs.prepareDroppedPaths", fs_prepare_dropped_paths),
+    ("fs.importExternalPaths", fs_import_external_paths),
+    (
+        "fs.resolveDroppedPathsForAgent",
+        fs_resolve_dropped_paths_for_agent,
+    ),
     ("fs.cancelListFiles", fs_cancel_request),
     ("fs.cancelSearch", fs_cancel_request),
     ("fs.search", fs_search),
@@ -1546,6 +2141,97 @@ mod tests {
         assert_eq!(first, Some(linked.to_string_lossy().into_owned()));
         let outside = find_symlink_below_root_inner(&root, &base, true).unwrap();
         assert_eq!(outside, None);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn imports_external_files_and_dirs_with_collision_renaming_and_skips_symlinks() {
+        let base = std::env::temp_dir().join("orca-fs-import-external-test");
+        let _ = std::fs::remove_dir_all(&base);
+        let src_dir = base.join("src");
+        let dst_dir = base.join("dst");
+        let nested_src = src_dir.join("folder");
+        std::fs::create_dir_all(&nested_src).unwrap();
+        std::fs::create_dir_all(&dst_dir).unwrap();
+
+        let file_a = src_dir.join("note.txt");
+        std::fs::write(&file_a, "v1").unwrap();
+        std::fs::write(nested_src.join("inner.md"), "# inner").unwrap();
+
+        let first = import_external_paths_inner(
+            &[
+                file_a.to_string_lossy().into_owned(),
+                nested_src.to_string_lossy().into_owned(),
+                src_dir.join("missing.txt").to_string_lossy().into_owned(),
+            ],
+            &dst_dir,
+        );
+        assert_eq!(first[0]["status"], "imported");
+        assert_eq!(first[0]["kind"], "file");
+        assert_eq!(first[0]["renamed"], false);
+        assert_eq!(first[1]["status"], "imported");
+        assert_eq!(first[1]["kind"], "directory");
+        assert_eq!(first[2]["status"], "skipped");
+        assert_eq!(first[2]["reason"], "missing");
+        assert_eq!(std::fs::read_to_string(dst_dir.join("folder/inner.md")).unwrap(), "# inner");
+
+        let collision = import_external_paths_inner(&[file_a.to_string_lossy().into_owned()], &dst_dir);
+        assert_eq!(collision[0]["status"], "imported");
+        assert_eq!(collision[0]["renamed"], true);
+        assert!(dst_dir.join("note (2).txt").exists());
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::symlink;
+            let link_path = src_dir.join("sym.txt");
+            symlink(&file_a, &link_path).unwrap();
+            let sym_res = import_external_paths_inner(&[link_path.to_string_lossy().into_owned()], &dst_dir);
+            assert_eq!(sym_res[0]["status"], "skipped");
+            assert_eq!(sym_res[0]["reason"], "symlink");
+        }
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn validates_dropped_paths_limits_and_resolves_agent_paths_and_downloads() {
+        let too_many: Vec<String> = (0..257).map(|i| format!("/tmp/file-{i}")).collect();
+        let rejected = prepare_dropped_paths_inner(&too_many);
+        assert_eq!(rejected["paths"].as_array().unwrap().len(), 0);
+        assert_eq!(rejected["failures"][0]["reason"], "too-many-paths");
+
+        let base = std::env::temp_dir().join("orca-fs-drop-download-test");
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let real_file = base.join("sample.txt");
+        std::fs::write(&real_file, "ok").unwrap();
+
+        let prepared = prepare_dropped_paths_inner(&[real_file.to_string_lossy().into_owned()]);
+        assert_eq!(prepared["paths"].as_array().unwrap().len(), 1);
+        assert_eq!(prepared["failures"].as_array().unwrap().len(), 0);
+
+        let resolved = resolve_dropped_paths_inner(&[
+            real_file.to_string_lossy().into_owned(),
+            base.join("absent.txt").to_string_lossy().into_owned(),
+        ]);
+        assert_eq!(resolved["resolvedPaths"].as_array().unwrap().len(), 1);
+        assert_eq!(resolved["skipped"][0]["reason"], "missing");
+
+        let transfers = Mutex::new(HashMap::new());
+        let dest = base.join("streamed.bin");
+        let tid = start_download_transfer_at(&transfers, dest.clone()).unwrap();
+        append_download_chunk_inner(&transfers, &tid, &encode_base64(b"hello ")).unwrap();
+        append_download_chunk_inner(&transfers, &tid, &encode_base64(b"world")).unwrap();
+        let out_path = finish_download_inner(&transfers, &tid).unwrap();
+        assert_eq!(PathBuf::from(out_path), dest);
+        assert_eq!(std::fs::read(&dest).unwrap(), b"hello world");
+
+        let dest2 = base.join("canceled.bin");
+        let tid2 = start_download_transfer_at(&transfers, dest2.clone()).unwrap();
+        append_download_chunk_inner(&transfers, &tid2, &encode_base64(b"partial")).unwrap();
+        cancel_download_inner(&transfers, &tid2).unwrap();
+        assert!(!dest2.exists());
+
         let _ = std::fs::remove_dir_all(&base);
     }
 }

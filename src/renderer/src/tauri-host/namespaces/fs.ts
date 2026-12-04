@@ -16,6 +16,7 @@ import {
   type FileWriteResult
 } from '../../../../shared/file-write/file-write-disk-precondition'
 import { hostCall } from '../host-call'
+import { hostSubscribe } from '../host-events'
 import type { NamespaceRegistration } from '../namespace-registry'
 
 type FsApi = PreloadApi['fs']
@@ -92,6 +93,52 @@ const registration: NamespaceRegistration = {
       args: Parameters<FsApi['readLocalLogTail']>[0]
     ): Promise<LocalLogTailReadResult> =>
       hostCall<LocalLogTailReadResult>('fs.readLocalLogTail', args),
+    startLocalLogTail: async (args: Parameters<FsApi['startLocalLogTail']>[0]): Promise<void> => {
+      await hostCall<null>('fs.startLocalLogTail', args)
+    },
+    stopLocalLogTail: async (args: Parameters<FsApi['stopLocalLogTail']>[0]): Promise<void> => {
+      await hostCall<null>('fs.stopLocalLogTail', args)
+    },
+    onLocalLogTailChanged: (callback: Parameters<FsApi['onLocalLogTailChanged']>[0]) =>
+      hostSubscribe('fs:localLogTailChanged', callback),
+    saveDownloadedFile: (
+      args: Parameters<FsApi['saveDownloadedFile']>[0]
+    ): ReturnType<FsApi['saveDownloadedFile']> =>
+      hostCall<Awaited<ReturnType<FsApi['saveDownloadedFile']>>>('fs.saveDownloadedFile', args),
+    startDownloadedFile: (
+      args: Parameters<FsApi['startDownloadedFile']>[0]
+    ): ReturnType<FsApi['startDownloadedFile']> =>
+      hostCall<Awaited<ReturnType<FsApi['startDownloadedFile']>>>('fs.startDownloadedFile', args),
+    appendDownloadedFileChunk: (
+      args: Parameters<FsApi['appendDownloadedFileChunk']>[0]
+    ): ReturnType<FsApi['appendDownloadedFileChunk']> =>
+      hostCall<Awaited<ReturnType<FsApi['appendDownloadedFileChunk']>>>(
+        'fs.appendDownloadedFileChunk',
+        args
+      ),
+    finishDownloadedFile: (
+      args: Parameters<FsApi['finishDownloadedFile']>[0]
+    ): ReturnType<FsApi['finishDownloadedFile']> =>
+      hostCall<Awaited<ReturnType<FsApi['finishDownloadedFile']>>>('fs.finishDownloadedFile', args),
+    cancelDownloadedFile: (
+      args: Parameters<FsApi['cancelDownloadedFile']>[0]
+    ): ReturnType<FsApi['cancelDownloadedFile']> =>
+      hostCall<Awaited<ReturnType<FsApi['cancelDownloadedFile']>>>('fs.cancelDownloadedFile', args),
+    prepareDroppedPaths: (
+      args: Parameters<FsApi['prepareDroppedPaths']>[0]
+    ): ReturnType<FsApi['prepareDroppedPaths']> =>
+      hostCall<Awaited<ReturnType<FsApi['prepareDroppedPaths']>>>('fs.prepareDroppedPaths', args),
+    importExternalPaths: (
+      args: Parameters<FsApi['importExternalPaths']>[0]
+    ): ReturnType<FsApi['importExternalPaths']> =>
+      hostCall<Awaited<ReturnType<FsApi['importExternalPaths']>>>('fs.importExternalPaths', args),
+    resolveDroppedPathsForAgent: (
+      args: Parameters<FsApi['resolveDroppedPathsForAgent']>[0]
+    ): ReturnType<FsApi['resolveDroppedPathsForAgent']> =>
+      hostCall<Awaited<ReturnType<FsApi['resolveDroppedPathsForAgent']>>>(
+        'fs.resolveDroppedPathsForAgent',
+        args
+      ),
     listMarkdownDocuments: (
       args: Parameters<FsApi['listMarkdownDocuments']>[0]
     ): Promise<MarkdownDocument[]> =>
