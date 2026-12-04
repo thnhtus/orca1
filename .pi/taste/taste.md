@@ -3,4 +3,5 @@
 - Prefers following waves to migrate namespaces. Confidence: 0.9
 - Wants lightweight, non-Chromium tooling (asked for a Chromium-free browser replacement rather than tuning the heavy Chromium app); values open-source, low-telemetry, low-RAM options over feature parity. Keeps asking for more candidate tools ("cái này thì sao") instead of settling once one option is recommended. Confidence: 0.7
 - Uses skill commands (e.g. `/skill:deep-research`) for research questions and expects the result written out as a markdown report file plus a short recommendation summary in Vietnamese. Confidence: 0.5
-- Prefers commit + push as one combined step (terse "commit push đi") — go straight through to remote rather than stopping at a local commit for review. Confidence: 0.6
+- Expects autonomy across plan steps: after a commit/push they want the agent to go straight to the next item in the plan rather than stopping to check in ("rồi tiếp tục implement theo plan"). Confidence: 0.75
+- Prefers commit + push as one combined step, applied to the whole working tree at once (terse "commit push toàn bộ changes đi") — go straight through to remote rather than stopping at a local commit for review. Confidence: 0.75
