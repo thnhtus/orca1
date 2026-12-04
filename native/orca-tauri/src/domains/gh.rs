@@ -479,7 +479,7 @@ fn map_gh_issue(it: &Value) -> Value {
         "title": it.get("title").and_then(Value::as_str).unwrap_or(""),
         "state": it.get("state").and_then(Value::as_str).unwrap_or("open"),
         "url": it.get("html_url").and_then(Value::as_str).unwrap_or(""),
-        "labels": it.get("labels").as_array().map(|arr| {
+        "labels": it.get("labels").and_then(Value::as_array).map(|arr| {
             arr.iter().filter_map(|l| l.get("name").cloned()).collect::<Vec<Value>>()
         }).unwrap_or_default(),
         "description": it.get("body").and_then(Value::as_str).unwrap_or(""),

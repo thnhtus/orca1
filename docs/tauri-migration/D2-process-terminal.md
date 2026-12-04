@@ -3,13 +3,13 @@
 Mục tiêu: thay thế hoàn toàn `node-pty` và quản lý tiến trình từ Electron main bằng kiến trúc Rust native (kết nối Terminal Daemon ở Giai đoạn 1 → thay bằng `orca-pty-daemon` Rust ở Giai đoạn 2) bảo đảm hiệu năng terminal, cold-park/restore và không rò rỉ process trên macOS, Linux, Windows/WSL.
 
 **Phụ thuộc:** A1.3 (inventory native crates), B1.3 (graceful shutdown), D3 (session scrollback storage).
-**Namespaces thuộc đợt này:** `pty` (53/66 còn lại), `shell` (15/15 DONE), `terminalPreview` (6/6 DONE), `hooks` (4/4 DONE), `agentStatus` (21/21 DONE), `automations` (5/5 DONE), `wsl` (3/3 DONE), `wslMove` (15/15 DONE), `wslDriveProject` (2/2 DONE), `wslDriveUnc` (3/3 DONE), `pwsh` (1/1 DONE), `gitBash` (1/1 DONE), `emulator` (12/12 DONE), `ephemeralVm` (19/19 DONE).
+**Namespaces thuộc đợt này:** `pty` (53/66 còn lại), `shell` (15/15 DONE), `terminalPreview` (6/6 DONE), `hooks` (4/4 DONE), `agentStatus` (21/21 DONE), `automations` (5/5 DONE), `wsl` (3/3 DONE), `pwsh` (1/1 DONE), `gitBash` (1/1 DONE), và nhóm `WIRED (STUB)`: `wslMove` (15/15), `wslDriveProject` (2/2), `wslDriveUnc` (3/3), `emulator` (12/12), `ephemeralVm` (19/19).
 
 ## Danh sách task chi tiết
 
-### D2.1 — ADR kiến trúc PTY & daemon ([ADR 0004](ADR-0004-pty-daemon.md)) (DONE)
+### D2.1 — ADR kiến trúc PTY & daemon ([ADR 0004](ADR-0004-pty-daemon.md)) (ĐANG LÀM — đã viết nháp ADR 0004 chờ duyệt + dựng client Giai đoạn 1)
 
-- [x] Chốt kiến trúc 2 giai đoạn tại [ADR-0004-pty-daemon.md](ADR-0004-pty-daemon.md): không nhúng PTY vào process UI; Giai đoạn 1 dùng Rust client kết nối Terminal Daemon (`PROTOCOL_VERSION = 63`), Giai đoạn 2 thay bằng `orca-pty-daemon` Rust trước F1.
+- [ ] Duyệt [ADR-0004-pty-daemon.md](ADR-0004-pty-daemon.md) (đã viết nháp kiến trúc 2 giai đoạn: không nhúng PTY vào process UI; Giai đoạn 1 dùng Rust client kết nối Terminal Daemon `PROTOCOL_VERSION = 63`, Giai đoạn 2 thay bằng `orca-pty-daemon` Rust trước F1).
 - [x] Tạo nền tảng `native/orca-tauri/src/daemon_client.rs` kiểm tra liveness endpoint không phá hủy (tuân thủ bất biến `src/main/daemon/AGENTS.md`) và client cặp `control` + `stream` bền vững trên Unix socket (`PersistentDaemonClient` + 4 unit tests).
 
 ### D2.2 — Vòng đời terminal & `pty` core (ĐANG LÀM — 13/66)
@@ -18,9 +18,9 @@ Mục tiêu: thay thế hoàn toàn `node-pty` và quản lý tiến trình từ
 - [ ] Hoàn thiện `pty` trên Windows (Named Pipe RPC/stream) + 53 members còn lại (history seed, snapshot/cold-park, delivery ack/backpressure, `management`, `moveLeafToNewTab`, `inspectProcess`, `killFenced`).
 - [ ] Port `orca-pty-daemon` Rust (Giai đoạn 2 ADR 0004) + scrollback/cold-park/restore lúc startup (`prepareTerminalStartupRestoration`); đã nối `terminalPreview` (**6/6 DONE**: `connect`/`input`/`fit`/`ack`/`unsubscribe`/`onData`).
 
-### D2.3 — Shell discovery, login env & process cleanup (TODO)
+### D2.3 — Shell discovery, login env & process cleanup (ĐANG LÀM)
 
-- [ ] Port `shell` (15 members): dò tìm shell khả dụng (`zsh`, `bash`, `fish`, `pwsh`, `cmd`, `gitBash`), nạp login environment an toàn không treo startup.
+- [x] Đã nối `shell` (**15/15 DONE** trong [D1](D1-os-shell.md) / `domains/shell.rs` + `os_shell.rs`) và probe `pwsh` (1/1), `gitBash` (1/1); còn dò tìm shell khả dụng (`zsh`, `bash`, `fish`, `pwsh`, `cmd`, `gitBash`) & nạp login environment an toàn không treo startup cho PTY daemon.
 - [ ] Port process tree tracking & orphan cleanup: Job Object trên Windows, process group (`setsid` / `killpg`) trên macOS/Linux — bảo đảm 0 tiến trình mồ côi khi đóng tab, thoát app hoặc crash.
 - [ ] Tái sử dụng `native/socket-owner-macos` và `native/process-footprint-macos` khi kiểm tra sở hữu socket/tài nguyên tiến trình.
 
@@ -30,10 +30,10 @@ Mục tiêu: thay thế hoàn toàn `node-pty` và quản lý tiến trình từ
 - [ ] Gắn hook server (`native/windows-agent-hook` trên Windows) đẩy sự kiện live trực tiếp vào `agentStatus`.
 - [ ] Tích hợp `native/provider-exec` cho thực thi provider/agent CLI; kiểm tra thoát sạch khi người dùng hủy tác vụ.
 
-### D2.5 — Windows WSL stack (`wsl*`), `emulator` & `ephemeralVm` (ĐANG LÀM)
+### D2.5 — Windows WSL stack (`wsl*`), `emulator` & `ephemeralVm` (ĐANG LÀM — phần lớn mới `WIRED (STUB)`)
 
-- [x] Port `wsl` (**3/3 DONE**), `wslMove` (**15/15 DONE**: preview/start/cancel/orchestrator/rewrite + `useProjectHereAgain`), `wslDriveProject` (**2/2 DONE**), `wslDriveUnc` (**3/3 DONE**), `pwsh` (**1/1 DONE**), `gitBash` (**1/1 DONE**), `emulator` (**12/12 DONE**: loopback stream guard, frame/video streams, scrcpy IPC), `ephemeralVm` (**19/19 DONE**: recipes/catalog/credential-name-only filter + runtime state & events).
-- [ ] Đồng bộ thêm write-fence kiểm chứng WSL move đầy đủ khi chạy Windows GUI test & kết nối stream `adb`/`scrcpy` thực tế.
+- [x] Đã port `wsl` (**3/3 DONE**), `pwsh` (**1/1 DONE**), `gitBash` (**1/1 DONE**), và nối đủ routes IPC (`WIRED (STUB)`) cho `wslMove` (15/15), `wslDriveProject` (2/2), `wslDriveUnc` (3/3), `emulator` (12/12), `ephemeralVm` (19/19).
+- [ ] Thay logic stub bằng hành vi thực tế: `wslMove` (`preview`/`start` & orchestrator), `wslDriveProject` / `wslDriveUnc` conversion + write-fence trên Windows GUI test, `emulator` (stream `adb`/`scrcpy` & touch/keyboard thực tế), và `ephemeralVm` (`provision`/`resume`/`suspend`/`doctor`).
 
 ### D2.6 — Kiểm thử chịu tải & rò rỉ tiến trình (TODO)
 
