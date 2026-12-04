@@ -100,18 +100,22 @@ fn host_info() -> HostInfo {
 /// Single entry point for the renderer host-API bridge. Unknown methods must fail loudly:
 /// a silent default would turn a missing desktop feature into invented data.
 #[tauri::command]
-fn host_call(
+async fn host_call(
     app: tauri::AppHandle,
     window: tauri::Window,
     method: String,
     params: Option<serde_json::Value>,
 ) -> Result<serde_json::Value, String> {
-    let ctx = domains::api::Ctx {
-        app: &app,
-        window: &window,
-    };
-    domains::dispatch(&ctx, &method, params)
-        .unwrap_or_else(|| Err(format!("unknown host method: {method}")))
+    tauri::async_runtime::spawn_blocking(move || {
+        let ctx = domains::api::Ctx {
+            app: &app,
+            window: &window,
+        };
+        domains::dispatch(&ctx, &method, params)
+            .unwrap_or_else(|| Err(format!("unknown host method: {method}")))
+    })
+    .await
+    .map_err(|error| format!("host_call worker join error: {error}"))?
 }
 
 #[tauri::command]
