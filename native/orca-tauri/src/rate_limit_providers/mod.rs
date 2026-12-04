@@ -6,6 +6,8 @@ pub mod codex;
 pub mod cursor;
 pub mod grok;
 pub mod kimi;
+pub mod minimax;
+pub mod zcode;
 
 use serde_json::{json, Map, Value};
 use std::io::Write;

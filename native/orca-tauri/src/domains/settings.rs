@@ -18,10 +18,8 @@ fn settings_get(ctx: &Ctx<'_>, _params: Option<Value>) -> Result<Value, String> 
 /// Fields a generic settings writer may not change. The server preference has its own route, and the
 /// trusted floating-workspace list is granted only by a host picker; a renderer-written value would
 /// be a privilege escalation, so the host keeps the stored one.
-const HOST_OWNED_SETTING_KEYS: [&str; 2] = [
-    "activeRuntimeEnvironmentId",
-    "floatingTerminalTrustedCwds",
-];
+const HOST_OWNED_SETTING_KEYS: [&str; 2] =
+    ["activeRuntimeEnvironmentId", "floatingTerminalTrustedCwds"];
 
 fn restore_host_owned_settings(document: &mut Value, existing: Option<&Value>) {
     let Some(map) = document.as_object_mut() else {
@@ -269,15 +267,14 @@ fn read_bounded_utf8_file(path: &Path) -> Result<String, String> {
         return Err("Not a file".to_string());
     }
     if meta.len() > MAX_IMPORT_CONFIG_BYTES {
-        return Err(format!("Config file exceeds {MAX_IMPORT_CONFIG_BYTES} bytes"));
+        return Err(format!(
+            "Config file exceeds {MAX_IMPORT_CONFIG_BYTES} bytes"
+        ));
     }
     std::fs::read_to_string(path).map_err(|e| format!("Could not read config: {e}"))
 }
 
-fn resolve_import_source_kind<'a>(
-    source: &'a Option<Value>,
-    allowed: &[&str],
-) -> Option<&'a str> {
+fn resolve_import_source_kind<'a>(source: &'a Option<Value>, allowed: &[&str]) -> Option<&'a str> {
     let Some(val) = source.as_ref() else {
         return Some("auto");
     };
@@ -371,13 +368,18 @@ pub(crate) fn preview_ghostty_from_contents(
     let mut unsupported: Vec<String> = Vec::new();
 
     if let Some(primary_font) = font_families.first().filter(|s| !s.trim().is_empty()) {
-        diff_map.insert("terminalFontFamily".to_string(), Value::String(primary_font.clone()));
+        diff_map.insert(
+            "terminalFontFamily".to_string(),
+            Value::String(primary_font.clone()),
+        );
     }
 
     for entry in palettes {
         if let Some((idx_raw, hex_raw)) = entry.split_once('=') {
             if let Ok(idx) = idx_raw.trim().parse::<usize>() {
-                if let (Some(key), Some(hex)) = (palette_key_for_index(idx), normalize_hex_color(hex_raw)) {
+                if let (Some(key), Some(hex)) =
+                    (palette_key_for_index(idx), normalize_hex_color(hex_raw))
+                {
                     colors.insert(key.to_string(), Value::String(hex));
                 }
             }
@@ -434,7 +436,10 @@ pub(crate) fn preview_ghostty_from_contents(
                     _ => None,
                 };
                 if let Some(style) = mapped {
-                    diff_map.insert("terminalCursorStyle".to_string(), Value::String(style.to_string()));
+                    diff_map.insert(
+                        "terminalCursorStyle".to_string(),
+                        Value::String(style.to_string()),
+                    );
                 }
             }
             "cursor-style-blink" => {
@@ -453,7 +458,10 @@ pub(crate) fn preview_ghostty_from_contents(
                     _ => None,
                 };
                 if let Some(mode) = mapped {
-                    diff_map.insert("terminalMacOptionAsAlt".to_string(), Value::String(mode.to_string()));
+                    diff_map.insert(
+                        "terminalMacOptionAsAlt".to_string(),
+                        Value::String(mode.to_string()),
+                    );
                 }
             }
             "background-opacity" => {
@@ -461,16 +469,32 @@ pub(crate) fn preview_ghostty_from_contents(
                     if (0.0..=1.0).contains(&opacity) {
                         diff_map.insert(
                             "windowMaterial".to_string(),
-                            Value::String(if opacity < 1.0 { "translucent" } else { "opaque" }.to_string()),
+                            Value::String(
+                                if opacity < 1.0 {
+                                    "translucent"
+                                } else {
+                                    "opaque"
+                                }
+                                .to_string(),
+                            ),
                         );
                     }
                 }
             }
             "background-blur" | "background-blur-radius" => {
-                if val.starts_with("macos-glass-") || val == "true" || val.parse::<i64>().is_ok_and(|r| r > 0) {
-                    diff_map.insert("windowMaterial".to_string(), Value::String("blur".to_string()));
+                if val.starts_with("macos-glass-")
+                    || val == "true"
+                    || val.parse::<i64>().is_ok_and(|r| r > 0)
+                {
+                    diff_map.insert(
+                        "windowMaterial".to_string(),
+                        Value::String("blur".to_string()),
+                    );
                 } else if val == "false" || val == "0" {
-                    diff_map.insert("windowMaterial".to_string(), Value::String("translucent".to_string()));
+                    diff_map.insert(
+                        "windowMaterial".to_string(),
+                        Value::String("translucent".to_string()),
+                    );
                 }
             }
             "theme" => {
@@ -615,8 +639,13 @@ pub(crate) fn preview_kitty_from_content(
         if key.is_empty() || key == "include" || key == "globinclude" || key == "envinclude" {
             continue;
         }
-        if let Some(color_idx) = key.strip_prefix("color").and_then(|s| s.parse::<usize>().ok()) {
-            if let (Some(slot), Some(hex)) = (palette_key_for_index(color_idx), normalize_hex_color(val)) {
+        if let Some(color_idx) = key
+            .strip_prefix("color")
+            .and_then(|s| s.parse::<usize>().ok())
+        {
+            if let (Some(slot), Some(hex)) =
+                (palette_key_for_index(color_idx), normalize_hex_color(val))
+            {
                 colors.insert(slot.to_string(), Value::String(hex));
                 continue;
             }
@@ -654,8 +683,15 @@ pub(crate) fn preview_kitty_from_content(
             }
             "font_family" => {
                 let cleaned = val.trim_matches('"').trim_matches('\'').trim();
-                if !cleaned.is_empty() && cleaned != "monospace" && cleaned != "auto" && !cleaned.contains('=') {
-                    diff_map.insert("terminalFontFamily".to_string(), Value::String(cleaned.to_string()));
+                if !cleaned.is_empty()
+                    && cleaned != "monospace"
+                    && cleaned != "auto"
+                    && !cleaned.contains('=')
+                {
+                    diff_map.insert(
+                        "terminalFontFamily".to_string(),
+                        Value::String(cleaned.to_string()),
+                    );
                 }
             }
             "font_size" => {
@@ -673,7 +709,10 @@ pub(crate) fn preview_kitty_from_content(
                     _ => None,
                 };
                 if let Some(style) = mapped {
-                    diff_map.insert("terminalCursorStyle".to_string(), Value::String(style.to_string()));
+                    diff_map.insert(
+                        "terminalCursorStyle".to_string(),
+                        Value::String(style.to_string()),
+                    );
                 }
             }
             "macos_option_as_alt" if cfg!(target_os = "macos") => {
@@ -685,7 +724,10 @@ pub(crate) fn preview_kitty_from_content(
                     _ => None,
                 };
                 if let Some(mode) = mapped {
-                    diff_map.insert("terminalMacOptionAsAlt".to_string(), Value::String(mode.to_string()));
+                    diff_map.insert(
+                        "terminalMacOptionAsAlt".to_string(),
+                        Value::String(mode.to_string()),
+                    );
                 }
             }
             "background_opacity" => {
@@ -693,7 +735,14 @@ pub(crate) fn preview_kitty_from_content(
                     if (0.0..=1.0).contains(&opacity) {
                         diff_map.insert(
                             "windowMaterial".to_string(),
-                            Value::String(if opacity < 1.0 { "translucent" } else { "opaque" }.to_string()),
+                            Value::String(
+                                if opacity < 1.0 {
+                                    "translucent"
+                                } else {
+                                    "opaque"
+                                }
+                                .to_string(),
+                            ),
                         );
                     }
                 }
@@ -727,9 +776,7 @@ pub(crate) fn preview_kitty_from_content(
 
 fn discover_kitty_config_path() -> Option<PathBuf> {
     let home = home_dir_path()?;
-    if let Some(explicit) = std::env::var_os("KITTY_CONFIG_DIRECTORY")
-        .filter(|s| !s.is_empty())
-    {
+    if let Some(explicit) = std::env::var_os("KITTY_CONFIG_DIRECTORY").filter(|s| !s.is_empty()) {
         let p = PathBuf::from(explicit).join("kitty.conf");
         return p.is_file().then_some(p);
     }
@@ -792,7 +839,12 @@ fn settings_preview_kitty_import(ctx: &Ctx<'_>, params: Option<Value>) -> Result
     }
 }
 
-pub(crate) fn parse_warp_theme_yaml(content: &str, label: &str, source_label: &str, id_suffix: Option<usize>) -> Result<Value, String> {
+pub(crate) fn parse_warp_theme_yaml(
+    content: &str,
+    label: &str,
+    source_label: &str,
+    id_suffix: Option<usize>,
+) -> Result<Value, String> {
     let mut top_colors: HashMap<&str, String> = HashMap::new();
     let mut normal_colors: HashMap<&str, String> = HashMap::new();
     let mut bright_colors: HashMap<&str, String> = HashMap::new();
@@ -988,8 +1040,12 @@ fn collect_yaml_files_in_dir(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn settings_preview_warp_theme_import(_ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
-    let Some(kind) = resolve_import_source_kind(&params, &["auto", "chooseFile", "chooseFolder"]) else {
+fn settings_preview_warp_theme_import(
+    _ctx: &Ctx<'_>,
+    params: Option<Value>,
+) -> Result<Value, String> {
+    let Some(kind) = resolve_import_source_kind(&params, &["auto", "chooseFile", "chooseFolder"])
+    else {
         return Ok(serde_json::json!({
             "found": false,
             "themes": [],
@@ -1000,8 +1056,7 @@ fn settings_preview_warp_theme_import(_ctx: &Ctx<'_>, params: Option<Value>) -> 
 
     let (source_label, files): (String, Vec<PathBuf>) = match kind {
         "chooseFile" => {
-            let picked =
-                os_dialogs::pick_files("Import Warp Theme", &["yaml", "yml"], true, None)?;
+            let picked = os_dialogs::pick_files("Import Warp Theme", &["yaml", "yml"], true, None)?;
             if picked.is_empty() {
                 return Ok(serde_json::json!({
                     "found": false,
@@ -1124,7 +1179,10 @@ mod tests {
         assert_eq!(ghostty["diff"]["terminalFontFamily"], "JetBrains Mono");
         assert_eq!(ghostty["diff"]["terminalFontSize"], 15.0);
         assert_eq!(ghostty["diff"]["terminalColorOverrides"]["red"], "#ff5555");
-        assert_eq!(ghostty["unsupportedKeys"], serde_json::json!(["unknown-key"]));
+        assert_eq!(
+            ghostty["unsupportedKeys"],
+            serde_json::json!(["unknown-key"])
+        );
 
         let kitty = preview_kitty_from_content(
             &current,

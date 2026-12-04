@@ -35,7 +35,9 @@ fn mark_token_cancelled(token: &str) {
                     tracking.cancelled_tokens.remove(&evicted);
                 }
             }
-            tracking.cancelled_token_order.push_back(trimmed.to_string());
+            tracking
+                .cancelled_token_order
+                .push_back(trimmed.to_string());
             tracking.cancelled_tokens.insert(trimmed.to_string());
         }
     }
@@ -140,18 +142,18 @@ fn literal_pathspec(relative_path: &str) -> String {
     format!(":(literal){relative_path}")
 }
 
-fn run_git_with_env(worktree: &Path, args: &[&str], envs: &[(&str, &str)]) -> Result<Output, String> {
+fn run_git_with_env(
+    worktree: &Path,
+    args: &[&str],
+    envs: &[(&str, &str)],
+) -> Result<Output, String> {
     let mut cmd = Command::new("git");
     cmd.arg("-C").arg(worktree).args(args);
     for (k, v) in envs {
         cmd.env(k, v);
     }
-    crate::cancellation::run_command(
-        &mut cmd,
-        &crate::cancellation::current_token(),
-        "git",
-    )
-    .map_err(|error| error.replace("git failed to spawn: ", "spawn git: "))
+    crate::cancellation::run_command(&mut cmd, &crate::cancellation::current_token(), "git")
+        .map_err(|error| error.replace("git failed to spawn: ", "spawn git: "))
 }
 
 fn run_git(worktree: &Path, args: &[&str]) -> Result<Output, String> {
@@ -779,8 +781,8 @@ struct CheckIgnoredArgs {
 
 fn git_status(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
     let value = params.ok_or_else(|| "git.status requires params".to_string())?;
-    let args: StatusArgs =
-        serde_json::from_value(value).map_err(|error| format!("invalid git.status params: {error}"))?;
+    let args: StatusArgs = serde_json::from_value(value)
+        .map_err(|error| format!("invalid git.status params: {error}"))?;
     reject_remote_connection(args.connection_id.as_deref())?;
     let (worktree, _) = authorize_path(ctx.app, &args.worktree_path)?;
     to_host_value(read_git_status_for_worktree(
@@ -791,8 +793,8 @@ fn git_status(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
 
 fn git_diff(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
     let value = params.ok_or_else(|| "git.diff requires params".to_string())?;
-    let args: DiffArgs =
-        serde_json::from_value(value).map_err(|error| format!("invalid git.diff params: {error}"))?;
+    let args: DiffArgs = serde_json::from_value(value)
+        .map_err(|error| format!("invalid git.diff params: {error}"))?;
     reject_remote_connection(args.connection_id.as_deref())?;
     let (worktree, _) = authorize_path(ctx.app, &args.worktree_path)?;
     let valid_path = validate_git_relative_path(&args.file_path)?;
@@ -812,8 +814,8 @@ fn git_diff(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
 
 fn git_stage(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
     let value = params.ok_or_else(|| "git.stage requires params".to_string())?;
-    let args: SingleFileArgs =
-        serde_json::from_value(value).map_err(|error| format!("invalid git.stage params: {error}"))?;
+    let args: SingleFileArgs = serde_json::from_value(value)
+        .map_err(|error| format!("invalid git.stage params: {error}"))?;
     reject_remote_connection(args.connection_id.as_deref())?;
     let (worktree, _) = authorize_path(ctx.app, &args.worktree_path)?;
     let _guard = MutationGuard::enter(&worktree);
@@ -823,8 +825,8 @@ fn git_stage(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
 
 fn git_unstage(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
     let value = params.ok_or_else(|| "git.unstage requires params".to_string())?;
-    let args: SingleFileArgs =
-        serde_json::from_value(value).map_err(|error| format!("invalid git.unstage params: {error}"))?;
+    let args: SingleFileArgs = serde_json::from_value(value)
+        .map_err(|error| format!("invalid git.unstage params: {error}"))?;
     reject_remote_connection(args.connection_id.as_deref())?;
     let (worktree, _) = authorize_path(ctx.app, &args.worktree_path)?;
     let _guard = MutationGuard::enter(&worktree);
@@ -984,8 +986,8 @@ struct PushArgs {
 
 fn git_fetch(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
     let value = params.ok_or_else(|| "git.fetch requires params".to_string())?;
-    let args: RemoteOpArgs =
-        serde_json::from_value(value).map_err(|error| format!("invalid git.fetch params: {error}"))?;
+    let args: RemoteOpArgs = serde_json::from_value(value)
+        .map_err(|error| format!("invalid git.fetch params: {error}"))?;
     reject_remote_connection(args.connection_id.as_deref())?;
     let (worktree, _) = authorize_path(ctx.app, &args.worktree_path)?;
     let _guard = MutationGuard::enter(&worktree);
@@ -1001,8 +1003,8 @@ fn git_fetch(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
 
 fn git_push(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
     let value = params.ok_or_else(|| "git.push requires params".to_string())?;
-    let args: PushArgs =
-        serde_json::from_value(value).map_err(|error| format!("invalid git.push params: {error}"))?;
+    let args: PushArgs = serde_json::from_value(value)
+        .map_err(|error| format!("invalid git.push params: {error}"))?;
     reject_remote_connection(args.connection_id.as_deref())?;
     let (worktree, _) = authorize_path(ctx.app, &args.worktree_path)?;
     let _guard = MutationGuard::enter(&worktree);
@@ -1024,8 +1026,8 @@ fn git_push(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
 
 fn git_pull(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
     let value = params.ok_or_else(|| "git.pull requires params".to_string())?;
-    let args: RemoteOpArgs =
-        serde_json::from_value(value).map_err(|error| format!("invalid git.pull params: {error}"))?;
+    let args: RemoteOpArgs = serde_json::from_value(value)
+        .map_err(|error| format!("invalid git.pull params: {error}"))?;
     reject_remote_connection(args.connection_id.as_deref())?;
     let (worktree, _) = authorize_path(ctx.app, &args.worktree_path)?;
     let _guard = MutationGuard::enter(&worktree);
@@ -1049,7 +1051,11 @@ struct CreateBranchArgs {
     connection_id: Option<String>,
 }
 
-fn create_branch_in_worktree(worktree: &Path, name: &str, start_point: &str) -> Result<Value, String> {
+fn create_branch_in_worktree(
+    worktree: &Path,
+    name: &str,
+    start_point: &str,
+) -> Result<Value, String> {
     let valid_name = validate_git_ref_arg(name)?;
     let valid_start = validate_git_ref_arg(start_point)?;
     let check = run_git(worktree, &["check-ref-format", "--branch", &valid_name])?;
@@ -1149,8 +1155,8 @@ fn list_refs_in_worktree(worktree: &Path, query: Option<&str>) -> Result<Value, 
 
 fn git_refs(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
     let value = params.ok_or_else(|| "git.refs requires params".to_string())?;
-    let args: RefsArgs =
-        serde_json::from_value(value).map_err(|error| format!("invalid git.refs params: {error}"))?;
+    let args: RefsArgs = serde_json::from_value(value)
+        .map_err(|error| format!("invalid git.refs params: {error}"))?;
     reject_remote_connection(args.connection_id.as_deref())?;
     let (worktree, _) = authorize_path(ctx.app, &args.worktree_path)?;
     list_refs_in_worktree(&worktree, args.query.as_deref())
@@ -1310,7 +1316,10 @@ fn read_blame_in_worktree(
     }
     let head_text = String::from_utf8_lossy(&blob_out.stdout).into_owned();
     // `git blame` takes a single file path after `--`, not a pathspec magic prefix.
-    let blame_out = run_git(worktree, &["blame", "--porcelain", "HEAD", "--", &valid_path])?;
+    let blame_out = run_git(
+        worktree,
+        &["blame", "--porcelain", "HEAD", "--", &valid_path],
+    )?;
     if !blame_out.status.success() {
         return Ok(serde_json::json!({ "kind": "unavailable" }));
     }
@@ -1398,8 +1407,8 @@ fn read_blame_in_worktree(
 
 fn git_blame(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
     let value = params.ok_or_else(|| "git.blame requires params".to_string())?;
-    let args: BlameArgs =
-        serde_json::from_value(value).map_err(|error| format!("invalid git.blame params: {error}"))?;
+    let args: BlameArgs = serde_json::from_value(value)
+        .map_err(|error| format!("invalid git.blame params: {error}"))?;
     reject_remote_connection(args.connection_id.as_deref())?;
     let (worktree, _) = authorize_path(ctx.app, &args.worktree_path)?;
     read_blame_in_worktree(&worktree, &args.file_path, args.known_head_oid.as_deref())
@@ -1578,7 +1587,10 @@ fn branch_compare_in_worktree(worktree: &Path, base_ref: &str) -> Result<Value, 
     let mut commits_ahead = 0_u64;
     let mut commits_behind = 0_u64;
     let ab_range = format!("{base_oid}...{head_oid}");
-    if let Ok(ab_out) = run_git(worktree, &["rev-list", "--left-right", "--count", &ab_range]) {
+    if let Ok(ab_out) = run_git(
+        worktree,
+        &["rev-list", "--left-right", "--count", &ab_range],
+    ) {
         if ab_out.status.success() {
             let text = String::from_utf8_lossy(&ab_out.stdout);
             let mut parts = text.split_whitespace();
@@ -1655,7 +1667,10 @@ fn commit_compare_in_worktree(worktree: &Path, commit_id: &str) -> Result<Value,
     let commit_oid = String::from_utf8_lossy(&commit_out.stdout)
         .trim()
         .to_string();
-    let parent_out = run_git(worktree, &["rev-parse", "--verify", &format!("{commit_oid}^")])?;
+    let parent_out = run_git(
+        worktree,
+        &["rev-parse", "--verify", &format!("{commit_oid}^")],
+    )?;
     let parent_oid = if parent_out.status.success() {
         Some(
             String::from_utf8_lossy(&parent_out.stdout)
@@ -1826,7 +1841,10 @@ fn git_upstream_status(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, St
 
     let mut ahead = 0_u64;
     let mut behind = 0_u64;
-    if let Ok(ab) = run_git(&worktree, &["rev-list", "--left-right", "--count", "HEAD...@{u}"]) {
+    if let Ok(ab) = run_git(
+        &worktree,
+        &["rev-list", "--left-right", "--count", "HEAD...@{u}"],
+    ) {
         if ab.status.success() {
             let text = String::from_utf8_lossy(&ab.stdout);
             let mut parts = text.split_whitespace();
@@ -1894,7 +1912,8 @@ fn git_mutation_in_flight(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value,
         .lock()
         .map(|map| map.get(&key).copied().unwrap_or(0) > 0)
         .unwrap_or(false);
-    let index_locked = resolve_git_dir(&worktree).is_some_and(|dir| dir.join("index.lock").exists());
+    let index_locked =
+        resolve_git_dir(&worktree).is_some_and(|dir| dir.join("index.lock").exists());
     Ok(serde_json::json!({ "inFlight": tracked || index_locked }))
 }
 
@@ -2043,11 +2062,15 @@ fn git_remote_file_url(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, St
             ref_name = String::from_utf8_lossy(&oid_out.stdout).trim().to_string();
         }
     }
-    Ok(
-        format_remote_file_url_from_remote(&remote_url, &ref_name, &valid_rel, args.line, args.end_line)
-            .map(Value::String)
-            .unwrap_or(Value::Null),
+    Ok(format_remote_file_url_from_remote(
+        &remote_url,
+        &ref_name,
+        &valid_rel,
+        args.line,
+        args.end_line,
     )
+    .map(Value::String)
+    .unwrap_or(Value::Null))
 }
 
 #[derive(Debug, Deserialize)]
@@ -2097,8 +2120,7 @@ fn append_gitignore_in_worktree(worktree: &Path, folder_name: &str) -> Result<bo
     let entry = format!("{trimmed}/");
     let gitignore_path = worktree.join(".gitignore");
     let existing = if gitignore_path.exists() {
-        std::fs::read_to_string(&gitignore_path)
-            .map_err(|e| format!("read .gitignore: {e}"))?
+        std::fs::read_to_string(&gitignore_path).map_err(|e| format!("read .gitignore: {e}"))?
     } else {
         String::new()
     };
@@ -2178,7 +2200,11 @@ fn complete_merge_in_worktree(worktree: &Path) -> Result<Value, String> {
             "error": "No merge in progress."
         }));
     }
-    let output = run_git_with_env(worktree, &["commit", "--no-edit"], &[("GIT_EDITOR", "true")])?;
+    let output = run_git_with_env(
+        worktree,
+        &["commit", "--no-edit"],
+        &[("GIT_EDITOR", "true")],
+    )?;
     if output.status.success() {
         Ok(serde_json::json!({ "success": true }))
     } else {
@@ -2374,8 +2400,11 @@ fn git_continue_rebase(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, St
         }
     }
 
-    let output =
-        run_git_with_env(&worktree, &["rebase", "--continue"], &[("GIT_EDITOR", "true")])?;
+    let output = run_git_with_env(
+        &worktree,
+        &["rebase", "--continue"],
+        &[("GIT_EDITOR", "true")],
+    )?;
     let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
     let message = match (stderr.is_empty(), stdout.is_empty()) {
@@ -2427,7 +2456,11 @@ fn git_continue_rebase(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, St
     Ok(obj)
 }
 
-fn run_sequencer_action(worktree: &Path, expected_op: &str, args: &[&str]) -> Result<Value, String> {
+fn run_sequencer_action(
+    worktree: &Path,
+    expected_op: &str,
+    args: &[&str],
+) -> Result<Value, String> {
     let output = run_git_with_env(worktree, args, &[("GIT_EDITOR", "true")])?;
     if output.status.success() {
         let commit_id = run_git(worktree, &["rev-parse", "--verify", "HEAD"])
@@ -2516,7 +2549,9 @@ fn git_sequencer_continue(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value,
     let (worktree, _) = authorize_path(ctx.app, &args.worktree_path)?;
     let _guard = MutationGuard::enter(&worktree);
     match args.operation.as_str() {
-        "cherry-pick" => run_sequencer_action(&worktree, "cherry-pick", &["cherry-pick", "--continue"]),
+        "cherry-pick" => {
+            run_sequencer_action(&worktree, "cherry-pick", &["cherry-pick", "--continue"])
+        }
         "revert" => run_sequencer_action(&worktree, "revert", &["revert", "--continue"]),
         other => Err(format!("unsupported sequencer operation: {other}")),
     }
@@ -2564,8 +2599,11 @@ fn git_set_status_upstream_ref_watch(
 }
 
 fn resolve_main_checkout_dir(worktree: &Path) -> Option<PathBuf> {
-    let output = run_git(worktree, &["rev-parse", "--path-format=absolute", "--git-common-dir"])
-        .ok()?;
+    let output = run_git(
+        worktree,
+        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+    )
+    .ok()?;
     if !output.status.success() {
         return None;
     }
@@ -2591,13 +2629,21 @@ fn is_noisy_ignored_cache(rel: &str) -> bool {
         || trimmed == "node_modules"
         || trimmed.contains("/node_modules/")
         || trimmed.ends_with("/node_modules")
-        || matches!(trimmed, "target" | "dist" | "build" | ".next" | ".nuxt" | "__pycache__")
+        || matches!(
+            trimmed,
+            "target" | "dist" | "build" | ".next" | ".nuxt" | "__pycache__"
+        )
 }
 
 fn collect_at_risk_local_files(worktree: &Path) -> Result<Value, String> {
     let output = run_git_ok(
         worktree,
-        &["status", "--ignored=matching", "-z", "--untracked-files=all"],
+        &[
+            "status",
+            "--ignored=matching",
+            "-z",
+            "--untracked-files=all",
+        ],
     )?;
     let main_checkout = resolve_main_checkout_dir(worktree);
     let mut env_paths = Vec::new();
@@ -2770,21 +2816,31 @@ fn parse_github_owner_repo(remote_url: &str) -> Option<String> {
     } else {
         return None;
     };
-    let clean = rest.trim_matches('/').strip_suffix(".git").unwrap_or(rest.trim_matches('/'));
+    let clean = rest
+        .trim_matches('/')
+        .strip_suffix(".git")
+        .unwrap_or(rest.trim_matches('/'));
     let mut parts = clean.split('/').filter(|s| !s.is_empty());
     let owner = parts.next()?;
     let repo = parts.next()?;
     if parts.next().is_some() {
         return None;
     }
-    Some(format!("{}/{}", owner.to_ascii_lowercase(), repo.to_ascii_lowercase()))
+    Some(format!(
+        "{}/{}",
+        owner.to_ascii_lowercase(),
+        repo.to_ascii_lowercase()
+    ))
 }
 
 fn parse_remote_symref_head(stdout: &str) -> Option<String> {
     for line in stdout.lines() {
         let trimmed = line.trim();
         if let Some(after) = trimmed.strip_prefix("ref: refs/heads/") {
-            if let Some(branch) = after.strip_suffix("\tHEAD").or_else(|| after.strip_suffix(" HEAD")) {
+            if let Some(branch) = after
+                .strip_suffix("\tHEAD")
+                .or_else(|| after.strip_suffix(" HEAD"))
+            {
                 let b = branch.trim();
                 if !b.is_empty() {
                     return Some(b.to_string());
@@ -2798,7 +2854,8 @@ fn parse_remote_symref_head(stdout: &str) -> Option<String> {
 fn resolve_remote_default_branch(worktree: &Path, remote: &str) -> Option<String> {
     if let Ok(output) = run_git(worktree, &["ls-remote", "--symref", remote, "HEAD"]) {
         if output.status.success() {
-            if let Some(branch) = parse_remote_symref_head(&String::from_utf8_lossy(&output.stdout)) {
+            if let Some(branch) = parse_remote_symref_head(&String::from_utf8_lossy(&output.stdout))
+            {
                 return Some(branch);
             }
         }
@@ -2904,9 +2961,19 @@ fn git_sync_fork(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> 
     let head_ref_fmt = format!("refs/heads/{branch_name}");
     run_git_ok(&worktree, &["check-ref-format", &head_ref_fmt])?;
 
-    let upstream_refspec = format!("+refs/heads/{branch_name}:refs/remotes/{upstream_remote}/{branch_name}");
-    if !run_git(&worktree, &["fetch", "--no-tags", "--prune", upstream_remote, &upstream_refspec])
-        .is_ok_and(|o| o.status.success())
+    let upstream_refspec =
+        format!("+refs/heads/{branch_name}:refs/remotes/{upstream_remote}/{branch_name}");
+    if !run_git(
+        &worktree,
+        &[
+            "fetch",
+            "--no-tags",
+            "--prune",
+            upstream_remote,
+            &upstream_refspec,
+        ],
+    )
+    .is_ok_and(|o| o.status.success())
     {
         return Ok(json!({
             "status": "blocked",
@@ -2918,9 +2985,19 @@ fn git_sync_fork(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> 
             "behind": 0,
         }));
     }
-    let origin_refspec = format!("+refs/heads/{branch_name}:refs/remotes/{origin_remote}/{branch_name}");
-    if !run_git(&worktree, &["fetch", "--no-tags", "--prune", origin_remote, &origin_refspec])
-        .is_ok_and(|o| o.status.success())
+    let origin_refspec =
+        format!("+refs/heads/{branch_name}:refs/remotes/{origin_remote}/{branch_name}");
+    if !run_git(
+        &worktree,
+        &[
+            "fetch",
+            "--no-tags",
+            "--prune",
+            origin_remote,
+            &origin_refspec,
+        ],
+    )
+    .is_ok_and(|o| o.status.success())
     {
         return Ok(json!({
             "status": "blocked",
@@ -3002,7 +3079,16 @@ fn git_sync_fork(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> 
 
     let push_spec = format!("{upstream_oid}:refs/heads/{branch_name}");
     run_git_ok(&worktree, &["push", origin_remote, &push_spec])?;
-    let _ = run_git(&worktree, &["fetch", "--no-tags", "--prune", origin_remote, &origin_refspec]);
+    let _ = run_git(
+        &worktree,
+        &[
+            "fetch",
+            "--no-tags",
+            "--prune",
+            origin_remote,
+            &origin_refspec,
+        ],
+    );
     Ok(json!({
         "status": "synced",
         "originRemote": origin_remote,
@@ -3034,7 +3120,8 @@ fn git_discover_commit_message_models(
     _ctx: &Ctx<'_>,
     params: Option<Value>,
 ) -> Result<Value, String> {
-    let params = params.ok_or_else(|| "git.discoverCommitMessageModels requires params".to_string())?;
+    let params =
+        params.ok_or_else(|| "git.discoverCommitMessageModels requires params".to_string())?;
     if params
         .get("connectionId")
         .and_then(Value::as_str)
@@ -3069,7 +3156,12 @@ fn git_discover_commit_message_models(
     }))
 }
 
-fn run_cli_text_generation(binary: &str, args: &[&str], worktree: &Path, prompt: &str) -> Result<String, String> {
+fn run_cli_text_generation(
+    binary: &str,
+    args: &[&str],
+    worktree: &Path,
+    prompt: &str,
+) -> Result<String, String> {
     let mut child = Command::new(binary)
         .current_dir(worktree)
         .args(args)
@@ -3181,7 +3273,8 @@ fn git_cancel_generate_commit_message(
 }
 
 fn git_generate_pull_request_fields(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
-    let params = params.ok_or_else(|| "git.generatePullRequestFields requires params".to_string())?;
+    let params =
+        params.ok_or_else(|| "git.generatePullRequestFields requires params".to_string())?;
     reject_remote_connection(params.get("connectionId").and_then(Value::as_str))?;
     let worktree_path = params
         .get("worktreePath")
@@ -3227,11 +3320,17 @@ fn git_generate_pull_request_fields(ctx: &Ctx<'_>, params: Option<Value>) -> Res
             "errorCode": "sourceControlAgentUnsupported",
         }));
     };
-    let draft = params.get("draft").and_then(Value::as_bool).unwrap_or(false);
-    let log_out = run_git(&worktree, &["log", "--oneline", "-n", "20", &format!("{base}..HEAD")])
-        .ok()
-        .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
-        .unwrap_or_default();
+    let draft = params
+        .get("draft")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let log_out = run_git(
+        &worktree,
+        &["log", "--oneline", "-n", "20", &format!("{base}..HEAD")],
+    )
+    .ok()
+    .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+    .unwrap_or_default();
     let prompt = format!(
         "Respond with raw JSON {{\"title\":\"...\",\"body\":\"...\"}} summarizing this PR against {base}.\nCommits:\n{log_out}\nDiff stat:\n{diff_stat}"
     );
@@ -3305,7 +3404,10 @@ pub const ROUTES: Routes = &[
     ("git.checkIgnored", git_check_ignored),
     ("git.atRiskLocalFiles", git_at_risk_local_files),
     ("git.cancelAtRiskLocalFiles", git_cancel_at_risk_local_files),
-    ("git.findHugeFoldersToIgnore", git_find_huge_folders_to_ignore),
+    (
+        "git.findHugeFoldersToIgnore",
+        git_find_huge_folders_to_ignore,
+    ),
     ("git.fetch", git_fetch),
     ("git.syncFork", git_sync_fork),
     ("git.push", git_push),
@@ -3447,7 +3549,9 @@ mod tests {
 
         let committed = commit_worktree(&repo, "initial commit").unwrap();
         assert_eq!(committed["success"], true);
-        assert!(read_git_status_for_worktree(&repo, false).entries.is_empty());
+        assert!(read_git_status_for_worktree(&repo, false)
+            .entries
+            .is_empty());
 
         std::fs::write(repo.join("hello.txt"), "v2\n").unwrap();
         let d_unstaged = build_diff_result(&repo, "hello.txt", None, false, false);
@@ -3455,7 +3559,9 @@ mod tests {
         assert_eq!(d_unstaged["modifiedContent"], "v2\n");
 
         discard_single_path(&repo, "hello.txt").unwrap();
-        assert!(read_git_status_for_worktree(&repo, false).entries.is_empty());
+        assert!(read_git_status_for_worktree(&repo, false)
+            .entries
+            .is_empty());
 
         let created = create_branch_in_worktree(&repo, "feat/test-branch", "HEAD").unwrap();
         assert_eq!(created["outcome"], "landed");
@@ -3490,19 +3596,24 @@ mod tests {
 
         std::fs::write(repo.join("shared.txt"), "base\n").unwrap();
         stage_paths(&repo, &["shared.txt".to_string()]).unwrap();
-        assert_eq!(commit_worktree(&repo, "base commit").unwrap()["success"], true);
+        assert_eq!(
+            commit_worktree(&repo, "base commit").unwrap()["success"],
+            true
+        );
 
         // Create feature branch with a new file + modification.
         run_git_ok(&repo, &["checkout", "-b", "feat"]).unwrap();
         std::fs::write(repo.join("shared.txt"), "feat-line\n").unwrap();
         std::fs::write(repo.join("added.txt"), "added\n").unwrap();
         stage_paths(&repo, &["shared.txt".to_string(), "added.txt".to_string()]).unwrap();
-        assert_eq!(commit_worktree(&repo, "feat commit").unwrap()["success"], true);
-        let feat_oid = String::from_utf8_lossy(
-            &run_git_ok(&repo, &["rev-parse", "HEAD"]).unwrap().stdout,
-        )
-        .trim()
-        .to_string();
+        assert_eq!(
+            commit_worktree(&repo, "feat commit").unwrap()["success"],
+            true
+        );
+        let feat_oid =
+            String::from_utf8_lossy(&run_git_ok(&repo, &["rev-parse", "HEAD"]).unwrap().stdout)
+                .trim()
+                .to_string();
 
         let cmp = branch_compare_in_worktree(&repo, "main").unwrap();
         assert_eq!(cmp["summary"]["status"], "ready");
@@ -3510,7 +3621,8 @@ mod tests {
         assert_eq!(cmp["summary"]["changedFiles"], 2);
         let merge_base = cmp["summary"]["mergeBase"].as_str().unwrap();
 
-        let bdiff = branch_diff_in_worktree(&repo, merge_base, &feat_oid, "shared.txt", None).unwrap();
+        let bdiff =
+            branch_diff_in_worktree(&repo, merge_base, &feat_oid, "shared.txt", None).unwrap();
         assert_eq!(bdiff["originalContent"], "base\n");
         assert_eq!(bdiff["modifiedContent"], "feat-line\n");
 
@@ -3518,7 +3630,8 @@ mod tests {
         assert_eq!(ccmp["summary"]["status"], "ready");
         assert_eq!(ccmp["summary"]["changedFiles"], 2);
         let parent_oid = ccmp["summary"]["parentOid"].as_str();
-        let cdiff = commit_diff_in_worktree(&repo, &feat_oid, parent_oid, "added.txt", None).unwrap();
+        let cdiff =
+            commit_diff_in_worktree(&repo, &feat_oid, parent_oid, "added.txt", None).unwrap();
         assert_eq!(cdiff["originalContent"], "");
         assert_eq!(cdiff["modifiedContent"], "added\n");
 
@@ -3526,7 +3639,10 @@ mod tests {
         run_git_ok(&repo, &["checkout", "main"]).unwrap();
         std::fs::write(repo.join("other.txt"), "one\n").unwrap();
         stage_paths(&repo, &["other.txt".to_string()]).unwrap();
-        assert_eq!(commit_worktree(&repo, "main extra").unwrap()["success"], true);
+        assert_eq!(
+            commit_worktree(&repo, "main extra").unwrap()["success"],
+            true
+        );
 
         let cp = run_sequencer_action(&repo, "cherry-pick", &["cherry-pick", &feat_oid]).unwrap();
         assert_eq!(cp["outcome"], "landed");
@@ -3538,7 +3654,10 @@ mod tests {
         // Trigger a merge conflict on shared.txt, resolve with keep_file, and completeMerge.
         std::fs::write(repo.join("shared.txt"), "main-conflict\n").unwrap();
         stage_paths(&repo, &["shared.txt".to_string()]).unwrap();
-        assert_eq!(commit_worktree(&repo, "main diverge").unwrap()["success"], true);
+        assert_eq!(
+            commit_worktree(&repo, "main diverge").unwrap()["success"],
+            true
+        );
         let merge_out = run_git(&repo, &["merge", "feat"]).unwrap();
         assert!(!merge_out.status.success());
         assert_eq!(detect_conflict_operation(&repo), "merge");
@@ -3619,7 +3738,13 @@ mod tests {
             crate::storage::random_uuid_v4().unwrap()
         ));
         std::fs::create_dir_all(&dir).unwrap();
-        assert!(Command::new("git").arg("init").current_dir(&dir).output().unwrap().status.success());
+        assert!(Command::new("git")
+            .arg("init")
+            .current_dir(&dir)
+            .output()
+            .unwrap()
+            .status
+            .success());
         std::fs::write(dir.join(".gitignore"), ".env\nignored.log\n").unwrap();
         std::fs::write(dir.join(".env"), "SECRET=1").unwrap();
         std::fs::write(dir.join("ignored.log"), "log").unwrap();
@@ -3630,7 +3755,9 @@ mod tests {
         let samples = risk["samplePaths"].as_array().unwrap();
         assert_eq!(samples[0], ".env");
         assert!(samples.iter().any(|s| s == "ignored.log"));
-        assert!(!samples.iter().any(|s| s.as_str().unwrap().contains("node_modules")));
+        assert!(!samples
+            .iter()
+            .any(|s| s.as_str().unwrap().contains("node_modules")));
 
         let huge = collect_huge_folders_to_ignore(&dir).unwrap();
         assert!(huge.contains(&"node_modules".to_string()));

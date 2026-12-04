@@ -43,11 +43,7 @@ fn host_state() -> &'static Mutex<PtyHostState> {
     })
 }
 
-fn daemon_rpc(
-    ctx: &Ctx<'_>,
-    request_type: &str,
-    payload: Option<Value>,
-) -> Result<Value, String> {
+fn daemon_rpc(ctx: &Ctx<'_>, request_type: &str, payload: Option<Value>) -> Result<Value, String> {
     let user_data = storage::user_data_dir(ctx.app)?;
     let runtime_dir = daemon_client::resolve_daemon_runtime_dir(&user_data);
     let socket =
@@ -160,10 +156,7 @@ fn pty_spawn(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
         if let Some(seq) = snapshot.get("seq").filter(|v| !v.is_null()) {
             out.insert("snapshotSeq".into(), seq.clone());
         }
-        if let Some(kitty) = snapshot
-            .get("kittyKeyboardFlags")
-            .filter(|v| !v.is_null())
-        {
+        if let Some(kitty) = snapshot.get("kittyKeyboardFlags").filter(|v| !v.is_null()) {
             out.insert("snapshotKittyKeyboardFlags".into(), kitty.clone());
         }
         if let Some(owner) = snapshot.get("terminalOwner").filter(|v| !v.is_null()) {
@@ -202,7 +195,9 @@ fn pty_resize(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
         .and_then(Value::as_u64)
         .ok_or_else(|| "pty.resize requires rows".to_string())?;
     if let Ok(mut state) = host_state().lock() {
-        state.requested_sizes.insert(session_id.clone(), (cols, rows));
+        state
+            .requested_sizes
+            .insert(session_id.clone(), (cols, rows));
     }
     daemon_rpc(
         ctx,
@@ -349,11 +344,19 @@ fn pty_write_accepted(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, Str
 fn pty_claim_viewport(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
     let session_id = require_session_id(&params, "pty.claimViewport")?;
     if let (Some(cols), Some(rows)) = (
-        params.as_ref().and_then(|v| v.get("cols")).and_then(Value::as_u64),
-        params.as_ref().and_then(|v| v.get("rows")).and_then(Value::as_u64),
+        params
+            .as_ref()
+            .and_then(|v| v.get("cols"))
+            .and_then(Value::as_u64),
+        params
+            .as_ref()
+            .and_then(|v| v.get("rows"))
+            .and_then(Value::as_u64),
     ) {
         if let Ok(mut state) = host_state().lock() {
-            state.requested_sizes.insert(session_id.clone(), (cols, rows));
+            state
+                .requested_sizes
+                .insert(session_id.clone(), (cols, rows));
         }
         let _ = daemon_rpc(
             ctx,
@@ -367,8 +370,14 @@ fn pty_claim_viewport(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, Str
 fn pty_report_geometry(_ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
     if let (Ok(session_id), Some(cols), Some(rows)) = (
         require_session_id(&params, "pty.reportGeometry"),
-        params.as_ref().and_then(|v| v.get("cols")).and_then(Value::as_u64),
-        params.as_ref().and_then(|v| v.get("rows")).and_then(Value::as_u64),
+        params
+            .as_ref()
+            .and_then(|v| v.get("cols"))
+            .and_then(Value::as_u64),
+        params
+            .as_ref()
+            .and_then(|v| v.get("rows"))
+            .and_then(Value::as_u64),
     ) {
         if let Ok(mut state) = host_state().lock() {
             state.requested_sizes.insert(session_id, (cols, rows));
@@ -1041,7 +1050,10 @@ fn pty_move_leaf_to_new_tab(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Valu
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
-    if tabs.iter().any(|t| t.get("id").and_then(Value::as_str) == Some(target_tab_id)) {
+    if tabs
+        .iter()
+        .any(|t| t.get("id").and_then(Value::as_str) == Some(target_tab_id))
+    {
         return Ok(json!({ "status": "refused", "reason": "target_tab_exists" }));
     }
     tabs.push(json!({ "id": target_tab_id, "title": "Terminal" }));
@@ -1052,7 +1064,12 @@ fn pty_move_leaf_to_new_tab(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Valu
         .unwrap_or_default();
     tabs_by_wt.insert(worktree_id.to_string(), Value::Array(tabs));
     session.insert("tabsByWorktree".to_string(), Value::Object(tabs_by_wt));
-    storage::write_profile_state_domain(ctx.app, "workspaceSession", &Value::Object(session), None)?;
+    storage::write_profile_state_domain(
+        ctx.app,
+        "workspaceSession",
+        &Value::Object(session),
+        None,
+    )?;
     Ok(json!({
         "status": "moved",
         "ptyId": pty_id,
@@ -1138,18 +1155,29 @@ fn pty_declare_pending_pane_serializer(
 ) -> Result<Value, String> {
     let pane_key = params
         .as_ref()
-        .and_then(|v| v.as_str().or_else(|| v.get("paneKey").and_then(Value::as_str)))
+        .and_then(|v| {
+            v.as_str()
+                .or_else(|| v.get("paneKey").and_then(Value::as_str))
+        })
         .unwrap_or_default();
     if let Ok(mut state) = host_state().lock() {
         return Ok(Value::from(declare_serializer_gen(&mut state, pane_key)?));
     }
-    Ok(Value::from(NEXT_FALLBACK_GEN.fetch_add(1, Ordering::Relaxed)))
+    Ok(Value::from(
+        NEXT_FALLBACK_GEN.fetch_add(1, Ordering::Relaxed),
+    ))
 }
 
 fn pty_settle_pane_serializer(_ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
     if let (Some(pane_key), Some(gen)) = (
-        params.as_ref().and_then(|v| v.get("paneKey")).and_then(Value::as_str),
-        params.as_ref().and_then(|v| v.get("gen")).and_then(Value::as_u64),
+        params
+            .as_ref()
+            .and_then(|v| v.get("paneKey"))
+            .and_then(Value::as_str),
+        params
+            .as_ref()
+            .and_then(|v| v.get("gen"))
+            .and_then(Value::as_u64),
     ) {
         if let Ok(mut state) = host_state().lock() {
             settle_serializer_gen(&mut state, pane_key, gen);
@@ -1220,7 +1248,11 @@ fn pty_management_kill_all(ctx: &Ctx<'_>, _params: Option<Value>) -> Result<Valu
         .unwrap_or_default();
     let initial_ids: Vec<String> = sessions
         .iter()
-        .filter_map(|s| s.get("sessionId").or_else(|| s.get("id")).and_then(Value::as_str))
+        .filter_map(|s| {
+            s.get("sessionId")
+                .or_else(|| s.get("id"))
+                .and_then(Value::as_str)
+        })
         .map(str::to_string)
         .collect();
     if initial_ids.is_empty() {
@@ -1228,7 +1260,13 @@ fn pty_management_kill_all(ctx: &Ctx<'_>, _params: Option<Value>) -> Result<Valu
     }
     let mut killed_ids = Vec::new();
     for id in &initial_ids {
-        if daemon_rpc(ctx, "kill", Some(json!({ "sessionId": id, "immediate": true }))).is_ok() {
+        if daemon_rpc(
+            ctx,
+            "kill",
+            Some(json!({ "sessionId": id, "immediate": true })),
+        )
+        .is_ok()
+        {
             killed_ids.push(id.clone());
         }
     }
@@ -1431,7 +1469,10 @@ pub const ROUTES: Routes = &[
         "pty.reportRendererSerializerReady",
         pty_report_renderer_serializer_ready,
     ),
-    ("pty.managementAsyncIoHealth", pty_management_async_io_health),
+    (
+        "pty.managementAsyncIoHealth",
+        pty_management_async_io_health,
+    ),
     ("pty.managementListSessions", pty_management_list_sessions),
     ("pty.managementKillAll", pty_management_kill_all),
     ("pty.managementKillOne", pty_management_kill_one),
@@ -1444,10 +1485,7 @@ pub const ROUTES: Routes = &[
         "pty.managementResetFolderAccess",
         pty_management_reset_folder_access,
     ),
-    (
-        "pty.managementSeveredDaemon",
-        pty_management_severed_daemon,
-    ),
+    ("pty.managementSeveredDaemon", pty_management_severed_daemon),
     (
         "pty.managementRestartSeveredDaemon",
         pty_management_restart_severed_daemon,

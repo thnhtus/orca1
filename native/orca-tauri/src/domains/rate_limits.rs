@@ -14,9 +14,10 @@ fn home_dir() -> PathBuf {
 pub(crate) fn compute_rate_limit_state() -> Value {
     let home = home_dir();
     let minimax_api_key =
-        os_keychain::has_secret("minimax-api-key", Some("minimax-api-key")).unwrap_or(false);
+        os_keychain::has_secret("minimax-api-key", Some("minimax-api-key.enc")).unwrap_or(false);
     let minimax_cookie =
-        os_keychain::has_secret("minimax-cookie", Some("minimax-cookie")).unwrap_or(false);
+        os_keychain::has_secret("minimax-session-cookie", Some("minimax-session-cookie.enc"))
+            .unwrap_or(false);
     let opencode_go = os_keychain::has_secret("opencode-go-api-key", Some("opencode-go-api-key"))
         .unwrap_or(false)
         || std::env::var_os("OPENCODE_API_KEY").is_some_and(|v| !v.is_empty());
@@ -34,16 +35,18 @@ pub(crate) fn compute_rate_limit_state() -> Value {
     let kimi_reading = crate::rate_limit_providers::kimi::fetch();
     let grok_reading = crate::rate_limit_providers::grok::fetch();
     let cursor_reading = crate::rate_limit_providers::cursor::fetch();
+    let minimax_reading = crate::rate_limit_providers::minimax::fetch(&json!(null));
+    let zcode_reading = crate::rate_limit_providers::zcode::fetch();
 
     json!({
         "claude": claude_reading,
         "codex": codex_reading,
         "opencodeGo": Value::Null,
         "kimi": kimi_reading,
-        "minimax": Value::Null,
+        "minimax": minimax_reading,
         "grok": grok_reading,
         "cursor": cursor_reading,
-        "zcode": Value::Null,
+        "zcode": zcode_reading,
         "muse": Value::Null,
         "minimaxCookieConfigured": minimax_cookie,
         "minimaxApiKeyConfigured": minimax_api_key,
