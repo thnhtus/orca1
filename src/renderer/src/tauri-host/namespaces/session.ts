@@ -1,3 +1,4 @@
+import type { PreloadApi } from '../../../../preload/api-types'
 import {
   LOCAL_EXECUTION_HOST_ID,
   normalizeExecutionHostId,
@@ -14,6 +15,8 @@ import type {
 } from '../../../../shared/workspace-session/workspace-session-state-types'
 import { hostCall } from '../host-call'
 import type { NamespaceRegistration } from '../namespace-registry'
+
+type SessionApi = PreloadApi['session']
 
 async function readSession(hostId?: ExecutionHostId): Promise<WorkspaceSessionState> {
   const normalized = normalizeExecutionHostId(hostId) ?? LOCAL_EXECUTION_HOST_ID
@@ -55,6 +58,33 @@ const registration: NamespaceRegistration = {
         hostId: normalizeExecutionHostId(hostId) ?? LOCAL_EXECUTION_HOST_ID
       })
     },
+    patchEntries: (
+      args: Parameters<NonNullable<SessionApi['patchEntries']>>[0],
+      hostId?: ExecutionHostId,
+      relays?: Parameters<NonNullable<SessionApi['patchEntries']>>[2]
+    ) =>
+      hostCall<Awaited<ReturnType<NonNullable<SessionApi['patchEntries']>>>>(
+        'session.patchEntries',
+        {
+          args,
+          hostId: normalizeExecutionHostId(hostId) ?? LOCAL_EXECUTION_HOST_ID,
+          relays
+        }
+      ),
+    desktopRelaysVersion: (): Promise<number> => hostCall<number>('session.desktopRelaysVersion'),
+    applyDesktopRelays: (args: Parameters<NonNullable<SessionApi['applyDesktopRelays']>>[0]) =>
+      hostCall<Awaited<ReturnType<NonNullable<SessionApi['applyDesktopRelays']>>>>(
+        'session.applyDesktopRelays',
+        args
+      ),
+    closeTerminalSurface: async (
+      args: Parameters<SessionApi['closeTerminalSurface']>[0]
+    ): Promise<void> => {
+      await hostCall<null>('session.closeTerminalSurface', args)
+    },
+    readTerminalScrollback: (
+      args: Parameters<SessionApi['readTerminalScrollback']>[0]
+    ): Promise<string | null> => hostCall<string | null>('session.readTerminalScrollback', args),
     // The Rust host commits profile-state SQLite transactions synchronously, so flush is durable.
     flush: async (): Promise<void> => {}
   },

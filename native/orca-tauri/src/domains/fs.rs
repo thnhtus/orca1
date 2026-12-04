@@ -2,6 +2,7 @@ use super::api::{to_host_value, Ctx, Routes};
 use crate::storage;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::path::{Component, Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
@@ -936,11 +937,459 @@ fn fs_search(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
     to_host_value(result)
 }
 
+const LOCAL_LOG_TAIL_CHUNK_BYTES: u64 = 65_536;
+
+fn decode_base64(input: &str) -> Result<Vec<u8>, String> {
+    fn val(b: u8) -> Option<u8> {
+        match b {
+            b'A'..=b'Z' => Some(b - b'A'),
+            b'a'..=b'z' => Some(b - b'a' + 26),
+            b'0'..=b'9' => Some(b - b'0' + 52),
+            b'+' => Some(62),
+            b'/' => Some(63),
+            _ => None,
+        }
+    }
+    let clean: Vec<u8> = input
+        .bytes()
+        .filter(|b| !b.is_ascii_whitespace())
+        .collect();
+    if !clean.len().is_multiple_of(4) {
+        return Err("invalid base64 length".to_string());
+    }
+    let mut out = Vec::with_capacity((clean.len() / 4) * 3);
+    let (quads, _) = clean.as_chunks::<4>();
+    for quad in quads {
+        let a = val(quad[0]).ok_or_else(|| "invalid base64 char".to_string())?;
+        let b = val(quad[1]).ok_or_else(|| "invalid base64 char".to_string())?;
+        let c = if quad[2] == b'=' {
+            None
+        } else {
+            Some(val(quad[2]).ok_or_else(|| "invalid base64 char".to_string())?)
+        };
+        let d = if quad[3] == b'=' {
+            None
+        } else {
+            Some(val(quad[3]).ok_or_else(|| "invalid base64 char".to_string())?)
+        };
+        out.push((a << 2) | (b >> 4));
+        if let Some(c_val) = c {
+            out.push((b << 4) | (c_val >> 2));
+            if let Some(d_val) = d {
+                out.push((c_val << 6) | d_val);
+            }
+        } else if d.is_some() {
+            return Err("invalid base64 padding".to_string());
+        }
+    }
+    Ok(out)
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    let mut out = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        out.push_str(&format!("{byte:02x}"));
+    }
+    out
+}
+
+pub(crate) fn write_file_bytes_inner(
+    resolved: &Path,
+    bytes: &[u8],
+    expected_sha256: Option<&str>,
+    allow_missing: bool,
+) -> Result<Value, String> {
+    let target = match std::fs::canonicalize(resolved) {
+        Ok(canonical) => canonical,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => resolved.to_path_buf(),
+        Err(error) => return Err(format!("stat {}: {error}", resolved.display())),
+    };
+
+    let existing_meta = match std::fs::metadata(&target) {
+        Ok(meta) => {
+            if !meta.is_file() {
+                return Err("target path is not a regular file".to_string());
+            }
+            Some(meta)
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(format!("stat {}: {error}", target.display())),
+    };
+
+    if let Some(expected) = expected_sha256 {
+        match existing_meta.as_ref() {
+            None if !allow_missing => {
+                return Ok(serde_json::json!({ "ok": false, "diskConflict": "missing" }));
+            }
+            Some(_) => {
+                let current_bytes = std::fs::read(&target)
+                    .map_err(|error| format!("read {}: {error}", target.display()))?;
+                if sha256_hex(&current_bytes) != expected {
+                    return Ok(serde_json::json!({ "ok": false, "diskConflict": "changed" }));
+                }
+            }
+            None => {}
+        }
+    }
+
+    let Some(parent) = target.parent() else {
+        return Err("writeFileBytes target has no parent directory".to_string());
+    };
+    std::fs::create_dir_all(parent)
+        .map_err(|error| format!("create parent dir {}: {error}", parent.display()))?;
+
+    let base_name = target
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("file");
+    let nonce = storage::random_uuid_v4().unwrap_or_else(|_| storage::now_millis().to_string());
+    let temp = parent.join(format!(".{base_name}.orca-save-{nonce}"));
+
+    if let Err(error) = std::fs::write(&temp, bytes) {
+        let _ = std::fs::remove_file(&temp);
+        return Err(format!("write temp {}: {error}", temp.display()));
+    }
+
+    #[cfg(unix)]
+    if let Some(meta) = existing_meta.as_ref() {
+        let _ = std::fs::set_permissions(&temp, meta.permissions());
+    }
+
+    if let Err(error) = std::fs::rename(&temp, &target) {
+        let _ = std::fs::remove_file(&temp);
+        return Err(format!(
+            "rename {} -> {}: {error}",
+            temp.display(),
+            target.display()
+        ));
+    }
+
+    Ok(serde_json::json!({ "ok": true }))
+}
+
+fn fs_write_file_bytes(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let params = params.ok_or_else(|| "fs.writeFileBytes requires params".to_string())?;
+    reject_remote_connection(&params)?;
+    let file_path = params
+        .get("filePath")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "fs.writeFileBytes requires filePath".to_string())?;
+    let bytes = if let Some(b64) = params.get("contentBase64").and_then(Value::as_str) {
+        decode_base64(b64)?
+    } else if let Some(arr) = params.get("bytes").and_then(Value::as_array) {
+        arr.iter()
+            .map(|v| {
+                v.as_u64()
+                    .and_then(|n| u8::try_from(n).ok())
+                    .ok_or_else(|| "invalid byte entry in fs.writeFileBytes".to_string())
+            })
+            .collect::<Result<Vec<u8>, _>>()?
+    } else {
+        return Err("fs.writeFileBytes requires contentBase64".to_string());
+    };
+    let expected_sha256 = params
+        .pointer("/diskPrecondition/expectedSha256")
+        .and_then(Value::as_str);
+    let allow_missing = params
+        .pointer("/diskPrecondition/allowMissing")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let (resolved, _) = authorize_path(ctx.app, file_path)?;
+    write_file_bytes_inner(&resolved, &bytes, expected_sha256, allow_missing)
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct MarkdownDocument {
+    file_path: String,
+    relative_path: String,
+    basename: String,
+    name: String,
+}
+
+fn is_markdown_extension(path: &Path) -> bool {
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .map(str::to_ascii_lowercase)
+        .is_some_and(|ext| matches!(ext.as_str(), "md" | "mdx" | "markdown"))
+}
+
+fn markdown_doc_from_rel(root: &Path, rel: &str) -> MarkdownDocument {
+    let normalized_rel = rel.trim_start_matches("./").replace('\\', "/");
+    let full = root.join(&normalized_rel);
+    let basename = Path::new(&normalized_rel)
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or(&normalized_rel)
+        .to_string();
+    let name = Path::new(&basename)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or(&basename)
+        .to_string();
+    MarkdownDocument {
+        file_path: full.to_string_lossy().into_owned(),
+        relative_path: normalized_rel,
+        basename,
+        name,
+    }
+}
+
+fn walk_markdown_files(root: &Path, dir: &Path, out: &mut Vec<MarkdownDocument>) {
+    if out.len() >= HARD_LIST_FILES_MAX {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if out.len() >= HARD_LIST_FILES_MAX {
+            return;
+        }
+        let Ok(ft) = entry.file_type() else {
+            continue;
+        };
+        if ft.is_symlink() {
+            continue;
+        }
+        let name = entry.file_name();
+        let name_str = name.to_string_lossy();
+        if name_str == "node_modules" || (name_str.starts_with('.') && name_str != ".github") {
+            continue;
+        }
+        let path = entry.path();
+        if ft.is_dir() {
+            walk_markdown_files(root, &path, out);
+        } else if ft.is_file() && is_markdown_extension(&path) {
+            if let Ok(rel_path) = path.strip_prefix(root) {
+                let rel = rel_path.to_string_lossy().replace('\\', "/");
+                out.push(markdown_doc_from_rel(root, &rel));
+            }
+        }
+    }
+}
+
+pub(crate) fn list_markdown_documents_inner(root: &Path) -> Vec<MarkdownDocument> {
+    let mut cmd = std::process::Command::new("rg");
+    cmd.current_dir(root).args([
+        "--files",
+        "--hidden",
+        "--no-ignore",
+        "--no-config",
+        "--null",
+        "--path-separator",
+        "/",
+        "--glob",
+        "*.{[mM][dD],[mM][dD][xX],[mM][aA][rR][kK][dD][oO][wW][nN]}",
+        "--glob",
+        "!**/.*/",
+        "--glob",
+        "**/.github/",
+        "--glob",
+        "!**/node_modules/",
+        ".",
+    ]);
+    let mut docs = if let Ok(output) = cmd.output() {
+        let code = output.status.code().unwrap_or(2);
+        if code == 0 || code == 1 {
+            output
+                .stdout
+                .split(|&b| b == 0)
+                .filter(|slice| !slice.is_empty())
+                .map(|slice| {
+                    let rel = String::from_utf8_lossy(slice);
+                    markdown_doc_from_rel(root, &rel)
+                })
+                .take(HARD_LIST_FILES_MAX)
+                .collect()
+        } else {
+            let mut fallback = Vec::new();
+            walk_markdown_files(root, root, &mut fallback);
+            fallback
+        }
+    } else {
+        let mut fallback = Vec::new();
+        walk_markdown_files(root, root, &mut fallback);
+        fallback
+    };
+    docs.sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
+    docs
+}
+
+fn fs_list_markdown_documents(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let params = params.ok_or_else(|| "fs.listMarkdownDocuments requires params".to_string())?;
+    reject_remote_connection(&params)?;
+    let root_path = params
+        .get("rootPath")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "fs.listMarkdownDocuments requires rootPath".to_string())?;
+    let (resolved, _) = authorize_path(ctx.app, root_path)?;
+    to_host_value(list_markdown_documents_inner(&resolved))
+}
+
+pub(crate) fn find_symlink_below_root_inner(
+    root: &Path,
+    target: &Path,
+    first_only: bool,
+) -> Result<Option<String>, String> {
+    let norm_root = normalize_lexical(root);
+    let norm_target = normalize_lexical(target);
+    let Ok(rel) = norm_target.strip_prefix(&norm_root) else {
+        return Ok(None);
+    };
+    if rel.as_os_str().is_empty() {
+        return Ok(None);
+    }
+    let mut current = norm_root;
+    let mut found: Option<String> = None;
+    for comp in rel.components() {
+        current.push(comp.as_os_str());
+        let meta = std::fs::symlink_metadata(&current)
+            .map_err(|error| format!("lstat {}: {error}", current.display()))?;
+        if meta.file_type().is_symlink() {
+            found = Some(current.to_string_lossy().into_owned());
+            if first_only {
+                return Ok(found);
+            }
+        }
+    }
+    Ok(found)
+}
+
+fn fs_find_symlink_below_root(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let params = params.ok_or_else(|| "fs.findSymlinkBelowRoot requires params".to_string())?;
+    let root_path = params
+        .get("rootPath")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "fs.findSymlinkBelowRoot requires rootPath".to_string())?;
+    let target_path = params
+        .get("path")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "fs.findSymlinkBelowRoot requires path".to_string())?;
+    let first_only = params.get("which").and_then(Value::as_str) == Some("first");
+    // Authorize against roots using lexical root check matching Electron (lstats walk without reading target).
+    let (resolved_root, _) = authorize_path(ctx.app, root_path)?;
+    let root_input = Path::new(root_path);
+    let target_input = Path::new(target_path);
+    let result = if target_input.starts_with(root_input) {
+        find_symlink_below_root_inner(root_input, target_input, first_only)?
+    } else {
+        find_symlink_below_root_inner(&resolved_root, target_input, first_only)?
+    };
+    to_host_value(result)
+}
+
+fn log_file_identity(meta: &std::fs::Metadata) -> String {
+    let created_ms = meta
+        .created()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs_f64() * 1000.0)
+        .unwrap_or(0.0);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        format!("{}:{}:{}", meta.dev(), meta.ino(), created_ms)
+    }
+    #[cfg(not(unix))]
+    {
+        format!("0:0:{created_ms}")
+    }
+}
+
+pub(crate) fn read_local_log_tail_inner(
+    resolved: &Path,
+    from_byte_offset: u64,
+    expected_identity: Option<&str>,
+) -> Result<Value, String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut file = std::fs::File::open(resolved)
+        .map_err(|error| format!("ENOENT: no such file or directory: {error}"))?;
+    let initial_stats = file
+        .metadata()
+        .map_err(|error| format!("stat {}: {error}", resolved.display()))?;
+    if !initial_stats.is_file() {
+        return Err("Local log tail target is not a file".to_string());
+    }
+    let file_identity = log_file_identity(&initial_stats);
+    let initial_size = initial_stats.len();
+    if from_byte_offset > initial_size
+        || expected_identity.is_some_and(|expected| expected != file_identity)
+    {
+        return Ok(serde_json::json!({
+            "contentBase64": "",
+            "nextByteOffset": 0,
+            "fileSize": initial_size,
+            "fileIdentity": file_identity,
+            "hasMore": initial_size > 0,
+            "reset": true,
+        }));
+    }
+
+    let to_read = LOCAL_LOG_TAIL_CHUNK_BYTES.min(initial_size - from_byte_offset) as usize;
+    let mut buf = vec![0u8; to_read];
+    if to_read > 0 {
+        file.seek(SeekFrom::Start(from_byte_offset))
+            .map_err(|error| format!("seek {}: {error}", resolved.display()))?;
+    }
+    let bytes_read = if to_read > 0 {
+        file.read(&mut buf)
+            .map_err(|error| format!("read {}: {error}", resolved.display()))?
+    } else {
+        0
+    };
+    buf.truncate(bytes_read);
+    let next_byte_offset = from_byte_offset.saturating_add(bytes_read as u64);
+    let final_stats = file
+        .metadata()
+        .map_err(|error| format!("stat {}: {error}", resolved.display()))?;
+    let final_size = final_stats.len();
+    if next_byte_offset > final_size {
+        return Ok(serde_json::json!({
+            "contentBase64": "",
+            "nextByteOffset": 0,
+            "fileSize": final_size,
+            "fileIdentity": file_identity,
+            "hasMore": final_size > 0,
+            "reset": true,
+        }));
+    }
+    Ok(serde_json::json!({
+        "contentBase64": encode_base64(&buf),
+        "nextByteOffset": next_byte_offset,
+        "fileSize": final_size,
+        "fileIdentity": file_identity,
+        "hasMore": next_byte_offset < final_size,
+        "reset": false,
+    }))
+}
+
+fn fs_read_local_log_tail(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let params = params.ok_or_else(|| "fs.readLocalLogTail requires params".to_string())?;
+    let file_path = params
+        .get("filePath")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "fs.readLocalLogTail requires filePath".to_string())?;
+    let from_byte_offset = params
+        .get("fromByteOffset")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| "Invalid local log tail byte offset".to_string())?;
+    let expected_identity = params.get("expectedIdentity").and_then(Value::as_str);
+    let (resolved, _) = authorize_path(ctx.app, file_path)?;
+    read_local_log_tail_inner(&resolved, from_byte_offset, expected_identity)
+}
+
+fn fs_cancel_request(_ctx: &Ctx<'_>, _params: Option<Value>) -> Result<Value, String> {
+    Ok(Value::Null)
+}
+
 pub const ROUTES: Routes = &[
     ("fs.readDir", fs_read_dir),
     ("fs.readFile", fs_read_file),
     ("fs.readFileChunk", fs_read_file_chunk),
     ("fs.writeFile", fs_write_file),
+    ("fs.writeFileBytes", fs_write_file_bytes),
     ("fs.createFile", fs_create_file),
     ("fs.createDir", fs_create_dir),
     ("fs.rename", fs_rename),
@@ -950,6 +1399,11 @@ pub const ROUTES: Routes = &[
     ("fs.pathExists", fs_path_exists),
     ("fs.pathsExist", fs_paths_exist),
     ("fs.listFiles", fs_list_files),
+    ("fs.listMarkdownDocuments", fs_list_markdown_documents),
+    ("fs.findSymlinkBelowRoot", fs_find_symlink_below_root),
+    ("fs.readLocalLogTail", fs_read_local_log_tail),
+    ("fs.cancelListFiles", fs_cancel_request),
+    ("fs.cancelSearch", fs_cancel_request),
     ("fs.search", fs_search),
 ];
 
@@ -1010,5 +1464,88 @@ mod tests {
 
         let hits = find_line_matches("const foo = foobar + FOO", "foo", false, true);
         assert_eq!(hits, vec![(7, 3), (22, 3)]);
+    }
+
+    #[test]
+    fn write_file_bytes_checks_sha256_and_writes_atomically() {
+        let base = std::env::temp_dir().join("orca-fs-write-bytes-test");
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let target = base.join("sample.bin");
+
+        let missing_err = write_file_bytes_inner(&target, &[1, 2, 3], Some("deadbeef"), false)
+            .expect("should report diskConflict rather than err");
+        assert_eq!(missing_err["ok"], false);
+        assert_eq!(missing_err["diskConflict"], "missing");
+
+        let initial_bytes = b"hello bytes";
+        let ok_res = write_file_bytes_inner(&target, initial_bytes, Some("deadbeef"), true)
+            .expect("allowMissing writes new file");
+        assert_eq!(ok_res["ok"], true);
+        assert_eq!(std::fs::read(&target).unwrap(), initial_bytes);
+
+        let initial_hash = sha256_hex(initial_bytes);
+        let stale_res =
+            write_file_bytes_inner(&target, b"next", Some("wronghash"), false).unwrap();
+        assert_eq!(stale_res["ok"], false);
+        assert_eq!(stale_res["diskConflict"], "changed");
+
+        let replace_res =
+            write_file_bytes_inner(&target, b"updated", Some(&initial_hash), false).unwrap();
+        assert_eq!(replace_res["ok"], true);
+        assert_eq!(std::fs::read(&target).unwrap(), b"updated");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn lists_markdown_documents_and_reads_log_tail() {
+        let base = std::env::temp_dir().join("orca-fs-md-tail-test");
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join(".github")).unwrap();
+        std::fs::create_dir_all(base.join("node_modules/pkg")).unwrap();
+        std::fs::write(base.join("README.md"), "# hi").unwrap();
+        std::fs::write(base.join(".github/NOTES.mdx"), "# notes").unwrap();
+        std::fs::write(base.join("node_modules/pkg/ignore.md"), "skip").unwrap();
+        std::fs::write(base.join("src.txt"), "text").unwrap();
+
+        let docs = list_markdown_documents_inner(&base);
+        let rels: Vec<&str> = docs.iter().map(|d| d.relative_path.as_str()).collect();
+        assert_eq!(rels, vec![".github/NOTES.mdx", "README.md"]);
+
+        let log_path = base.join("agent.log");
+        std::fs::write(&log_path, b"first\nsecond\n").unwrap();
+        let first = read_local_log_tail_inner(&log_path, 0, None).unwrap();
+        assert_eq!(first["reset"], false);
+        assert_eq!(first["nextByteOffset"], 13);
+        let id = first["fileIdentity"].as_str().unwrap().to_string();
+        let tail = read_local_log_tail_inner(&log_path, 6, Some(&id)).unwrap();
+        assert_eq!(tail["reset"], false);
+        assert_eq!(decode_base64(tail["contentBase64"].as_str().unwrap()).unwrap(), b"second\n");
+
+        let mismatched = read_local_log_tail_inner(&log_path, 6, Some("0:0:999")).unwrap();
+        assert_eq!(mismatched["reset"], true);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn finds_first_or_deepest_symlink_below_root() {
+        use std::os::unix::fs::symlink;
+        let base = std::env::temp_dir().join("orca-fs-find-symlink-test");
+        let root = base.join("root");
+        let real_dir = base.join("real");
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(real_dir.join("sub")).unwrap();
+        std::fs::write(real_dir.join("sub/file.txt"), "hi").unwrap();
+        let linked = root.join("linked");
+        symlink(&real_dir, &linked).unwrap();
+
+        let target = linked.join("sub/file.txt");
+        let first = find_symlink_below_root_inner(&root, &target, true).unwrap();
+        assert_eq!(first, Some(linked.to_string_lossy().into_owned()));
+        let outside = find_symlink_below_root_inner(&root, &base, true).unwrap();
+        assert_eq!(outside, None);
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

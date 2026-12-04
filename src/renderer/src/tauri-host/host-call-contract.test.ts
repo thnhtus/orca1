@@ -53,6 +53,34 @@ function rendererNamespaces(): Map<string, string[]> {
   return namespaces
 }
 
+const apiTypesPath = join(repoRoot, 'src/preload/api-types.ts')
+
+function preloadApiKeys(): Set<string> {
+  const source = readFile(apiTypesPath)
+  const start = source.indexOf('export type PreloadApi = {')
+  const end = source.indexOf('\n}', start)
+  const block = source.slice(start + 'export type PreloadApi = {'.length, end)
+  const keys = new Set<string>()
+  let depth = 0
+  for (const line of block.split('\n')) {
+    const trimmed = line.trim()
+    if (
+      depth === 0 &&
+      trimmed &&
+      !trimmed.startsWith('//') &&
+      !trimmed.startsWith('/*') &&
+      !trimmed.startsWith('*')
+    ) {
+      const match = /^([a-zA-Z0-9_]+)\??\s*:/.exec(trimmed)
+      if (match) {
+        keys.add(match[1])
+      }
+    }
+    depth += (line.match(/\{/g)?.length ?? 0) - (line.match(/\}/g)?.length ?? 0)
+  }
+  return keys
+}
+
 describe('tauri host_call contract', () => {
   it('calls only methods the Rust host registers', () => {
     const routes = rustRouteMethods()
@@ -68,5 +96,12 @@ describe('tauri host_call contract', () => {
       .map((method) => method.split('.')[0])
       .filter((prefix) => !namespaces.has(prefix))
     expect([...new Set(orphans)]).toEqual([])
+  })
+
+  it('registers only valid top-level PreloadApi namespace keys', () => {
+    const validKeys = preloadApiKeys()
+    expect(validKeys.size).toBeGreaterThan(0)
+    const unknown = [...rendererNamespaces().keys()].filter((ns) => !validKeys.has(ns))
+    expect(unknown).toEqual([])
   })
 })

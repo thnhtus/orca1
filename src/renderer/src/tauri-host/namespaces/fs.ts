@@ -1,4 +1,5 @@
 import type { PreloadApi } from '../../../../preload/api-types'
+import type { LocalLogTailReadResult } from '../../../../shared/file-content/local-log-tail-types'
 import type { RuntimeFileReadChunkResult } from '../../../../shared/file-content/runtime-file-read'
 import type { SearchResult } from '../../../../shared/file-search/code-search-types'
 import {
@@ -6,6 +7,7 @@ import {
   type PathExistenceResult
 } from '../../../../shared/file-access/path-existence-batch'
 import type { DirEntry } from '../../../../shared/file-listing/directory-entry'
+import type { MarkdownDocument } from '../../../../shared/file-listing/file-document'
 import { sortDirEntries } from '../../../../shared/file-listing/file-name-sort'
 import {
   compareDiskWritePrecondition,
@@ -19,6 +21,15 @@ import type { NamespaceRegistration } from '../namespace-registry'
 type FsApi = PreloadApi['fs']
 type ReadFileResult = Awaited<ReturnType<FsApi['readFile']>>
 type StatResult = Awaited<ReturnType<FsApi['stat']>>
+
+function uint8ArrayToBase64(bytes: Uint8Array): string {
+  let binary = ''
+  const chunkSize = 0x8000
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize))
+  }
+  return btoa(binary)
+}
 
 async function writeFileWithPrecondition(
   args: Parameters<FsApi['writeFile']>[0]
@@ -64,6 +75,36 @@ const registration: NamespaceRegistration = {
       hostCall<RuntimeFileReadChunkResult>('fs.readFileChunk', args),
     writeFile: (args: Parameters<FsApi['writeFile']>[0]): Promise<FileWriteResult> =>
       writeFileWithPrecondition(args),
+    writeFileBytes: (
+      args: Parameters<NonNullable<FsApi['writeFileBytes']>>[0]
+    ): Promise<FileWriteResult> => {
+      if (!(args.bytes instanceof Uint8Array)) {
+        return Promise.reject(new Error('Missing file content'))
+      }
+      return hostCall<FileWriteResult>('fs.writeFileBytes', {
+        filePath: args.filePath,
+        contentBase64: uint8ArrayToBase64(args.bytes),
+        connectionId: args.connectionId,
+        diskPrecondition: args.diskPrecondition
+      })
+    },
+    readLocalLogTail: (
+      args: Parameters<FsApi['readLocalLogTail']>[0]
+    ): Promise<LocalLogTailReadResult> =>
+      hostCall<LocalLogTailReadResult>('fs.readLocalLogTail', args),
+    listMarkdownDocuments: (
+      args: Parameters<FsApi['listMarkdownDocuments']>[0]
+    ): Promise<MarkdownDocument[]> =>
+      hostCall<MarkdownDocument[]>('fs.listMarkdownDocuments', args),
+    findSymlinkBelowRoot: (
+      args: Parameters<FsApi['findSymlinkBelowRoot']>[0]
+    ): Promise<string | null> => hostCall<string | null>('fs.findSymlinkBelowRoot', args),
+    cancelListFiles: async (args: Parameters<FsApi['cancelListFiles']>[0]): Promise<void> => {
+      await hostCall<null>('fs.cancelListFiles', args)
+    },
+    cancelSearch: async (args: Parameters<FsApi['cancelSearch']>[0]): Promise<void> => {
+      await hostCall<null>('fs.cancelSearch', args)
+    },
     createFile: async (args: Parameters<FsApi['createFile']>[0]): Promise<void> => {
       await hostCall<null>('fs.createFile', args)
     },

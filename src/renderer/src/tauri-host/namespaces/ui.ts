@@ -21,6 +21,8 @@ import type { NamespaceRegistration } from '../namespace-registry'
 
 type UiState = PersistedState['ui']
 
+let currentZoomLevel = 0
+
 /** The host stores the raw `ui` row; defaults and normalizers stay in shared TS for parity. */
 async function readStoredUi(): Promise<UiState> {
   const stored = await hostCall<Partial<UiState>>('ui.get')
@@ -119,6 +121,29 @@ const registration: NamespaceRegistration = {
     },
     writeTerminalClipboardText: async (text: string): Promise<void> => {
       await hostCall<null>('ui.writeClipboardText', { text })
+    },
+    writeSecretClipboardText: (text: string): Promise<{ clearsLater: boolean }> =>
+      hostCall<{ clearsLater: boolean }>('ui.writeSecretClipboardText', { text }),
+    requestClose: (): void => {
+      void hostCall<null>('ui.requestClose')
+    },
+    onWindowCloseRequested: (listener: (data: { isQuitting: boolean }) => void) =>
+      hostSubscribe('ui:windowCloseRequested', listener),
+    confirmWindowClose: (): void => {
+      void hostCall<null>('ui.confirmWindowClose')
+    },
+    cancelWindowClose: (): void => {
+      void hostCall<null>('ui.cancelWindowClose')
+    },
+    notifyWindowRevealed: (): void => {
+      void hostCall<null>('ui.notifyWindowRevealed')
+    },
+    getZoomLevel: (): number => currentZoomLevel,
+    setZoomLevel: (level: number): void => {
+      if (Number.isFinite(level)) {
+        currentZoomLevel = Math.max(-5, Math.min(5, level))
+        void hostCall<null>('ui.setZoomLevel', { level: currentZoomLevel })
+      }
     },
     onMaximizeChanged: (listener: (maximized: boolean) => void) =>
       hostSubscribe('ui:maximizeChanged', listener),

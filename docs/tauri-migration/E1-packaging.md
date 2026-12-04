@@ -1,4 +1,4 @@
-# E1 — Packaging, signing, notarization & updater (TODO — 0%)
+# E1 — Packaging, signing, notarization & updater (ĐANG LÀM — `updater` 13/13 IPC đã nối)
 
 Mục tiêu: xây dựng pipeline đóng gói, ký số và tự động cập nhật thuần Tauri cho macOS, Windows và Linux trên toàn bộ kênh phát hành (`hourly`/`daily`/`dev`/`release`), thay thế hoàn toàn `electron-builder`, `@electron/osx-sign` và `electron-updater`.
 
@@ -24,7 +24,8 @@ Mục tiêu: xây dựng pipeline đóng gói, ký số và tự động cập n
 
 - [ ] Cấu hình `tauri-plugin-updater` với cặp khóa ký manifest (public key nhúng trong `tauri.conf.json`, private key lưu trên CI secrets).
 - [ ] Thiết kế kênh phát hành (stable / daily / hourly / dev) và định dạng `latest.json` trên R2 mirror (cập nhật `release-mirror-r2.yml` và `homebrew-bump.yml`).
-- [ ] Port 13 members của namespace `updater`: kiểm tra bản mới, tải nền có tiến trình, cài khi thoát hoặc khởi động lại ngay, xử lý lỗi mạng/sai chữ ký, và rollback nếu bản mới crash lúc boot.
+- [x] Nối toàn bộ 13 members của namespace `updater` (`domains/updater.rs` + `namespaces/updater.ts`: `getVersion`, `getStatus`, `check`, `download`, `quitAndInstall`, `dismiss*`/`snooze*`, Linux install recovery, `listBuilds`, `onStatus`, `onClearDismissal`).
+- [ ] Nối engine tải/ký thực tế qua `tauri-plugin-updater` và xử lý rollback nếu bản mới crash lúc boot.
 
 ### E1.4 — Ma trận kiểm thử cài đặt & cập nhật (TODO)
 

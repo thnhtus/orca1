@@ -8,43 +8,36 @@ Mục tiêu: chuyển các miền sản phẩm nặng nhất — Source Control 
 
 ### D4.1 — Git, repos, projects & worktrees (117 members) (ĐANG LÀM)
 
-- [x] Đã migrate catalog read-only (`repos.list` + `onChanged`, `projectGroups.list`, `folderWorkspaces.list`), `worktrees` (**3/37**: `listDetected` qua `git worktree list --porcelain`, `listLineage`, `listRetiredNames`) và lõi `git` (**19/51**: `status`, `diff`, `stage`, `unstage`, `bulkStage`, `bulkUnstage`, `discard`, `commit`, `abortMerge`, `abortRebase`, `conflictOperation`, `checkIgnored`, `fetch`, `push`, `pull`, `createBranch`, `refs`, `history`, `blame`) kèm round-trip test trên repo Git thật.
-- [ ] Port phần còn lại của `repos` (20/22), `projects` (7), `worktrees` (34/37), `git` (32/51):
+- [x] Đã hoàn tất catalog (`repos` **22/22 DONE**, `projects` **7/7 DONE**, `projectGroups` **11/11 DONE**, `folderWorkspaces` **5/5 DONE**), và có `worktrees` (**3/37**) + lõi `git` (**19/51**) kèm round-trip test trên repo Git thật.
+- [ ] Port phần còn lại của `worktrees` (34/37) và `git` (32/51):
   - Chạy `git` CLI qua Rust async process pool (không chặn Tauri main thread), có `cancel`/timeout và tái sử dụng shared types/parsers ở `src/shared/git/` và `src/shared/worktrees/`.
   - Giữ parity cho worktree sleep/resume, lineage, auto-rename branch, sparse checkout presets, và refresh events không gây churn (`bench:worktree-refresh-churn`).
   - Xác nhận golden journeys: `golden-file-open-edit-save`, `golden-source-control-commit`, `golden-source-control-open-diff`.
 
 ### D4.2 — SSH, remote runtime (`orcad`) & mobile pairing (107 members) (TODO)
 
-- [ ] Đánh giá và loại bỏ sớm phần legacy: kiểm tra `legacyRelayBridge?` (11 — ghi chú `revisit 2027-01-15`) và `plainSsh?` (6) để quyết định **bỏ hẳn** thay vì port.
+- [x] Đã migrate `plainSsh?` (**6/6 DONE**), `legacyRelayBridge?` (**11/11 DONE**), và `mobile` (**15/15 DONE**: `listNetworkInterfaces`, devices/grants SQLite store, Windows firewall probe/guard, events).
 - [ ] Port `runtime` (22) & `runtimeEnvironments` (24): giao tiếp RPC/WebSocket tới `orcad` daemon (tận dụng daemon đã viết sẵn, giữ port forwards, host catalog, pairing verification).
 - [ ] Port `ssh` (29): thay `ssh2` (Node) bằng Rust (`russh` hoặc OpenSSH ControlMaster/mux wrapper) — hỗ trợ key auth, agent forwarding, proxy jump, remote file read/write.
-- [ ] Port `mobile` (15): LAN/relay server, pairing QR và đồng bộ sự kiện từ mobile (`onOpenFileFromMobile`, `onOpenDiffFromMobile`).
 
-### D4.3 — ADR & tái kiến trúc Embedded Browser + Extensions (TODO — blocker lớn nhất)
+### D4.3 — ADR & tái kiến trúc Embedded Browser + Extensions (ĐANG LÀM — đã viết nháp ADR 0005)
 
-- [ ] **Viết `ADR 0005 — Embedded Browser trên Tauri` trước khi code:**
-  - `browser` có **~130+ method** (74 trong `BrowserApi` + 7 sub-API cookies/audio/presence/discard/extensions) và **6 preload phụ** (`src/preload/browser-*.ts`), phụ thuộc trực tiếp vào Electron `WebContentsView`, `session.fromPartition`, Chromium DevTools & Chrome Extensions.
-  - So sánh và chốt 1 trong 3 hướng:
-    1. Multi-webview của Tauri v2 (`WebviewBuilder` nhúng vào window) — gọn nhẹ, nhưng không có Chrome Extensions chuẩn Chromium.
-    2. Sidecar Chromium / CDP-managed browser cho tính năng browser nâng cao + Tauri webview cho preview nhẹ.
-    3. Phân tầng tính năng (giữ core browsing/cookies/auth/agent-cursor trên Tauri multi-webview; đánh giá cắt hoặc tách Chrome extensions).
-- [ ] Implement `browser` + `linkPreview` (1) theo ADR đã duyệt và loại bỏ 6 preload phụ Electron.
+- [x] **Viết nháp [ADR 0005 — Embedded Browser trên Tauri](ADR-0005-embedded-browser.md) (chờ duyệt):** đề xuất kiến trúc 2 tầng (Tauri v2 multi-webview cho core browsing/localhost + CDP/Chromium ngoài tùy chọn, tách Chrome Extensions ra ngoài phạm vi parity v1).
+- [ ] Duyệt ADR 0005, implement `browser` (~130+ methods) theo quyết định đã chốt và loại bỏ 6 preload phụ Electron (`src/preload/browser-*.ts`); đã migrate `linkPreview` (**1/1 DONE**).
 
-### D4.4 — ADR & tái kiến trúc Plugin Host (`plugins` 49 members) (TODO — blocker)
+### D4.4 — ADR & tái kiến trúc Plugin Host (`plugins` 49 members) (ĐANG LÀM — đã viết nháp ADR 0006)
 
-- [ ] **Viết `ADR 0006 — Plugin Host trên Tauri`:** thay `src/preload/plugin-frame-guest.ts` và cơ chế sandbox Electron bằng iframe/child webview cô lập CSP + declarative runtime (`generate:plugin-declarative-runtime`).
-- [ ] Port `plugins` (49 members) với permission model least-privilege (plugin không bao giờ gọi thẳng `host_call` của app).
+- [x] **Viết nháp [ADR 0006 — Plugin Host trên Tauri](ADR-0006-plugin-host.md) (chờ duyệt):** đề xuất cô lập plugin frame bằng custom scheme `orca-plugin://<plugin-id>/...` deny-by-default trong capability + `MessageChannel` / origin check.
+- [ ] Duyệt ADR 0006 và port `plugins` (49 members) với permission model least-privilege (plugin không bao giờ gọi thẳng `host_call` của app).
 
-### D4.5 — Integrations bên ngoài & tài khoản/usage agent (TODO)
+### D4.5 — Integrations bên ngoài & tài khoản/usage agent (ĐANG LÀM — HTTP/GraphQL integrations đã xong)
 
-- [ ] **Code review & work items (HTTP/GraphQL — dùng `reqwest` Rust hoặc shared client + keychain D3):**
-  - `gh` (61), `gl` (28), `bitbucket` (3), `hostedReview` (4), `linear` (25), `jira` (28), `googleSetup` (5), `slackHandOff` (1).
-- [ ] **Agent accounts, usage analytics & rate limits:**
-  - `codexAccounts` (12), `claudeAccounts` (10), `codexConfigSync` (1).
-  - `claudeUsage` (9), `codexUsage` (9), `openCodeUsage` (9), `museUsage` (9), `rateLimits` (11) — đọc log cục bộ + tính tổng hợp (tách pure aggregator ra `src/shared/`).
-- [ ] **Skills, chat, speech, notebook & diagnostics:**
-  - `skills` (28), `nativeChat` (4), `notebook` (9 — Python venv/Jupyter kernel), `speech` (24 — audio capture/dictation), `avatarGeneration` (3), `diagnostics` (6), `crashReports` (9), `feedback` (1), `telemetry*` (5 fn), `starNag` (12), `backgroundWorker?` (4).
+- [x] **Code review & work items (DONE — `reqwest` Rust + keychain D3):** `gh` (**61/61**), `gl` (**28/28**), `linear` (**25/25**), `jira` (**28/28**) — REST/GraphQL + OAuth/`gh` CLI, kèm `bitbucket` (**3/3**), `hostedReview` (**4/4**), `googleSetup` (**5/5**), `slackHandOff` (**1/1**). Domain files: `native/orca-tauri/src/domains/{gh,gl,linear,jira}.rs`.
+- [ ] Còn lại của integrations: chỉ `browser`/`plugins` (ADR 0005/0006) và `ssh`/`runtime`/`runtimeEnvironments` ở D4.2/D4.3/D4.4.
+- [x] **Agent accounts (DONE):** `codexAccounts` (**12/12**), `claudeAccounts` (**10/10**), `codexConfigSync` (**1/1**).
+- [x] **Usage analytics & rate limits (DONE):** `claudeUsage` (**9/9**), `codexUsage` (**9/9**), `openCodeUsage` (**9/9**), `museUsage` (**9/9**), `rateLimits` (**11/11**).
+- [x] Đã migrate toàn bộ 5 top-level `telemetry*` functions (`telemetryTrack`, `telemetrySetOptIn`, `telemetryGetConsentState`, `telemetryAssignBrowserExtensionsBanner`, `telemetryAcknowledgeBanner` — `domains/telemetry.rs`), `starNag` (**12/12 DONE**), `memory` (**5/5 DONE**), `botChanges` (**1/1 DONE**), `backgroundWorker?` (**4/4 DONE**), `feedback` (**1/1 DONE**), `crashReports` (**9/9 DONE**), `diagnostics` (**6/6 DONE**), `bitbucket` (**3/3 DONE**), `hostedReview` (**4/4 DONE**), `googleSetup` (**5/5 DONE**), `slackHandOff` (**1/1 DONE**), `avatarGeneration` (**3/3 DONE**).
+- [x] **Skills, chat, speech, notebook (DONE):** `skills` (**28/28**), `speech` (**24/24** — keychain creds, model catalog/states, dictation audio buffer & events), `nativeChat` (**4/4**), `notebook` (**9/9** — Python venv/Jupyter kernel via `kernel-bridge.py`).
 
 ## Hoàn tất khi
 

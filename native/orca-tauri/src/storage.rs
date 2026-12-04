@@ -109,6 +109,7 @@ pub fn keybindings_path() -> PathBuf {
         }
     }
     let home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
     home.join(".orca").join("keybindings.json")
@@ -749,6 +750,158 @@ pub fn switch_active_orca_profile(
     index.active_profile_id = trimmed.to_string();
     write_profile_index_atomic(&user_data, &index)?;
     Ok(serde_json::json!({ "status": "relaunching" }))
+}
+
+fn trim_non_empty(raw: Option<&str>) -> String {
+    raw.map(str::trim).unwrap_or_default().to_string()
+}
+
+fn normalize_repo_comparison_path(raw: &str) -> String {
+    let trimmed = raw.trim().replace('\\', "/");
+    let stripped = trimmed.trim_end_matches('/');
+    let out = if stripped.is_empty() && trimmed.starts_with('/') {
+        "/"
+    } else {
+        stripped
+    };
+    if cfg!(windows) {
+        out.to_ascii_lowercase()
+    } else {
+        out.to_string()
+    }
+}
+
+fn repo_execution_host_id(repo: &Value) -> String {
+    let conn = trim_non_empty(repo.get("connectionId").and_then(Value::as_str));
+    if !conn.is_empty() {
+        return format!("ssh:{conn}");
+    }
+    let explicit = trim_non_empty(repo.get("executionHostId").and_then(Value::as_str));
+    if !explicit.is_empty() {
+        explicit
+    } else {
+        "local".to_string()
+    }
+}
+
+fn repo_physical_key(repo: &Value) -> String {
+    let host_id = repo_execution_host_id(repo);
+    let conn = trim_non_empty(repo.get("connectionId").and_then(Value::as_str));
+    let path = repo.get("path").and_then(Value::as_str).unwrap_or("");
+    format!(
+        "{host_id}\0{conn}\0{}",
+        normalize_repo_comparison_path(path)
+    )
+}
+
+fn read_repos_for_profile_dir(profile_dir: &Path) -> Result<Vec<Value>, String> {
+    let db_path = profile_dir.join("profile-state.db");
+    if db_path.exists() {
+        let conn = Connection::open_with_flags(&db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .map_err(|error| format!("open {}: {error}", db_path.display()))?;
+        let _ = conn.busy_timeout(std::time::Duration::from_millis(2_000));
+        if let Ok(mut stmt) =
+            conn.prepare("SELECT payload FROM profile_state_documents WHERE domain = 'repos'")
+        {
+            if let Ok(payload) = stmt.query_row([], |row| row.get::<_, String>(0)) {
+                if let Ok(Value::Array(items)) = serde_json::from_str::<Value>(&payload) {
+                    return Ok(items);
+                }
+            }
+        }
+        return Ok(Vec::new());
+    }
+    let json_path = profile_dir.join("orca-state.json");
+    if json_path.exists() {
+        let raw = std::fs::read_to_string(&json_path)
+            .map_err(|error| format!("read {}: {error}", json_path.display()))?;
+        if let Ok(Value::Object(root)) = serde_json::from_str::<Value>(&raw) {
+            if let Some(Value::Array(items)) = root.get("repos") {
+                return Ok(items.clone());
+            }
+        }
+    }
+    Ok(Vec::new())
+}
+
+pub(crate) fn find_orca_profile_projects_in_dir(
+    user_data: &Path,
+    path: &str,
+    connection_id: Option<&str>,
+    execution_host_id: Option<&str>,
+    exclude_profile_id: Option<&str>,
+) -> Result<Value, String> {
+    let trimmed_path = path.trim();
+    if trimmed_path.is_empty() {
+        return Err("invalid_orca_profile_project_path".to_string());
+    }
+    let exclude = exclude_profile_id.map(str::trim).filter(|s| !s.is_empty());
+    let candidate = serde_json::json!({
+        "path": trimmed_path,
+        "connectionId": connection_id.map(str::trim).filter(|s| !s.is_empty()),
+        "executionHostId": execution_host_id.map(str::trim).filter(|s| !s.is_empty()),
+    });
+    let candidate_key = repo_physical_key(&candidate);
+    let index = load_or_create_profile_index(user_data)?;
+    let mut projects = Vec::new();
+    for profile in index.profiles {
+        let Some(profile_id) = profile.get("id").and_then(Value::as_str) else {
+            continue;
+        };
+        if exclude == Some(profile_id) {
+            continue;
+        }
+        let profile_name = profile
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or("Personal");
+        let profile_kind = profile
+            .get("kind")
+            .and_then(Value::as_str)
+            .unwrap_or("local");
+        let profile_dir = user_data.join("profiles").join(profile_id);
+        let repos = read_repos_for_profile_dir(&profile_dir)?;
+        for repo in repos {
+            if repo_physical_key(&repo) != candidate_key {
+                continue;
+            }
+            let Some(repo_id) = repo.get("id").and_then(Value::as_str) else {
+                continue;
+            };
+            let repo_path = repo.get("path").and_then(Value::as_str).unwrap_or("");
+            let repo_name = repo
+                .get("displayName")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or(repo_path);
+            projects.push(serde_json::json!({
+                "profileId": profile_id,
+                "profileName": profile_name,
+                "profileKind": profile_kind,
+                "repoId": repo_id,
+                "repoName": repo_name,
+            }));
+        }
+    }
+    Ok(serde_json::json!({ "projects": projects }))
+}
+
+pub fn find_orca_profile_projects_by_path(
+    app: &tauri::AppHandle,
+    path: &str,
+    connection_id: Option<&str>,
+    execution_host_id: Option<&str>,
+    exclude_profile_id: Option<&str>,
+) -> Result<Value, String> {
+    let user_data = user_data_dir(app)?;
+    find_orca_profile_projects_in_dir(
+        &user_data,
+        path,
+        connection_id,
+        execution_host_id,
+        exclude_profile_id,
+    )
 }
 
 /// Mirrors getOrcaProfileAuthStatusFromProfile() in

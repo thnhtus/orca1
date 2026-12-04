@@ -1,4 +1,8 @@
-import { createUnmigratedNamespaceProxy, requireTauriInvoke } from './host-call'
+import {
+  createMergedNamespaceProxy,
+  createUnmigratedNamespaceProxy,
+  requireTauriInvoke
+} from './host-call'
 import { hostSubscribe, awaitHostEventRegistration } from './host-events'
 import { namespaceRegistrations } from './namespace-registry'
 import { installTauriPreloadApiIfPresent } from './tauri-preload-api'
@@ -50,7 +54,7 @@ async function run(): Promise<void> {
     if (typeof e2eConfig.headless !== 'boolean' || typeof e2eConfig.exposeStore !== 'boolean') {
       throw new Error(`window.api.e2e.getConfig(): ${JSON.stringify(e2eConfig)}`)
     }
-    const partialRejection = await window.api.settings.set({}).then(
+    const partialRejection = await window.api.ssh.listTargets().then(
       () => null,
       (error: Error) => error
     )
@@ -129,13 +133,17 @@ async function run(): Promise<void> {
         `window.api.orcaProfiles.authStatus(): ${JSON.stringify(authStatus).slice(0, 200)}`
       )
     }
-    const profileWriteRejection = await window.api.orcaProfiles.createCloudLinked({}).then(
-      () => null,
-      (error: Error) => error
-    )
+    const profileWriteRejection = await createMergedNamespaceProxy<{
+      missing: () => Promise<unknown>
+    }>('orcaProfiles', {})
+      .missing()
+      .then(
+        () => null,
+        (error: Error) => error
+      )
     if (profileWriteRejection?.name !== 'HostMethodNotMigratedError') {
       throw new Error(
-        `orcaProfiles.createCloudLinked did not reject loudly: ${String(profileWriteRejection)}`
+        `merged proxy missing() did not reject loudly: ${String(profileWriteRejection)}`
       )
     }
     const syncSettings = window.api.settings.getSync()

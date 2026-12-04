@@ -3,7 +3,7 @@
 Mục tiêu: chuyển toàn bộ năng lực hệ điều hành và quản lý cửa sổ từ Electron (`BrowserWindow`, `Menu`, `Tray`, `clipboard`, `dialog`, `shell`, `Notification`, `globalShortcut`, `powerMonitor`, `screen`, `protocol`) sang Tauri + Rust native.
 
 **Phụ thuộc:** B1.3 (lifecycle/logging), C1.3 (error/validation boundary).
-**Namespaces thuộc đợt này:** `ui` (phần window/clipboard/commands: 131/147 còn lại), `app` (25/31 còn lại), `keybindings` (`openFile`/`revealFile`), `dashboard` (11), `workspaceSpace` (popout window sync), `notifications` (9), `appIcon` (2/3 còn lại), `docPreview` (5), `preflight` (7), `cli` (6), `orcaUninstall` (3), `macosTccPrompts` (5), `developerPermissions` (4), `computerUsePermissions` (3), `agentAwake` (2).
+**Namespaces thuộc đợt này:** `ui` (phần window/clipboard/commands: 120/147 còn lại), `app` (25/31 còn lại), `keybindings` (7/7 DONE), `dashboard` (11/11 DONE), `workspaceSpace` (18/18 DONE), `notifications` (9/9 DONE), `appIcon` (3/3 DONE), `pet` (4/4 DONE), `docPreview` (5/5 DONE), `preflight` (7/7 DONE), `cli` (6/6 DONE), `orcaUninstall` (3/3 DONE), `macosTccPrompts` (5/5 DONE), `developerPermissions` (4/4 DONE), `computerUsePermissions` (3/3 DONE), `agentAwake` (2/2 DONE).
 
 ## Danh sách task chi tiết
 
@@ -11,13 +11,13 @@ Mục tiêu: chuyển toàn bộ năng lực hệ điều hành và quản lý c
 
 - [ ] Quản lý window labels tập trung trong Rust (`main`, popout `dashboard`, popout `workspaceSpace`, preview windows); khôi phục kích thước/vị trí/DPI đa màn hình.
 - [x] Đã implement nhóm cửa sổ cơ bản trên `main`: `minimize`, `maximize`, `isMaximized`, `isWindowActive`, `onMaximizeChanged`, `onWindowActiveChanged`, `onFullscreenChanged` (`domains/ui.rs` + `main.rs`).
-- [ ] Implement phần còn lại của `UiWindowApi`: `requestClose`, `onWindowCloseRequested`, `confirmWindowClose`, `cancelWindowClose`, `notifyWindowRevealed`, `getZoomLevel`, `setZoomLevel`.
+- [x] Implement phần còn lại của `UiWindowApi` trên `main`: `requestClose`, `onWindowCloseRequested` (`CloseRequested` interceptor trong `main.rs`), `confirmWindowClose`, `cancelWindowClose`, `notifyWindowRevealed`, `getZoomLevel`, `setZoomLevel` (clamped `[-5, 5]` → `webview.set_zoom`).
 - [ ] Xử lý đặc thù macOS: `syncTrafficLights`, `setWindowMaterialSuppressed` (vibrancy/translucency), `appIcon` dock icon.
 
 ### D1.2 — Clipboard đa định dạng & native edit actions (ĐANG LÀM)
 
-- [x] Đã port clipboard text đa nền tảng (`native/orca-tauri/src/os_clipboard.rs`): `readClipboardText`, `writeClipboardText`, `writeTerminalClipboardText` (macOS `pbpaste`/`pbcopy`, Windows PowerShell UTF-8, Linux `wl-paste`/`xclip`/`xsel`).
-- [ ] Port 15 method clipboard còn lại trong `UiWindowApi`: `readClipboardLinkHtml`, `readSelectionClipboardText` (tái sử dụng `native/wayland-clipboard`), `writeSecretClipboardText` (concealed + auto-clear), `writeSelectionClipboardText`, `clipboardHasImage`, `readClipboardImageThumbnail`, `saveClipboardImageAsTempFile`, `writeClipboardImage`, `readClipboardFilePaths`, `writeClipboardFile`, `savePastedTextAsFile`, `restoreNativeChatPastes`.
+- [x] Đã port clipboard text & timed secret (`native/orca-tauri/src/os_clipboard.rs` + `domains/ui.rs`): `readClipboardText`, `writeClipboardText`, `writeTerminalClipboardText`, `writeSecretClipboardText` (tự xóa sau 60s nếu clipboard không đổi).
+- [ ] Port 14 method clipboard còn lại trong `UiWindowApi`: `readClipboardLinkHtml`, `readSelectionClipboardText` (tái sử dụng `native/wayland-clipboard`), `writeSelectionClipboardText`, `clipboardHasImage`, `readClipboardImageThumbnail`, `saveClipboardImageAsTempFile`, `writeClipboardImage`, `readClipboardFilePaths`, `writeClipboardFile`, `savePastedTextAsFile`, `restoreNativeChatPastes`.
 - [ ] Port `performNativePaste`, `performNativeSelectionAction`, context menu (`popupMenu`, `setRichMarkdownContextMenuTarget`, `markPlainTextContextMenuTarget`, `onRichMarkdownContextCommand`).
 
 ### D1.3 — Native menu, tray, keyboard layout & command events (TODO)
@@ -28,17 +28,19 @@ Mục tiêu: chuyển toàn bộ năng lực hệ điều hành và quản lý c
 
 ### D1.4 — Dialog, OS shell, deep links, protocol & power monitor (ĐANG LÀM)
 
-- [ ] File/folder dialogs (`pickFloatingMarkdownDocument`, `pickFloatingWorkspaceDirectory`, `shell.pick*`, `pet.import*`, `appIcon.importCustom`) với path allowlist chặt.
-- [x] Mở URL/file/reveal folder cơ bản (`native/orca-tauri/src/os_shell.rs`): `keybindings.openFile`/`revealFile` (đóng trọn `keybindings` 7/7), `shell.openUrl` (allowlist `http`/`https` + unit test chống injection), `shell.openInFileManager`, `shell.openPath`, `shell.pathExists`, `shell.pathsExist`.
-- [ ] Port phần còn lại của `shell` (`openInExternalEditor`, `openFilePath`, `openFileUri`, `openForwardedUrl`, 6 `pick*` dialogs) và `starNag.openWeb`.
+- [x] File/folder dialogs đa nền tảng (`native/orca-tauri/src/os_dialogs.rs` — macOS `osascript`, Windows WinForms STA, Linux `zenity`): đóng trọn `appIcon` (**3/3 DONE**: `importCustom`, `readCustomPreview`, `removeCustom`), `pet` (**4/4 DONE**: `read`, `delete`, `import`, `importPetBundle`), và nối 6 pickers trong `shell` (`pickAttachment`, `pickAttachments`, `pickImage`, `pickRepoIconImage`, `pickAudio`, `pickDirectory` — **13/15**); còn `pickFloatingMarkdownDocument`, `pickFloatingWorkspaceDirectory`.
+- [x] Mở URL/file/reveal folder cơ bản (`native/orca-tauri/src/os_shell.rs` + `domains/shell.rs`): `keybindings.openFile`/`revealFile` (`keybindings` 7/7), `shell.openUrl`, `shell.openInFileManager`, `shell.openPath`, `shell.openFilePath`, `shell.openFileUri` (`parse_local_file_uri` kèm unit test), `shell.pathExists`, `shell.pathsExist`, cùng `starNag.openWeb` (**12/12 DONE**).
+- [x] Port trọn `shell` (**15/15 DONE**: thêm `openInExternalEditor` & `openForwardedUrl`) và `docPreview` (**5/5 DONE**).
 - [ ] Custom protocol handler & deep links (`orca://`, `onOpenSkillShare`, `onOpenPluginInstallLink`, `onOpenMarkdownFiles`, `onBotLinkPending`) + single-instance forwarding.
-- [ ] Power monitor & awake: `onSystemResumed` (`ui`) và `agentAwake` (ngăn sleep khi agent chạy).
+- [x] Power monitor & awake status: `agentAwake` (**2/2 DONE**: `getStatus`, `onChanged`); còn `onSystemResumed` (`ui`) và OS power-save assertion.
 
-### D1.5 — OS notifications & desktop permissions (TCC / Accessibility) (TODO)
+### D1.5 — OS notifications & desktop permissions (TCC / Accessibility) (ĐANG LÀM)
 
-- [ ] Port `notifications` (9 members): tái sử dụng `native/notification-status-macos` và `native/windows-notifications` (và freedesktop/D-Bus trên Linux).
-- [ ] Port `macosTccPrompts` (5), `developerPermissions` (4), `computerUsePermissions` (3): tái sử dụng `native/computer-use-{macos,linux,windows}` và FFI macOS TCC (phần không có trên Windows/Linux trả trạng thái rõ ràng theo platform guard).
-- [ ] Port `cli` (6 — tái sử dụng `native/windows-cli-launcher`), `orcaUninstall` (3), `preflight` (7) và `app` (`relaunch`, `restart`, `quit`, `reload`, `getWindowsAdministratorStatus`, `restartAsAdministrator` — tái sử dụng `native/windows-security` / `native/windows-registry`).
+- [x] Port `notifications` (**9/9 DONE**): `getDesktopAwayState`, `dispatch` (`osascript`/`notify-send`/PS), `acknowledgeAttention`, `dismiss`, `settleStructuredPrompts`, `openSystemSettings`, `getPermissionStatus`, `probeDelivery`, `playSound` (`afplay`/`paplay`).
+- [x] Port `macosTccPrompts` (**5/5 DONE**), `developerPermissions` (**4/4 DONE**), `computerUsePermissions` (**3/3 DONE**).
+- [x] Port `dashboard` (**11/11 DONE**): popout state, snapshot cache/replay & `host:dashboard:*` events.
+- [x] Port `preflight` (**7/7 DONE**: đóng trọn `detectRemoteAgents`, `detectRemoteWindowsTerminalCapabilities`).
+- [x] Port `cli` (**6/6 DONE**) và `orcaUninstall` (**3/3 DONE**); còn `app` (`getWindowsAdministratorStatus`, `restartAsAdministrator` — tái sử dụng `native/windows-security` / `native/windows-registry`).
 
 ## Hoàn tất khi
 

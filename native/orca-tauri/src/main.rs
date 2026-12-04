@@ -1,6 +1,7 @@
 mod daemon_client;
 mod domains;
 mod os_clipboard;
+mod os_dialogs;
 mod os_keychain;
 mod os_shell;
 mod storage;
@@ -261,6 +262,13 @@ fn create_main_window(app: &tauri::AppHandle) -> Result<tauri::WebviewWindow, St
                     let _ = event_window.emit("host:ui:fullscreenChanged", fullscreen);
                 }
             }
+        }
+        WindowEvent::CloseRequested { api, .. } if !domains::ui::take_allow_window_close() => {
+            api.prevent_close();
+            let _ = event_window.emit(
+                "host:ui:windowCloseRequested",
+                serde_json::json!({ "isQuitting": false }),
+            );
         }
         _ => {}
     });

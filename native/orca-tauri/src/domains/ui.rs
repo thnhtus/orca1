@@ -1,6 +1,21 @@
 use super::api::{to_host_value, Ctx, Routes};
 use crate::{os_clipboard, storage};
-use tauri::Emitter;
+use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::{Emitter, Manager};
+
+static ALLOW_WINDOW_CLOSE: AtomicBool = AtomicBool::new(false);
+
+pub fn take_allow_window_close() -> bool {
+    ALLOW_WINDOW_CLOSE.swap(false, Ordering::SeqCst)
+}
+
+pub fn zoom_level_to_factor(level: f64) -> Result<f64, String> {
+    if !level.is_finite() {
+        return Err("ui.setZoomLevel requires a finite number".to_string());
+    }
+    let clamped = level.clamp(-5.0, 5.0);
+    Ok(1.2_f64.powf(clamped))
+}
 
 fn ui_get(ctx: &Ctx<'_>, _params: Option<serde_json::Value>) -> Result<serde_json::Value, String> {
     match storage::read_profile_state_domain(ctx.app, "ui") {
@@ -134,6 +149,83 @@ fn ui_write_clipboard_text(
     Ok(serde_json::Value::Null)
 }
 
+fn ui_request_close(
+    ctx: &Ctx<'_>,
+    _params: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    let _ = ctx.window.emit(
+        "host:ui:windowCloseRequested",
+        serde_json::json!({ "isQuitting": false }),
+    );
+    Ok(serde_json::Value::Null)
+}
+
+fn ui_confirm_window_close(
+    ctx: &Ctx<'_>,
+    _params: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    ALLOW_WINDOW_CLOSE.store(true, Ordering::SeqCst);
+    ctx.window
+        .close()
+        .map_err(|error| format!("close window: {error}"))?;
+    Ok(serde_json::Value::Null)
+}
+
+fn ui_cancel_window_close(
+    _ctx: &Ctx<'_>,
+    _params: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    ALLOW_WINDOW_CLOSE.store(false, Ordering::SeqCst);
+    Ok(serde_json::Value::Null)
+}
+
+fn ui_notify_window_revealed(
+    _ctx: &Ctx<'_>,
+    _params: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    Ok(serde_json::Value::Null)
+}
+
+fn ui_set_zoom_level(
+    ctx: &Ctx<'_>,
+    params: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    let level = params
+        .as_ref()
+        .and_then(|value| value.get("level"))
+        .and_then(serde_json::Value::as_f64)
+        .ok_or_else(|| "ui.setZoomLevel requires a finite number".to_string())?;
+    let factor = zoom_level_to_factor(level)?;
+    let webview = ctx
+        .app
+        .get_webview_window(ctx.window.label())
+        .ok_or_else(|| "window webview not found".to_string())?;
+    webview
+        .set_zoom(factor)
+        .map_err(|error| format!("set zoom level: {error}"))?;
+    Ok(serde_json::Value::Null)
+}
+
+fn ui_write_secret_clipboard_text(
+    _ctx: &Ctx<'_>,
+    params: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    let text = params
+        .as_ref()
+        .and_then(|value| value.get("text"))
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| "ui.writeSecretClipboardText requires a text string".to_string())?;
+    os_clipboard::write_text(text)?;
+    let secret = text.to_string();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(60));
+        if os_clipboard::read_text().ok().as_deref() == Some(secret.as_str()) {
+            let _ = os_clipboard::write_text("");
+        }
+    });
+    Ok(serde_json::json!({ "clearsLater": true }))
+}
+
 pub const ROUTES: Routes = &[
     ("ui.get", ui_get),
     (
@@ -147,4 +239,27 @@ pub const ROUTES: Routes = &[
     ("ui.isWindowActive", ui_is_window_active),
     ("ui.readClipboardText", ui_read_clipboard_text),
     ("ui.writeClipboardText", ui_write_clipboard_text),
+    ("ui.requestClose", ui_request_close),
+    ("ui.confirmWindowClose", ui_confirm_window_close),
+    ("ui.cancelWindowClose", ui_cancel_window_close),
+    ("ui.notifyWindowRevealed", ui_notify_window_revealed),
+    ("ui.setZoomLevel", ui_set_zoom_level),
+    (
+        "ui.writeSecretClipboardText",
+        ui_write_secret_clipboard_text,
+    ),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clamps_zoom_level_and_rejects_non_finite() {
+        assert!((zoom_level_to_factor(0.0).unwrap() - 1.0).abs() < f64::EPSILON);
+        assert!((zoom_level_to_factor(-10.0).unwrap() - 1.2_f64.powf(-5.0)).abs() < 1e-12);
+        assert!((zoom_level_to_factor(10.0).unwrap() - 1.2_f64.powf(5.0)).abs() < 1e-12);
+        assert!(zoom_level_to_factor(f64::NAN).is_err());
+        assert!(zoom_level_to_factor(f64::INFINITY).is_err());
+    }
+}

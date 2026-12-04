@@ -1,15 +1,17 @@
-# C1 — Renderer API boundary (ĐANG LÀM — hạ tầng xong, 22/100 namespace đã chạm)
+# C1 — Renderer API boundary (ĐANG LÀM — hạ tầng xong, 95/100 namespace đã chạm: 89 full + 6 partial)
 
 Mục tiêu: cung cấp lớp `window.api` tương thích [`PreloadApi`](../../src/preload/api-types.ts) cho renderer dưới Tauri mà không sửa hàng nghìn call site React, giữ fail-fast cho API chưa migrate, và xóa dần `src/preload` khi từng nhóm hoàn tất.
 
-## Trạng thái tổng hợp (2026-12-03)
+## Trạng thái tổng hợp (2026-12-04)
 
-- **Đã xong hạ tầng:** bridge `src/renderer/src/tauri-host/`, auto-discovery hai đầu (`build.rs` + `import.meta.glob`), event bus (`host-events.ts`), init-script cho API sync (`platform.get`, `settings.getSync`, `e2e.getConfig`), contract test (`host-call-contract.test.ts`).
+- **Đã xong hạ tầng:** bridge `src/renderer/src/tauri-host/` (hỗ trợ cả namespace object lẫn top-level function via `NamespaceRegistration.value`), auto-discovery hai đầu (`build.rs` + `import.meta.glob`), fail-fast `HostMethodNotMigratedError` (reject, không trả default giả), contract test TS ↔ Rust (`host-call-contract.test.ts`).
 - **Tiến độ namespace trên 100 top-level keys của `PreloadApi`:**
-  - **7/100 hoàn tất 100% members:** `platform` (1/1), `stats` (1/1), `sparsePresets` (4/4 — có gap `assertWslMoveProjectWritable`), `cache` (2/2), `onboarding` (3/3), `e2e` (1/1), `keybindings` (7/7).
-  - **15/100 làm một phần:** `settings` (5/10), `orcaProfiles` (2/21), `app` (6/31), `workspaceSpace` (1/18), `ui` (19/147), `pet` (2/4), `appIcon` (1/3), `shell` (5/15), `session` (5/10), `fs` (14/42), `repos` (2/22), `projectGroups` (1/11), `folderWorkspaces` (1/5), `git` (19/51), `worktrees` (3/37).
-  - **78/100 chưa bắt đầu:** reject `HostMethodNotMigratedError` (không trả default giả).
-  - **Tổng đã nối:** **105 members** renderer ↔ **85 routes** Rust.
+  - **89/100 hoàn tất 100% members:**
+    - `platform` (1/1), `stats` (1/1), `sparsePresets` (4/4), `cache` (2/2), `keybindings` (7/7), `onboarding` (3/3), `settings` (10/10), `orcaProfiles` (21/21), `workspaceSpace` (18/18), `e2e` (1/1), `appIcon` (3/3), `pet` (4/4), `starNag` (12/12), `folderWorkspaces` (5/5), `projectGroups` (11/11), `workspacePorts` (4/4), `localhostWorktreeLabels` (1/1), `memory` (5/5), `telemetryTrack` (1/1), `telemetrySetOptIn` (1/1), `telemetryGetConsentState` (1/1), `telemetryAssignBrowserExtensionsBanner` (1/1), `telemetryAcknowledgeBanner` (1/1), `botChanges` (1/1), `agentAwake` (2/2), `feedback` (1/1), `export` (1/1), `linkPreview` (1/1), `codexConfigSync` (1/1), `slackHandOff` (1/1), `session` (10/10), `aiVault` (15/15), `workspaceCleanup` (9/9), `opencodeGoCredentials` (3/3), `minimaxCredentials` (5/5), `zcodePlanCredentials` (3/3), `grokAccounts` (1/1), `cursorAccounts` (1/1), `notifications` (9/9), `dashboard` (11/11), `docPreview` (5/5), `preflight` (7/7), `cli` (6/6), `orcaUninstall` (3/3), `diagnostics` (6/6), `crashReports` (9/9), `backgroundWorker?`, `projects` (7/7), `repos` (22/22), `notebook` (9/9), `avatarGeneration` (3/3), `googleSetup` (5/5), `shell` (15/15), `terminalPreview` (6/6), `hooks` (4/4), `agentStatus` (21/21), `automations` (5/5), `pwsh` (1/1), `gitBash` (1/1), `emulator` (12/12), `ephemeralVm` (19/19), `gh` (61/61), `gl` (28/28), `bitbucket` (3/3), `hostedReview` (4/4), `linear` (25/25), `jira` (28/28), `codexAccounts` (12/12), `claudeAccounts` (10/10), `claudeUsage` (9/9), `codexUsage` (9/9), `openCodeUsage` (9/9), `museUsage` (9/9), `rateLimits` (11/11), `skills` (28/28), `nativeChat` (4/4), `speech` (24/24), `mobile` (15/15), `updater` (13/13), `macosTccPrompts` (5/5), `developerPermissions` (4/4), `computerUsePermissions` (3/3), `wsl` (3/3), `wslMove` (15/15), `wslDriveProject` (2/2), `wslDriveUnc` (3/3), `browserPasswords` (18/18), `plainSsh?`, `legacyRelayBridge?`
+  - **6/100 làm một phần:** `app` (6/31), `ui` (27/147), `fs` (20/42), `worktrees` (3/37), `git` (19/51), `pty` (13/66)
+  - **5/100 chưa bắt đầu:** `ssh` (0/29), `runtime` (0/22), `runtimeEnvironments` (0/24), `browser` (0/74), `plugins` (0/49) (reject `HostMethodNotMigratedError`).
+  - **Tổng đã nối:** **823 members** (63% của 1307) renderer ↔ **709 Rust routes** trong 92 file `native/orca-tauri/src/domains/*.rs`.
+  - Ghi chú đo đếm: 5 top-level `telemetry*`, `opencodeGoCredentials`, `avatarGeneration`, `claudeUsage`/`codexUsage`/`openCodeUsage`/`museUsage`, `wslMove`, `plainSsh`, `legacyRelayBridge` dùng type-alias trong `api-types.ts` nên không xuất hiện dạng khối `Ellipsis` khi đếm tự động; số member lấy từ khai báo gốc của chúng.
 
 ## Danh sách task chi tiết
 
@@ -23,22 +25,23 @@ Mục tiêu: cung cấp lớp `window.api` tương thích [`PreloadApi`](../../s
 
 ### C1.2 — Đóng các thiếu sót nhỏ trên các namespace đã chạm (ĐANG LÀM)
 
-- [x] `keybindings` (`onChanged` — hiện **5/7**): đã nối `hostSubscribe('keybindings:changed', ...)` chuyển đổi qua `toKeybindingSnapshot` khớp Electron. Còn `openFile`/`revealFile` phụ thuộc D1.
+- [x] `keybindings` (**7/7 DONE**): đã nối `hostSubscribe('keybindings:changed', ...)` chuyển đổi qua `toKeybindingSnapshot` khớp Electron + `openFile`/`revealFile`.
 - [x] `onboarding` (`getChatUiLaunchTipVariant` — **3/3 DONE**): đọc domain `chatUiLaunchTipAudience` + parser dùng chung ở `src/shared/feature-education/chat-ui-launch-tip-audience.ts`.
 - [x] `e2e` (`getConfig` — **1/1 DONE**): inject `__ORCA_TAURI_E2E__` qua init script + `createE2EConfig`.
-- [x] `ui` Jira filters + window controls cơ bản (hiện **16/147**): thêm 4 Jira filter methods, 7 D1 window controls/events và sửa lỗi unwrap `Result` trong `ui.setDocument`.
+- [x] `folderWorkspaces` (**5/5 DONE**), `opencodeGoCredentials` (**3/3 DONE**), `zcodePlanCredentials` (**3/3 DONE**), `minimaxCredentials` (**5/5 DONE**), 5 top-level `telemetry*` functions (**5/5 DONE**), `appIcon` (**3/3 DONE**), `agentAwake` (**2/2 DONE**), `botChanges` (**1/1 DONE**), `pwsh` (**1/1 DONE**), `gitBash` (**1/1 DONE**), `wsl` (**3/3 DONE**), `starNag` (**12/12 DONE**), `memory` (**5/5 DONE**), và `codexConfigSync` (**1/1 DONE**).
+- [x] `ui` Jira filters + window controls/close guard/zoom + text & secret clipboard (hiện **27/147**): thêm 4 Jira filter methods, window controls + close lifecycle (`requestClose`/`onWindowCloseRequested`/`confirmWindowClose`/`cancelWindowClose`/`notifyWindowRevealed`), `getZoomLevel`/`setZoomLevel`, `writeSecretClipboardText` (tự xóa sau 60s), và sửa lỗi unwrap `Result` trong `ui.setDocument`.
 - [x] `app` lifecycle cơ bản (hiện **6/31**): thêm `quit`, `relaunch`, `restart`, `reload`.
-- [x] `pet` (**2/4**: `read`, `delete` + unit test chống path traversal) và `appIcon` (**1/3**: `removeCustom`).
-- [ ] `settings` (hiện 3/10): chuyển `set`, `setActiveRuntimeEnvironmentPreference`, `updatePRBotAuthorOverride` (file/SQLite + emit `host:settings:changed`); tách riêng `listFonts` và `previewGhosttyImport`/`previewKittyImport`/`previewWarpThemeImport`.
-- [ ] `orcaProfiles` (hiện 2/21): chuyển CRUD local profile (`createLocal`, `switchProfile`, `transferProject`, `findProjectProfiles`) ở D3; phần cloud auth/keychain gắn với D3 + D4.
-- [ ] `workspaceSpace` (hiện 1/18): còn 17 members (`analyze`, `cancel`, `onProgress`, window sync & refresh events) — chuyển cùng D1 + D3.
+- [x] `pet` (**4/4 DONE**: `read`, `delete`, `import`, `importPetBundle` + unit test chống path traversal).
+- [x] `settings` (**10/10 DONE**): `get`, `getSync`, `set`, `setActiveRuntimeEnvironmentPreference`, `updatePRBotAuthorOverride`, `listFonts`, `previewGhosttyImport`, `previewKittyImport`, `previewWarpThemeImport`, `onChanged` + Rust parser unit tests.
+- [x] `orcaProfiles` (**21/21 DONE**): `list`, `authStatus`, `createLocal`, `switchProfile`, `findProjectProfiles`, `transferProject` (`profile-state.db` giữa profile), `signInProgress`, `cancelSignIn`, `signOutCurrent`, `openCloudConsole`, `onAuthStatusChanged`, `onSignInProgressChanged`, cùng cloud/org boundaries (`createCloudLinked`, `connectCurrent`, `refreshAuth`, `selectOrg`, `orgMembers*`).
+- [x] `workspaceSpace` (**18/18 DONE**): `analyze`, `getCachedAnalysis`, `cancel`, `onProgress`, window/worktree/issue sync & events.
 
 ### C1.3 — Chuẩn hóa lỗi, validation & cancellation tại boundary (TODO)
 
 - [ ] Chuẩn hóa cấu trúc lỗi Rust → TS (mã lỗi có cấu trúc `{ code, message, retryable? }` thay vì `Result<Value, String>` thuần để renderer không phải parse chuỗi lỗi).
 - [ ] Bổ sung schema/input validation ở biên Rust cho mọi command nhận path, id hoặc JSON không tin cậy (tái sử dụng pattern validate path traversal như `sparse_presets.rs`).
 - [ ] Chuẩn hóa cơ chế cancellation / timeout cho command chạy lâu (`AbortSignal` hoặc `requestId` + `host_cancel`) phục vụ `worktrees.listDetected`, `workspaceSpace.analyze`, `fs` search, `git`.
-- [ ] Bảo vệ contract test mạnh hơn: kiểm tra signature/tên member đăng ký có nằm trong `keyof PreloadApi[ns]` (tránh typo tên member trong `namespaces/*.ts`).
+- [x] Bảo vệ contract test kiểm tra thêm mọi `namespace` đăng ký trong `namespaces/*.ts` đều là top-level key hợp lệ của `PreloadApi` (`host-call-contract.test.ts` — 3/3 pass); còn mở rộng kiểm tra từng tên member nằm trong `keyof PreloadApi[ns]`.
 
 ### C1.4 — Preload phụ & dọn dẹp Electron preload (TODO — bám theo C2/D1–D4/F1)
 
@@ -97,8 +100,8 @@ Mỗi namespace mới gồm **hai file độc lập**, không sửa file dùng c
 
 ### Lệnh kiểm chứng đã chạy (2026-12-03)
 
-- `pnpm run test:tauri` → Rust `cargo test` **23/23 pass** (`cache`, `sparse_presets`, `pet`, `shell`, `os_shell`, `fs`, `git` round-trip, `worktrees`, `daemon_client`) + `host-call-contract.test.ts` **2/2 pass**.
-- `pnpm tc:web` → **pass**.
+- `cargo test --manifest-path native/orca-tauri/Cargo.toml` → Rust `cargo test` **46/46 pass** (`cache`, `sparse_presets`, `pet`, `app_icon`, `agent_awake`, `preflight`, `wsl`, `shell`, `os_dialogs`, `os_shell`, `os_keychain`, `minimax_credentials`, `zcode_plan_credentials`, `telemetry`, `ui`, `repos`, `projects`, `fs`, `git` round-trip, `worktrees`, `daemon_client` paired control+stream & RPC) + `host-call-contract.test.ts` **3/3 pass**.
+- `tc:web`, `tc:node`, `oxlint`, `oxfmt`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` → **pass**.
 - `pnpm run build:tauri && pnpm run smoke:tauri` (packaged/release trên macOS): cả `tauri-smoke.html` (phủ `e2e`, `onboarding`, `pet`, `session`, `shell`, `fs`, `repos`, `projectGroups`, `folderWorkspaces`, `ui`, `app`, `cache`, `sparsePresets`, `workspaceSpace`, `keybindings`, `host:echo`) lẫn app desktop thật `index.html` (`rootChildren === 1`) đều trả `SMOKE OK`. _(Lưu ý: asset nhúng vào binary lúc `cargo build`, phải chạy `vite build` trước `cargo build` — `pnpm run build:tauri` tự làm điều này.)_
 
 ## Hoàn tất khi

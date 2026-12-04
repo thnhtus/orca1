@@ -5,9 +5,10 @@ import type { PreloadApi } from '../../../preload/api-types'
  * `src/renderer/src/tauri-host/namespaces/`; the registry discovers it, so no shared file changes
  * and parallel migrations never conflict.
  */
-export type NamespaceRegistration = {
-  namespace: keyof PreloadApi
-  members: Record<string, unknown>
+export type NamespaceRegistration = (
+  | { namespace: keyof PreloadApi; members: Record<string, unknown>; value?: undefined }
+  | { namespace: keyof PreloadApi; value: unknown; members?: undefined }
+) & {
   /** Optional real-host assertion run by the bridge smoke page; must stay side-effect free. */
   smoke?: () => Promise<Record<string, unknown>>
 }

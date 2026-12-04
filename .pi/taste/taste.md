@@ -1,3 +1,4 @@
 - Prefers using generator script to create stub files. Confidence: 0.8
 - Wants recaps/summaries delivered in Vietnamese ("recap in vietnamese"). Confidence: 0.7
 - Prefers following waves to migrate namespaces. Confidence: 0.9
+- Prefers commit + push as one combined step (terse "commit push đi") — go straight through to remote rather than stopping at a local commit for review. Confidence: 0.6

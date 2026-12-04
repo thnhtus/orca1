@@ -18,12 +18,18 @@ export function createTauriPreloadApi(target: Window = window): PreloadApi {
 
   const migrated: Partial<PreloadApi> = {}
   for (const registration of namespaceRegistrations) {
-    Object.assign(migrated, {
-      [registration.namespace]: createMergedNamespaceProxy(
-        String(registration.namespace),
-        registration.members
-      )
-    })
+    if (registration.members !== undefined) {
+      Object.assign(migrated, {
+        [registration.namespace]: createMergedNamespaceProxy(
+          String(registration.namespace),
+          registration.members
+        )
+      })
+    } else {
+      Object.assign(migrated, {
+        [registration.namespace]: registration.value
+      })
+    }
   }
 
   const proxy = new Proxy(migrated, {

@@ -1,5 +1,8 @@
+import type { PreloadApi } from '../../../../preload/api-types'
 import { hostCall } from '../host-call'
 import type { NamespaceRegistration } from '../namespace-registry'
+
+type PetApi = PreloadApi['pet']
 
 async function readPetFile(
   id: string,
@@ -17,6 +20,10 @@ async function readPetFile(
 const registration: NamespaceRegistration = {
   namespace: 'pet',
   members: {
+    import: (): ReturnType<PetApi['import']> =>
+      hostCall<Awaited<ReturnType<PetApi['import']>>>('pet.import'),
+    importPetBundle: (): ReturnType<PetApi['importPetBundle']> =>
+      hostCall<Awaited<ReturnType<PetApi['importPetBundle']>>>('pet.importPetBundle'),
     read: (id: string, fileName: string, kind?: 'image' | 'bundle') =>
       readPetFile(id, fileName, kind),
     delete: async (id: string, fileName: string, kind?: 'image' | 'bundle'): Promise<void> => {
