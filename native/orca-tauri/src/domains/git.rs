@@ -1,12 +1,55 @@
 use super::api::{to_host_value, Ctx, Routes};
 use super::fs::authorize_path;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
-use std::collections::HashMap;
+use serde_json::{json, Value};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::{Mutex, OnceLock};
+
+const MAX_CANCELLED_GIT_TOKENS: usize = 256;
+
+#[derive(Default)]
+struct GitTrackingState {
+    cancelled_token_order: VecDeque<String>,
+    cancelled_tokens: HashSet<String>,
+    upstream_ref_watches: HashMap<String, Value>,
+}
+
+static GIT_TRACKING: OnceLock<Mutex<GitTrackingState>> = OnceLock::new();
+
+fn git_tracking() -> &'static Mutex<GitTrackingState> {
+    GIT_TRACKING.get_or_init(|| Mutex::new(GitTrackingState::default()))
+}
+
+fn mark_token_cancelled(token: &str) {
+    let trimmed = token.trim();
+    if trimmed.is_empty() {
+        return;
+    }
+    if let Ok(mut tracking) = git_tracking().lock() {
+        if !tracking.cancelled_tokens.contains(trimmed) {
+            if tracking.cancelled_token_order.len() >= MAX_CANCELLED_GIT_TOKENS {
+                if let Some(evicted) = tracking.cancelled_token_order.pop_front() {
+                    tracking.cancelled_tokens.remove(&evicted);
+                }
+            }
+            tracking.cancelled_token_order.push_back(trimmed.to_string());
+            tracking.cancelled_tokens.insert(trimmed.to_string());
+        }
+    }
+}
+
+fn consume_token_cancelled(token: Option<&str>) -> bool {
+    let Some(trimmed) = token.map(str::trim).filter(|s| !s.is_empty()) else {
+        return false;
+    };
+    git_tracking()
+        .lock()
+        .map(|mut tracking| tracking.cancelled_tokens.remove(trimmed))
+        .unwrap_or(false)
+}
 
 const MAX_STATUS_ENTRIES: usize = 5_000;
 const MAX_DIFF_BYTES: usize = 10 * 1024 * 1024;
@@ -2471,8 +2514,775 @@ fn git_sequencer_continue(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value,
     }
 }
 
+fn git_cancel_status(_ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    if let Some(token) = params
+        .as_ref()
+        .and_then(|v| v.get("requestToken"))
+        .and_then(Value::as_str)
+    {
+        mark_token_cancelled(token);
+    }
+    Ok(Value::Null)
+}
+
+fn git_set_status_upstream_ref_watch(
+    ctx: &Ctx<'_>,
+    params: Option<Value>,
+) -> Result<Value, String> {
+    let Some(params) = params else {
+        return Ok(Value::Null);
+    };
+    let worktree_id = params
+        .get("worktreeId")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    if !worktree_id.is_empty() {
+        if let Some(worktree_path) = params.get("worktreePath").and_then(Value::as_str) {
+            if params
+                .get("connectionId")
+                .and_then(Value::as_str)
+                .is_none_or(|c| c.trim().is_empty())
+            {
+                let _ = authorize_path(ctx.app, worktree_path);
+            }
+        }
+        if let Ok(mut tracking) = git_tracking().lock() {
+            tracking
+                .upstream_ref_watches
+                .insert(worktree_id.to_string(), params);
+        }
+    }
+    Ok(Value::Null)
+}
+
+fn resolve_main_checkout_dir(worktree: &Path) -> Option<PathBuf> {
+    let output = run_git(worktree, &["rev-parse", "--path-format=absolute", "--git-common-dir"])
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let common = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim());
+    let main_dir = if common.file_name().is_some_and(|n| n == ".git") {
+        common.parent()?.to_path_buf()
+    } else {
+        common
+    };
+    let worktree_canon = std::fs::canonicalize(worktree).unwrap_or_else(|_| worktree.to_path_buf());
+    let main_canon = std::fs::canonicalize(&main_dir).unwrap_or(main_dir);
+    if main_canon == worktree_canon {
+        None
+    } else {
+        Some(main_canon)
+    }
+}
+
+fn is_noisy_ignored_cache(rel: &str) -> bool {
+    let trimmed = rel.trim_end_matches('/');
+    trimmed == ".git"
+        || trimmed.starts_with(".git/")
+        || trimmed == "node_modules"
+        || trimmed.contains("/node_modules/")
+        || trimmed.ends_with("/node_modules")
+        || matches!(trimmed, "target" | "dist" | "build" | ".next" | ".nuxt" | "__pycache__")
+}
+
+fn collect_at_risk_local_files(worktree: &Path) -> Result<Value, String> {
+    let output = run_git_ok(
+        worktree,
+        &["status", "--ignored=matching", "-z", "--untracked-files=all"],
+    )?;
+    let main_checkout = resolve_main_checkout_dir(worktree);
+    let mut env_paths = Vec::new();
+    let mut other_paths = Vec::new();
+
+    for chunk in output.stdout.split(|&b| b == 0) {
+        if chunk.len() < 4 || !chunk.starts_with(b"!! ") {
+            continue;
+        }
+        let rel = String::from_utf8_lossy(&chunk[3..]).to_string();
+        if rel.is_empty() || is_noisy_ignored_cache(&rel) {
+            continue;
+        }
+        if let Some(main_dir) = &main_checkout {
+            let trimmed = rel.trim_end_matches('/');
+            if main_dir.join(trimmed).exists() {
+                continue;
+            }
+        }
+        let file_name = Path::new(rel.trim_end_matches('/'))
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("");
+        if file_name.starts_with(".env") {
+            env_paths.push(rel);
+        } else {
+            other_paths.push(rel);
+        }
+    }
+
+    env_paths.sort();
+    other_paths.sort();
+    let mut all_paths = env_paths;
+    all_paths.extend(other_paths);
+    let total = all_paths.len();
+    let sample_paths: Vec<String> = all_paths.iter().take(5).cloned().collect();
+    let capped_paths: Vec<String> = all_paths.into_iter().take(200).collect();
+
+    Ok(json!({
+        "count": total,
+        "samplePaths": sample_paths,
+        "paths": capped_paths,
+        "complete": true,
+    }))
+}
+
+fn git_at_risk_local_files(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let params = params.ok_or_else(|| "git.atRiskLocalFiles requires params".to_string())?;
+    reject_remote_connection(params.get("connectionId").and_then(Value::as_str))?;
+    if consume_token_cancelled(params.get("requestToken").and_then(Value::as_str)) {
+        return Ok(json!({
+            "count": 0,
+            "samplePaths": [],
+            "paths": [],
+            "complete": false,
+        }));
+    }
+    let worktree_path = params
+        .get("worktreePath")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "git.atRiskLocalFiles requires worktreePath".to_string())?;
+    let (worktree, _) = authorize_path(ctx.app, worktree_path)?;
+    collect_at_risk_local_files(&worktree)
+}
+
+fn git_cancel_at_risk_local_files(_ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    if let Some(token) = params
+        .as_ref()
+        .and_then(|v| v.get("requestToken"))
+        .and_then(Value::as_str)
+    {
+        mark_token_cancelled(token);
+    }
+    Ok(Value::Null)
+}
+
+fn count_dir_entries_capped(dir: &Path, limit: usize) -> usize {
+    let mut count = 0usize;
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(current) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(current) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            count += 1;
+            if count >= limit {
+                return count;
+            }
+            if entry.file_type().is_ok_and(|ft| ft.is_dir()) {
+                stack.push(entry.path());
+            }
+        }
+    }
+    count
+}
+
+fn collect_huge_folders_to_ignore(worktree: &Path) -> Result<Vec<String>, String> {
+    const KNOWN_HUGE: &[&str] = &[
+        "node_modules",
+        "target",
+        "dist",
+        "build",
+        ".next",
+        ".nuxt",
+        "vendor",
+        "venv",
+        ".venv",
+        "__pycache__",
+    ];
+    const HUGE_ENTRY_THRESHOLD: usize = 500;
+
+    let output = run_git_ok(
+        worktree,
+        &["status", "--porcelain=v1", "--untracked-files=normal", "-z"],
+    )?;
+    let mut folders = Vec::new();
+    for chunk in output.stdout.split(|&b| b == 0) {
+        if chunk.len() < 4 || !chunk.starts_with(b"?? ") {
+            continue;
+        }
+        let rel = String::from_utf8_lossy(&chunk[3..]).to_string();
+        if !rel.ends_with('/') {
+            continue;
+        }
+        let trimmed = rel.trim_end_matches('/');
+        let name = Path::new(trimmed)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("");
+        if KNOWN_HUGE.contains(&name)
+            || count_dir_entries_capped(&worktree.join(trimmed), HUGE_ENTRY_THRESHOLD)
+                >= HUGE_ENTRY_THRESHOLD
+        {
+            folders.push(trimmed.to_string());
+        }
+    }
+    folders.sort();
+    folders.dedup();
+    Ok(folders)
+}
+
+fn git_find_huge_folders_to_ignore(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let worktree_path = params
+        .as_ref()
+        .and_then(|v| v.get("worktreePath"))
+        .and_then(Value::as_str)
+        .ok_or_else(|| "git.findHugeFoldersToIgnore requires worktreePath".to_string())?;
+    let (worktree, _) = authorize_path(ctx.app, worktree_path)?;
+    to_host_value(collect_huge_folders_to_ignore(&worktree)?)
+}
+
+fn parse_github_owner_repo(remote_url: &str) -> Option<String> {
+    let trimmed = remote_url.trim().trim_start_matches("git+");
+    let rest = if let Some(s) = trimmed.strip_prefix("github:") {
+        s
+    } else if let Some(idx) = trimmed.find("://") {
+        let after = &trimmed[idx + 3..];
+        let (host, path) = after.split_once('/')?;
+        let host_only = host.rsplit('@').next().unwrap_or(host).to_ascii_lowercase();
+        if host_only != "github.com" && host_only != "ssh.github.com" {
+            return None;
+        }
+        path
+    } else if let Some((left, right)) = trimmed.split_once(':') {
+        let host = left.rsplit('@').next().unwrap_or(left).to_ascii_lowercase();
+        if host != "github.com" && host != "ssh.github.com" {
+            return None;
+        }
+        right
+    } else {
+        return None;
+    };
+    let clean = rest.trim_matches('/').strip_suffix(".git").unwrap_or(rest.trim_matches('/'));
+    let mut parts = clean.split('/').filter(|s| !s.is_empty());
+    let owner = parts.next()?;
+    let repo = parts.next()?;
+    if parts.next().is_some() {
+        return None;
+    }
+    Some(format!("{}/{}", owner.to_ascii_lowercase(), repo.to_ascii_lowercase()))
+}
+
+fn parse_remote_symref_head(stdout: &str) -> Option<String> {
+    for line in stdout.lines() {
+        let trimmed = line.trim();
+        if let Some(after) = trimmed.strip_prefix("ref: refs/heads/") {
+            if let Some(branch) = after.strip_suffix("\tHEAD").or_else(|| after.strip_suffix(" HEAD")) {
+                let b = branch.trim();
+                if !b.is_empty() {
+                    return Some(b.to_string());
+                }
+            }
+        }
+    }
+    None
+}
+
+fn resolve_remote_default_branch(worktree: &Path, remote: &str) -> Option<String> {
+    if let Ok(output) = run_git(worktree, &["ls-remote", "--symref", remote, "HEAD"]) {
+        if output.status.success() {
+            if let Some(branch) = parse_remote_symref_head(&String::from_utf8_lossy(&output.stdout)) {
+                return Some(branch);
+            }
+        }
+    }
+    for fallback in ["main", "master"] {
+        let ref_spec = format!("refs/remotes/{remote}/{fallback}^{{commit}}");
+        if run_git(worktree, &["rev-parse", "--verify", &ref_spec])
+            .is_ok_and(|o| o.status.success())
+        {
+            return Some(fallback.to_string());
+        }
+    }
+    None
+}
+
+fn git_sync_fork(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let params = params.ok_or_else(|| "git.syncFork requires params".to_string())?;
+    reject_remote_connection(params.get("connectionId").and_then(Value::as_str))?;
+    let worktree_path = params
+        .get("worktreePath")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "git.syncFork requires worktreePath".to_string())?;
+    let expected = params
+        .get("expectedUpstream")
+        .and_then(Value::as_object)
+        .ok_or_else(|| "git.syncFork requires expectedUpstream".to_string())?;
+    let expected_owner = expected
+        .get("owner")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "Invalid expected upstream owner".to_string())?;
+    let expected_repo = expected
+        .get("repo")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "Invalid expected upstream repo".to_string())?;
+
+    let (worktree, _) = authorize_path(ctx.app, worktree_path)?;
+    let _guard = MutationGuard::enter(&worktree);
+
+    let origin_remote = "origin";
+    let upstream_remote = "upstream";
+    let remotes_out = run_git_ok(&worktree, &["remote"])?;
+    let remotes: HashSet<String> = String::from_utf8_lossy(&remotes_out.stdout)
+        .lines()
+        .map(|l| l.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    if !remotes.contains(origin_remote) {
+        return Ok(json!({
+            "status": "blocked",
+            "reason": "missing-origin",
+            "originRemote": origin_remote,
+            "upstreamRemote": upstream_remote,
+            "ahead": 0,
+            "behind": 0,
+        }));
+    }
+    if !remotes.contains(upstream_remote) {
+        return Ok(json!({
+            "status": "blocked",
+            "reason": "missing-upstream",
+            "originRemote": origin_remote,
+            "upstreamRemote": upstream_remote,
+            "ahead": 0,
+            "behind": 0,
+        }));
+    }
+
+    let upstream_url = run_git(&worktree, &["remote", "get-url", upstream_remote])
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    let expected_slug = format!(
+        "{}/{}",
+        expected_owner.to_ascii_lowercase(),
+        expected_repo.to_ascii_lowercase()
+    );
+    if parse_github_owner_repo(&upstream_url).as_deref() != Some(expected_slug.as_str()) {
+        return Ok(json!({
+            "status": "blocked",
+            "reason": "upstream-mismatch",
+            "originRemote": origin_remote,
+            "upstreamRemote": upstream_remote,
+            "ahead": 0,
+            "behind": 0,
+        }));
+    }
+
+    let Some(branch_name) = resolve_remote_default_branch(&worktree, upstream_remote) else {
+        return Ok(json!({
+            "status": "blocked",
+            "reason": "missing-upstream-default-branch",
+            "originRemote": origin_remote,
+            "upstreamRemote": upstream_remote,
+            "ahead": 0,
+            "behind": 0,
+        }));
+    };
+    let head_ref_fmt = format!("refs/heads/{branch_name}");
+    run_git_ok(&worktree, &["check-ref-format", &head_ref_fmt])?;
+
+    let upstream_refspec = format!("+refs/heads/{branch_name}:refs/remotes/{upstream_remote}/{branch_name}");
+    if !run_git(&worktree, &["fetch", "--no-tags", "--prune", upstream_remote, &upstream_refspec])
+        .is_ok_and(|o| o.status.success())
+    {
+        return Ok(json!({
+            "status": "blocked",
+            "reason": "missing-upstream-default-branch",
+            "originRemote": origin_remote,
+            "upstreamRemote": upstream_remote,
+            "branchName": branch_name,
+            "ahead": 0,
+            "behind": 0,
+        }));
+    }
+    let origin_refspec = format!("+refs/heads/{branch_name}:refs/remotes/{origin_remote}/{branch_name}");
+    if !run_git(&worktree, &["fetch", "--no-tags", "--prune", origin_remote, &origin_refspec])
+        .is_ok_and(|o| o.status.success())
+    {
+        return Ok(json!({
+            "status": "blocked",
+            "reason": "missing-origin-branch",
+            "originRemote": origin_remote,
+            "upstreamRemote": upstream_remote,
+            "branchName": branch_name,
+            "ahead": 0,
+            "behind": 0,
+        }));
+    }
+
+    let upstream_commit = format!("refs/remotes/{upstream_remote}/{branch_name}^{{commit}}");
+    let origin_commit = format!("refs/remotes/{origin_remote}/{branch_name}^{{commit}}");
+    let Ok(up_out) = run_git_ok(&worktree, &["rev-parse", "--verify", &upstream_commit]) else {
+        return Ok(json!({
+            "status": "blocked",
+            "reason": "missing-upstream-default-branch",
+            "originRemote": origin_remote,
+            "upstreamRemote": upstream_remote,
+            "branchName": branch_name,
+            "ahead": 0,
+            "behind": 0,
+        }));
+    };
+    let Ok(orig_out) = run_git_ok(&worktree, &["rev-parse", "--verify", &origin_commit]) else {
+        return Ok(json!({
+            "status": "blocked",
+            "reason": "missing-origin-branch",
+            "originRemote": origin_remote,
+            "upstreamRemote": upstream_remote,
+            "branchName": branch_name,
+            "ahead": 0,
+            "behind": 0,
+        }));
+    };
+    let upstream_oid = String::from_utf8_lossy(&up_out.stdout).trim().to_string();
+    let origin_oid = String::from_utf8_lossy(&orig_out.stdout).trim().to_string();
+
+    let (ahead, behind) = if origin_oid == upstream_oid {
+        (0u64, 0u64)
+    } else {
+        let range = format!("{origin_oid}...{upstream_oid}");
+        let rev_out = run_git_ok(&worktree, &["rev-list", "--left-right", "--count", &range])?;
+        let text = String::from_utf8_lossy(&rev_out.stdout);
+        let mut nums = text.split_whitespace();
+        let a = nums.next().and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+        let b = nums.next().and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+        (a, b)
+    };
+
+    let is_anc = run_git(
+        &worktree,
+        &["merge-base", "--is-ancestor", &origin_oid, &upstream_oid],
+    )
+    .is_ok_and(|o| o.status.success());
+
+    if ahead > 0 || !is_anc {
+        return Ok(json!({
+            "status": "blocked",
+            "reason": "diverged",
+            "originRemote": origin_remote,
+            "upstreamRemote": upstream_remote,
+            "branchName": branch_name,
+            "ahead": ahead,
+            "behind": behind,
+        }));
+    }
+    if behind == 0 {
+        return Ok(json!({
+            "status": "up-to-date",
+            "originRemote": origin_remote,
+            "upstreamRemote": upstream_remote,
+            "branchName": branch_name,
+            "ahead": 0,
+            "behind": 0,
+        }));
+    }
+
+    let push_spec = format!("{upstream_oid}:refs/heads/{branch_name}");
+    run_git_ok(&worktree, &["push", origin_remote, &push_spec])?;
+    let _ = run_git(&worktree, &["fetch", "--no-tags", "--prune", origin_remote, &origin_refspec]);
+    Ok(json!({
+        "status": "synced",
+        "originRemote": origin_remote,
+        "upstreamRemote": upstream_remote,
+        "branchName": branch_name,
+        "ahead": ahead,
+        "behind": behind,
+    }))
+}
+
+fn find_agent_binary(agent_id: &str) -> Option<(&'static str, &'static str, Vec<&'static str>)> {
+    let candidates: &[(&str, &str, &str)] = &[
+        ("claude", "Claude Code", "claude"),
+        ("codex", "Codex", "codex"),
+        ("cursor", "Cursor", "cursor-agent"),
+        ("opencode", "OpenCode", "opencode"),
+        ("gemini", "Gemini CLI", "gemini"),
+    ];
+    let (_, label, bin) = candidates.iter().find(|(id, _, _)| *id == agent_id)?;
+    let args = match agent_id {
+        "claude" => vec!["-p"],
+        "codex" => vec!["exec"],
+        _ => vec![],
+    };
+    Some((label, bin, args))
+}
+
+fn git_discover_commit_message_models(
+    _ctx: &Ctx<'_>,
+    params: Option<Value>,
+) -> Result<Value, String> {
+    let params = params.ok_or_else(|| "git.discoverCommitMessageModels requires params".to_string())?;
+    if params
+        .get("connectionId")
+        .and_then(Value::as_str)
+        .is_some_and(|s| !s.trim().is_empty())
+    {
+        return Ok(json!({
+            "success": false,
+            "error": "Remote commit message model discovery is not migrated to Tauri yet.",
+        }));
+    }
+    let agent_id = params
+        .get("agentId")
+        .and_then(Value::as_str)
+        .unwrap_or("claude");
+    let (default_model_id, label) = match agent_id {
+        "claude" => ("claude-sonnet-4-5", "Claude Sonnet 4.5"),
+        "codex" => ("gpt-5-codex", "GPT-5 Codex"),
+        "cursor" => ("auto", "Auto"),
+        _ => ("default", "Default"),
+    };
+    Ok(json!({
+        "success": true,
+        "capability": {
+            "agentId": agent_id,
+            "models": [{ "id": default_model_id, "label": label, "isDefault": true }],
+            "defaultModelId": default_model_id,
+            "supportsThinkingLevel": false,
+        },
+        "models": [{ "id": default_model_id, "label": label, "isDefault": true }],
+        "defaultModelId": default_model_id,
+        "catalogOrigin": "spec",
+    }))
+}
+
+fn run_cli_text_generation(binary: &str, args: &[&str], worktree: &Path, prompt: &str) -> Result<String, String> {
+    let mut child = Command::new(binary)
+        .current_dir(worktree)
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| format!("spawn {binary}: {error}"))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin
+            .write_all(prompt.as_bytes())
+            .map_err(|error| format!("write prompt to {binary}: {error}"))?;
+    }
+    let output = child
+        .wait_with_output()
+        .map_err(|error| format!("wait for {binary}: {error}"))?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err(if stderr.is_empty() {
+            format!("{binary} exited with {}", output.status)
+        } else {
+            stderr
+        });
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if stdout.is_empty() {
+        return Err(format!("{binary} returned empty output"));
+    }
+    Ok(stdout)
+}
+
+fn git_generate_commit_message(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let params = params.ok_or_else(|| "git.generateCommitMessage requires params".to_string())?;
+    reject_remote_connection(params.get("connectionId").and_then(Value::as_str))?;
+    let worktree_path = params
+        .get("worktreePath")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "git.generateCommitMessage requires worktreePath".to_string())?;
+    let cancel_key = format!("commit:{worktree_path}");
+    if consume_token_cancelled(Some(&cancel_key)) {
+        return Ok(json!({
+            "success": false,
+            "canceled": true,
+            "error": "Generation was canceled.",
+        }));
+    }
+    let (worktree, _) = authorize_path(ctx.app, worktree_path)?;
+    let diff_out = run_git_ok(&worktree, &["diff", "--cached"])?;
+    let diff = String::from_utf8_lossy(&diff_out.stdout);
+    if diff.trim().is_empty() {
+        return Ok(json!({
+            "success": false,
+            "error": "No staged changes to summarize.",
+            "errorCode": "noStagedChanges",
+        }));
+    }
+    let agent_id = params
+        .get("sourceControlAiResolvedParams")
+        .and_then(|v| v.get("agentId"))
+        .and_then(Value::as_str)
+        .unwrap_or("claude");
+    let Some((label, bin, args)) = find_agent_binary(agent_id) else {
+        return Ok(json!({
+            "success": false,
+            "error": "Choose a supported Source Control AI agent in Settings.",
+            "errorCode": "sourceControlAgentUnsupported",
+        }));
+    };
+    let truncated_diff: String = diff.chars().take(24_000).collect();
+    let prompt = format!(
+        "Write a concise, clear git commit message (subject line <= 72 chars, optional brief body) summarizing ONLY these staged changes. Output only the commit message text.\n\n{truncated_diff}"
+    );
+    match run_cli_text_generation(bin, &args, &worktree, &prompt) {
+        Ok(message) => {
+            if consume_token_cancelled(Some(&cancel_key)) {
+                return Ok(json!({
+                    "success": false,
+                    "canceled": true,
+                    "error": "Generation was canceled.",
+                }));
+            }
+            Ok(json!({
+                "success": true,
+                "message": message,
+                "agentLabel": label,
+            }))
+        }
+        Err(detail) => Ok(json!({
+            "success": false,
+            "error": format!("{label} failed to start or generate commit message."),
+            "errorCode": "agentFailedToStart",
+            "errorDetail": detail,
+        })),
+    }
+}
+
+fn git_cancel_generate_commit_message(
+    _ctx: &Ctx<'_>,
+    params: Option<Value>,
+) -> Result<Value, String> {
+    if let Some(worktree_path) = params
+        .as_ref()
+        .and_then(|v| v.get("worktreePath"))
+        .and_then(Value::as_str)
+    {
+        mark_token_cancelled(&format!("commit:{worktree_path}"));
+    }
+    Ok(Value::Null)
+}
+
+fn git_generate_pull_request_fields(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let params = params.ok_or_else(|| "git.generatePullRequestFields requires params".to_string())?;
+    reject_remote_connection(params.get("connectionId").and_then(Value::as_str))?;
+    let worktree_path = params
+        .get("worktreePath")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "git.generatePullRequestFields requires worktreePath".to_string())?;
+    let cancel_key = format!("pr:{worktree_path}");
+    if consume_token_cancelled(Some(&cancel_key)) {
+        return Ok(json!({
+            "success": false,
+            "canceled": true,
+            "error": "Generation was canceled.",
+        }));
+    }
+    let base = params
+        .get("base")
+        .and_then(Value::as_str)
+        .map(validate_git_ref_arg)
+        .transpose()?
+        .unwrap_or_else(|| "main".to_string());
+    let (worktree, _) = authorize_path(ctx.app, worktree_path)?;
+    let range = format!("{base}...HEAD");
+    let diff_stat = run_git(&worktree, &["diff", "--stat", &range])
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    if diff_stat.is_empty() {
+        return Ok(json!({
+            "success": false,
+            "error": "No branch changes to summarize.",
+            "errorCode": "noBranchChanges",
+        }));
+    }
+    let agent_id = params
+        .get("sourceControlAiResolvedParams")
+        .and_then(|v| v.get("agentId"))
+        .and_then(Value::as_str)
+        .unwrap_or("claude");
+    let Some((label, bin, args)) = find_agent_binary(agent_id) else {
+        return Ok(json!({
+            "success": false,
+            "error": "Choose a supported Source Control AI agent in Settings.",
+            "errorCode": "sourceControlAgentUnsupported",
+        }));
+    };
+    let draft = params.get("draft").and_then(Value::as_bool).unwrap_or(false);
+    let log_out = run_git(&worktree, &["log", "--oneline", "-n", "20", &format!("{base}..HEAD")])
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+        .unwrap_or_default();
+    let prompt = format!(
+        "Respond with raw JSON {{\"title\":\"...\",\"body\":\"...\"}} summarizing this PR against {base}.\nCommits:\n{log_out}\nDiff stat:\n{diff_stat}"
+    );
+    match run_cli_text_generation(bin, &args, &worktree, &prompt) {
+        Ok(raw) => {
+            let parsed = serde_json::from_str::<Value>(&raw).ok();
+            let title = parsed
+                .as_ref()
+                .and_then(|v| v.get("title"))
+                .and_then(Value::as_str)
+                .map(str::to_string)
+                .unwrap_or_else(|| raw.lines().next().unwrap_or("Update branch").to_string());
+            let body = parsed
+                .as_ref()
+                .and_then(|v| v.get("body"))
+                .and_then(Value::as_str)
+                .map(str::to_string)
+                .unwrap_or(diff_stat);
+            Ok(json!({
+                "success": true,
+                "fields": {
+                    "base": base,
+                    "title": title,
+                    "body": body,
+                    "draft": draft,
+                },
+                "agentLabel": label,
+            }))
+        }
+        Err(detail) => Ok(json!({
+            "success": false,
+            "error": format!("{label} failed to start or generate pull request details."),
+            "errorCode": "agentFailedToStart",
+            "errorDetail": detail,
+        })),
+    }
+}
+
+fn git_cancel_generate_pull_request_fields(
+    _ctx: &Ctx<'_>,
+    params: Option<Value>,
+) -> Result<Value, String> {
+    if let Some(worktree_path) = params
+        .as_ref()
+        .and_then(|v| v.get("worktreePath"))
+        .and_then(Value::as_str)
+    {
+        mark_token_cancelled(&format!("pr:{worktree_path}"));
+    }
+    Ok(Value::Null)
+}
+
 pub const ROUTES: Routes = &[
     ("git.status", git_status),
+    ("git.cancelStatus", git_cancel_status),
+    (
+        "git.setStatusUpstreamRefWatch",
+        git_set_status_upstream_ref_watch,
+    ),
     ("git.diff", git_diff),
     ("git.stage", git_stage),
     ("git.unstage", git_unstage),
@@ -2485,7 +3295,11 @@ pub const ROUTES: Routes = &[
     ("git.abortRebase", git_abort_rebase),
     ("git.conflictOperation", git_conflict_operation),
     ("git.checkIgnored", git_check_ignored),
+    ("git.atRiskLocalFiles", git_at_risk_local_files),
+    ("git.cancelAtRiskLocalFiles", git_cancel_at_risk_local_files),
+    ("git.findHugeFoldersToIgnore", git_find_huge_folders_to_ignore),
     ("git.fetch", git_fetch),
+    ("git.syncFork", git_sync_fork),
     ("git.push", git_push),
     ("git.pull", git_pull),
     ("git.createBranch", git_create_branch),
@@ -2512,6 +3326,23 @@ pub const ROUTES: Routes = &[
     ("git.revert", git_revert),
     ("git.sequencerAbort", git_sequencer_abort),
     ("git.sequencerContinue", git_sequencer_continue),
+    (
+        "git.discoverCommitMessageModels",
+        git_discover_commit_message_models,
+    ),
+    ("git.generateCommitMessage", git_generate_commit_message),
+    (
+        "git.cancelGenerateCommitMessage",
+        git_cancel_generate_commit_message,
+    ),
+    (
+        "git.generatePullRequestFields",
+        git_generate_pull_request_fields,
+    ),
+    (
+        "git.cancelGeneratePullRequestFields",
+        git_cancel_generate_pull_request_fields,
+    ),
 ];
 
 #[cfg(test)]
@@ -2771,5 +3602,35 @@ mod tests {
                 .as_deref(),
             Some("https://bitbucket.org/org/repo/commits/abc123")
         );
+    }
+
+    #[test]
+    fn at_risk_local_files_and_huge_folders_scan_real_repo() {
+        let dir = std::env::temp_dir().join(format!(
+            "orca_git_risk_{}",
+            crate::storage::random_uuid_v4().unwrap()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(Command::new("git").arg("init").current_dir(&dir).output().unwrap().status.success());
+        std::fs::write(dir.join(".gitignore"), ".env\nignored.log\n").unwrap();
+        std::fs::write(dir.join(".env"), "SECRET=1").unwrap();
+        std::fs::write(dir.join("ignored.log"), "log").unwrap();
+        std::fs::create_dir_all(dir.join("node_modules/pkg")).unwrap();
+        std::fs::write(dir.join("node_modules/pkg/index.js"), "module.exports = {}").unwrap();
+
+        let risk = collect_at_risk_local_files(&dir).unwrap();
+        let samples = risk["samplePaths"].as_array().unwrap();
+        assert_eq!(samples[0], ".env");
+        assert!(samples.iter().any(|s| s == "ignored.log"));
+        assert!(!samples.iter().any(|s| s.as_str().unwrap().contains("node_modules")));
+
+        let huge = collect_huge_folders_to_ignore(&dir).unwrap();
+        assert!(huge.contains(&"node_modules".to_string()));
+        assert_eq!(
+            parse_github_owner_repo("git@github.com:stablyai/orca.git").as_deref(),
+            Some("stablyai/orca")
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

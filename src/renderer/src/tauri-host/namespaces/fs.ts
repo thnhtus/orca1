@@ -1,14 +1,10 @@
 import type { PreloadApi } from '../../../../preload/api-types'
-import type { LocalLogTailReadResult } from '../../../../shared/file-content/local-log-tail-types'
-import type { RuntimeFileReadChunkResult } from '../../../../shared/file-content/runtime-file-read'
-import type { SearchResult } from '../../../../shared/file-search/code-search-types'
 import {
   validatePathExistenceBatch,
   type PathExistenceResult
 } from '../../../../shared/file-access/path-existence-batch'
-import type { DirEntry } from '../../../../shared/file-listing/directory-entry'
-import type { MarkdownDocument } from '../../../../shared/file-listing/file-document'
 import { sortDirEntries } from '../../../../shared/file-listing/file-name-sort'
+import type { WatchWorktreeResult } from '../../../../shared/file-watch/watch-worktree-result'
 import {
   compareDiskWritePrecondition,
   diskConflictFromReadFailure,
@@ -21,7 +17,6 @@ import type { NamespaceRegistration } from '../namespace-registry'
 
 type FsApi = PreloadApi['fs']
 type ReadFileResult = Awaited<ReturnType<FsApi['readFile']>>
-type StatResult = Awaited<ReturnType<FsApi['stat']>>
 
 function uint8ArrayToBase64(bytes: Uint8Array): string {
   let binary = ''
@@ -30,6 +25,15 @@ function uint8ArrayToBase64(bytes: Uint8Array): string {
     binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize))
   }
   return btoa(binary)
+}
+
+function base64ToUint8Array(base64: string): Uint8Array {
+  const binary = atob(base64)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return bytes
 }
 
 async function writeFileWithPrecondition(
@@ -61,132 +65,97 @@ async function writeFileWithPrecondition(
   return hostCall<FileWriteResult>('fs.writeFile', args)
 }
 
+const members = {
+  getPathForFile: (file) => file.name,
+  prepareDroppedPaths: (args) => hostCall('fs.prepareDroppedPaths', args),
+  readFileChunk: (args) => hostCall('fs.readFileChunk', args),
+  readDir: async (args) => sortDirEntries(await hostCall('fs.readDir', args)),
+  readFile: (args) => hostCall('fs.readFile', args),
+  readPreviewRange: async (args) => {
+    const res = await hostCall<{ contentBase64: string }>('fs.readPreviewRange', args)
+    return base64ToUint8Array(res.contentBase64)
+  },
+  grantRuntimeFilePreview: (args) => hostCall('fs.grantRuntimeFilePreview', args),
+  readLocalLogTail: (args) => hostCall('fs.readLocalLogTail', args),
+  startLocalLogTail: async (args) => {
+    await hostCall<null>('fs.startLocalLogTail', args)
+  },
+  stopLocalLogTail: async (args) => {
+    await hostCall<null>('fs.stopLocalLogTail', args)
+  },
+  onLocalLogTailChanged: (callback) => hostSubscribe('fs:localLogTailChanged', callback),
+  downloadFile: (args) => hostCall('fs.downloadFile', args),
+  downloadFolder: (args) => hostCall('fs.downloadFolder', args),
+  saveDownloadedFile: (args) => hostCall('fs.saveDownloadedFile', args),
+  startDownloadedFile: (args) => hostCall('fs.startDownloadedFile', args),
+  appendDownloadedFileChunk: (args) => hostCall('fs.appendDownloadedFileChunk', args),
+  finishDownloadedFile: (args) => hostCall('fs.finishDownloadedFile', args),
+  cancelDownloadedFile: (args) => hostCall('fs.cancelDownloadedFile', args),
+  listMarkdownDocuments: (args) => hostCall('fs.listMarkdownDocuments', args),
+  writeFile: (args) => writeFileWithPrecondition(args),
+  writeFileBytes: (args) => {
+    if (!(args.bytes instanceof Uint8Array)) {
+      return Promise.reject(new Error('Missing file content'))
+    }
+    return hostCall<FileWriteResult>('fs.writeFileBytes', {
+      filePath: args.filePath,
+      contentBase64: uint8ArrayToBase64(args.bytes),
+      connectionId: args.connectionId,
+      diskPrecondition: args.diskPrecondition
+    })
+  },
+  createFile: async (args) => {
+    await hostCall<null>('fs.createFile', args)
+  },
+  createDir: async (args) => {
+    await hostCall<null>('fs.createDir', args)
+  },
+  rename: async (args) => {
+    await hostCall<null>('fs.rename', args)
+  },
+  copy: async (args) => {
+    await hostCall<null>('fs.copy', args)
+  },
+  deletePath: async (args) => {
+    await hostCall<null>('fs.deletePath', args)
+  },
+  stat: (args) => hostCall('fs.stat', args),
+  findSymlinkBelowRoot: (args) => hostCall('fs.findSymlinkBelowRoot', args),
+  pathsExist: (args): Promise<PathExistenceResult[]> => {
+    validatePathExistenceBatch(args.filePaths)
+    return hostCall<PathExistenceResult[]>('fs.pathsExist', args)
+  },
+  pathExists: (args) => hostCall('fs.pathExists', args),
+  listFiles: (args) => hostCall('fs.listFiles', args),
+  cancelListFiles: async (args) => {
+    await hostCall<null>('fs.cancelListFiles', args)
+  },
+  cancelSearch: async (args) => {
+    await hostCall<null>('fs.cancelSearch', args)
+  },
+  search: (args) => hostCall('fs.search', args),
+  importExternalPaths: (args) => hostCall('fs.importExternalPaths', args),
+  stageExternalPathsForRuntimeUpload: (args) =>
+    hostCall('fs.stageExternalPathsForRuntimeUpload', args),
+  uploadExternalFileToRuntime: (args) => hostCall('fs.uploadExternalFileToRuntime', args),
+  resolveDroppedPathsForAgent: (args) => hostCall('fs.resolveDroppedPathsForAgent', args),
+  uploadPathsToAgentSessionAttachments: (args) =>
+    hostCall('fs.uploadPathsToAgentSessionAttachments', args),
+  watchWorktree: async (args): Promise<WatchWorktreeResult | undefined> => {
+    const res = await hostCall<WatchWorktreeResult | null>('fs.watchWorktree', args)
+    return res ?? undefined
+  },
+  unwatchWorktree: async (args) => {
+    await hostCall<null>('fs.unwatchWorktree', args)
+  },
+  onFsChanged: (callback) => hostSubscribe('fs:changed', callback)
+} satisfies Required<FsApi>
+
 const registration: NamespaceRegistration = {
   namespace: 'fs',
-  members: {
-    readDir: async (args: Parameters<FsApi['readDir']>[0]): Promise<DirEntry[]> => {
-      const entries = await hostCall<DirEntry[]>('fs.readDir', args)
-      return sortDirEntries(entries)
-    },
-    readFile: (args: Parameters<FsApi['readFile']>[0]): Promise<ReadFileResult> =>
-      hostCall<ReadFileResult>('fs.readFile', args),
-    readFileChunk: (
-      args: Parameters<FsApi['readFileChunk']>[0]
-    ): Promise<RuntimeFileReadChunkResult> =>
-      hostCall<RuntimeFileReadChunkResult>('fs.readFileChunk', args),
-    writeFile: (args: Parameters<FsApi['writeFile']>[0]): Promise<FileWriteResult> =>
-      writeFileWithPrecondition(args),
-    writeFileBytes: (
-      args: Parameters<NonNullable<FsApi['writeFileBytes']>>[0]
-    ): Promise<FileWriteResult> => {
-      if (!(args.bytes instanceof Uint8Array)) {
-        return Promise.reject(new Error('Missing file content'))
-      }
-      return hostCall<FileWriteResult>('fs.writeFileBytes', {
-        filePath: args.filePath,
-        contentBase64: uint8ArrayToBase64(args.bytes),
-        connectionId: args.connectionId,
-        diskPrecondition: args.diskPrecondition
-      })
-    },
-    readLocalLogTail: (
-      args: Parameters<FsApi['readLocalLogTail']>[0]
-    ): Promise<LocalLogTailReadResult> =>
-      hostCall<LocalLogTailReadResult>('fs.readLocalLogTail', args),
-    startLocalLogTail: async (args: Parameters<FsApi['startLocalLogTail']>[0]): Promise<void> => {
-      await hostCall<null>('fs.startLocalLogTail', args)
-    },
-    stopLocalLogTail: async (args: Parameters<FsApi['stopLocalLogTail']>[0]): Promise<void> => {
-      await hostCall<null>('fs.stopLocalLogTail', args)
-    },
-    onLocalLogTailChanged: (callback: Parameters<FsApi['onLocalLogTailChanged']>[0]) =>
-      hostSubscribe('fs:localLogTailChanged', callback),
-    saveDownloadedFile: (
-      args: Parameters<FsApi['saveDownloadedFile']>[0]
-    ): ReturnType<FsApi['saveDownloadedFile']> =>
-      hostCall<Awaited<ReturnType<FsApi['saveDownloadedFile']>>>('fs.saveDownloadedFile', args),
-    startDownloadedFile: (
-      args: Parameters<FsApi['startDownloadedFile']>[0]
-    ): ReturnType<FsApi['startDownloadedFile']> =>
-      hostCall<Awaited<ReturnType<FsApi['startDownloadedFile']>>>('fs.startDownloadedFile', args),
-    appendDownloadedFileChunk: (
-      args: Parameters<FsApi['appendDownloadedFileChunk']>[0]
-    ): ReturnType<FsApi['appendDownloadedFileChunk']> =>
-      hostCall<Awaited<ReturnType<FsApi['appendDownloadedFileChunk']>>>(
-        'fs.appendDownloadedFileChunk',
-        args
-      ),
-    finishDownloadedFile: (
-      args: Parameters<FsApi['finishDownloadedFile']>[0]
-    ): ReturnType<FsApi['finishDownloadedFile']> =>
-      hostCall<Awaited<ReturnType<FsApi['finishDownloadedFile']>>>('fs.finishDownloadedFile', args),
-    cancelDownloadedFile: (
-      args: Parameters<FsApi['cancelDownloadedFile']>[0]
-    ): ReturnType<FsApi['cancelDownloadedFile']> =>
-      hostCall<Awaited<ReturnType<FsApi['cancelDownloadedFile']>>>('fs.cancelDownloadedFile', args),
-    prepareDroppedPaths: (
-      args: Parameters<FsApi['prepareDroppedPaths']>[0]
-    ): ReturnType<FsApi['prepareDroppedPaths']> =>
-      hostCall<Awaited<ReturnType<FsApi['prepareDroppedPaths']>>>('fs.prepareDroppedPaths', args),
-    importExternalPaths: (
-      args: Parameters<FsApi['importExternalPaths']>[0]
-    ): ReturnType<FsApi['importExternalPaths']> =>
-      hostCall<Awaited<ReturnType<FsApi['importExternalPaths']>>>('fs.importExternalPaths', args),
-    resolveDroppedPathsForAgent: (
-      args: Parameters<FsApi['resolveDroppedPathsForAgent']>[0]
-    ): ReturnType<FsApi['resolveDroppedPathsForAgent']> =>
-      hostCall<Awaited<ReturnType<FsApi['resolveDroppedPathsForAgent']>>>(
-        'fs.resolveDroppedPathsForAgent',
-        args
-      ),
-    listMarkdownDocuments: (
-      args: Parameters<FsApi['listMarkdownDocuments']>[0]
-    ): Promise<MarkdownDocument[]> =>
-      hostCall<MarkdownDocument[]>('fs.listMarkdownDocuments', args),
-    findSymlinkBelowRoot: (
-      args: Parameters<FsApi['findSymlinkBelowRoot']>[0]
-    ): Promise<string | null> => hostCall<string | null>('fs.findSymlinkBelowRoot', args),
-    cancelListFiles: async (args: Parameters<FsApi['cancelListFiles']>[0]): Promise<void> => {
-      await hostCall<null>('fs.cancelListFiles', args)
-    },
-    cancelSearch: async (args: Parameters<FsApi['cancelSearch']>[0]): Promise<void> => {
-      await hostCall<null>('fs.cancelSearch', args)
-    },
-    createFile: async (args: Parameters<FsApi['createFile']>[0]): Promise<void> => {
-      await hostCall<null>('fs.createFile', args)
-    },
-    createDir: async (args: Parameters<FsApi['createDir']>[0]): Promise<void> => {
-      await hostCall<null>('fs.createDir', args)
-    },
-    rename: async (args: Parameters<FsApi['rename']>[0]): Promise<void> => {
-      await hostCall<null>('fs.rename', args)
-    },
-    copy: async (args: Parameters<FsApi['copy']>[0]): Promise<void> => {
-      await hostCall<null>('fs.copy', args)
-    },
-    deletePath: async (args: Parameters<FsApi['deletePath']>[0]): Promise<void> => {
-      await hostCall<null>('fs.deletePath', args)
-    },
-    stat: (args: Parameters<FsApi['stat']>[0]): Promise<StatResult> =>
-      hostCall<StatResult>('fs.stat', args),
-    pathExists: (args: Parameters<FsApi['pathExists']>[0]): Promise<boolean> =>
-      hostCall<boolean>('fs.pathExists', args),
-    pathsExist: (args: {
-      filePaths: string[]
-      connectionId?: string
-    }): Promise<PathExistenceResult[]> => {
-      validatePathExistenceBatch(args.filePaths)
-      return hostCall<PathExistenceResult[]>('fs.pathsExist', args)
-    },
-    listFiles: (args: Parameters<FsApi['listFiles']>[0]): Promise<string[]> =>
-      hostCall<string[]>('fs.listFiles', args),
-    search: (args: Parameters<FsApi['search']>[0]): Promise<SearchResult> =>
-      hostCall<SearchResult>('fs.search', args)
-  },
+  members,
   smoke: async () => {
-    const denied = await hostCall<boolean>('fs.pathExists', {
-      filePath: '/etc/passwd'
-    })
+    const denied = await members.pathExists({ filePath: '/etc/passwd' })
     return { fsUnauthorizedPathHidden: denied === false }
   }
 }

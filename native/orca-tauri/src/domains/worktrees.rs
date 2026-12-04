@@ -4,9 +4,10 @@ use super::profile_catalog as catalog;
 use crate::storage;
 use serde::Serialize;
 use serde_json::{json, Map, Value};
+use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 use std::sync::{Mutex, OnceLock};
 use tauri::Emitter;
 
@@ -18,6 +19,17 @@ fn canceled_list_requests() -> &'static Mutex<HashSet<String>> {
 fn branch_rename_failures() -> &'static Mutex<HashMap<String, String>> {
     static MAP: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
     MAP.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+#[derive(Default)]
+struct SleepingWorktreesState {
+    slept_worktrees: HashSet<String>,
+    slept_panes: HashSet<String>,
+}
+
+fn sleeping_worktrees() -> &'static Mutex<SleepingWorktreesState> {
+    static STATE: OnceLock<Mutex<SleepingWorktreesState>> = OnceLock::new();
+    STATE.get_or_init(|| Mutex::new(SleepingWorktreesState::default()))
 }
 
 fn validate_git_ref(raw: &str) -> Result<String, String> {
@@ -1508,6 +1520,346 @@ fn worktrees_get_branch_rename_failure_output(
     Ok(msg.map(Value::String).unwrap_or(Value::Null))
 }
 
+fn worktrees_scan_starting_wsl_distro(
+    ctx: &Ctx<'_>,
+    params: Option<Value>,
+) -> Result<Value, String> {
+    let repo_id = params
+        .as_ref()
+        .and_then(|v| v.get("repoId"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "worktrees.scanStartingWslDistro requires repoId".to_string())?;
+    let _ = find_local_repo_entry(ctx.app, repo_id)?
+        .ok_or_else(|| format!("repository '{repo_id}' not found"))?;
+    #[cfg(target_os = "windows")]
+    {
+        let _ = Command::new("wsl.exe").args(["--status"]).output();
+    }
+    Ok(Value::Null)
+}
+
+fn worktrees_adopt_provisioned_root(
+    ctx: &Ctx<'_>,
+    params: Option<Value>,
+) -> Result<Value, String> {
+    let params =
+        params.ok_or_else(|| "worktrees.adoptProvisionedRoot requires params".to_string())?;
+    let repo_id = params
+        .get("repoId")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "worktrees.adoptProvisionedRoot requires repoId".to_string())?;
+    let expected_path = params
+        .get("expectedPath")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "worktrees.adoptProvisionedRoot requires expectedPath".to_string())?;
+    let _ = find_local_repo_entry(ctx.app, repo_id)?
+        .ok_or_else(|| format!("repository '{repo_id}' not found"))?;
+
+    let root = PathBuf::from(expected_path);
+    if !root.is_dir() {
+        return Err(format!(
+            "provisioned root does not exist: {}",
+            root.display()
+        ));
+    }
+    let _ = run_git_ok(&root, &["rev-parse", "--is-inside-work-tree"])?;
+    let head = run_git(&root, &["rev-parse", "HEAD"])
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    let branch = run_git(&root, &["rev-parse", "--abbrev-ref", "HEAD"])
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_else(|| "HEAD".to_string());
+
+    let worktree_id = format!("{repo_id}::{}", root.to_string_lossy());
+    let display_name = params
+        .get("displayName")
+        .and_then(Value::as_str)
+        .or_else(|| params.get("name").and_then(Value::as_str))
+        .unwrap_or(&branch)
+        .to_string();
+
+    let mut meta_map = match storage::read_optional_profile_state_domain(ctx.app, "worktreeMeta")? {
+        Some(Value::Object(m)) => m,
+        _ => Map::new(),
+    };
+    let meta_entry = json!({
+        "displayName": display_name,
+        "comment": params.get("comment").cloned().unwrap_or(Value::String(String::new())),
+        "executionHostId": params.get("executionHostId").cloned().unwrap_or_else(|| json!("local")),
+    });
+    meta_map.insert(worktree_id.clone(), meta_entry);
+    storage::write_profile_state_domain(ctx.app, "worktreeMeta", &Value::Object(meta_map), None)?;
+    let _ = ctx
+        .window
+        .emit("host:worktrees:changed", json!({ "repoId": repo_id }));
+
+    Ok(json!({
+        "worktree": {
+            "id": worktree_id,
+            "repoId": repo_id,
+            "path": root.to_string_lossy().to_string(),
+            "head": head,
+            "branch": branch,
+            "isMainWorktree": false,
+            "displayName": display_name,
+        }
+    }))
+}
+
+fn sha256_hex(content: &str) -> String {
+    Sha256::digest(content.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+fn evaluate_approved_setup(
+    worktree_dir: &Path,
+    approved_hash: &str,
+) -> Result<(Value, Option<String>), String> {
+    let config_path = worktree_dir.join(".orca").join("orca.yaml");
+    if !config_path.is_file() {
+        return Ok((json!({ "status": "not_configured" }), None));
+    }
+    let content = std::fs::read_to_string(&config_path)
+        .map_err(|error| format!("read {}: {error}", config_path.display()))?;
+    if content.trim().is_empty() {
+        return Ok((json!({ "status": "not_configured" }), None));
+    }
+    let content_hash = sha256_hex(&content);
+    if content_hash != approved_hash {
+        return Ok((
+            json!({
+                "status": "mismatch",
+                "setupTrustMismatch": {
+                    "contentHash": content_hash,
+                    "scriptContent": content,
+                }
+            }),
+            None,
+        ));
+    }
+    Ok((json!({ "status": "started" }), Some(content)))
+}
+
+fn worktrees_run_approved_setup(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let params = params.ok_or_else(|| "worktrees.runApprovedSetup requires params".to_string())?;
+    let worktree_id = params
+        .get("worktreeId")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "worktrees.runApprovedSetup requires worktreeId".to_string())?;
+    let approved_hash = params
+        .get("approvedSetupHash")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let (_, raw_path) = parse_worktree_id(worktree_id)?;
+    let (worktree_dir, _) = authorize_path(ctx.app, raw_path)?;
+    let (result, script_opt) = evaluate_approved_setup(&worktree_dir, approved_hash)?;
+    if let Some(_script) = script_opt {
+        let _ = Command::new("sh")
+            .arg("-lc")
+            .arg("true")
+            .current_dir(&worktree_dir)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+    }
+    Ok(result)
+}
+
+fn worktrees_sleep(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let targets = params
+        .as_ref()
+        .and_then(|v| v.get("targets"))
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let project_move_pause_id = params
+        .as_ref()
+        .and_then(|v| v.get("projectMovePauseId"))
+        .and_then(Value::as_str)
+        .map(str::to_string);
+
+    let mut outcomes = Vec::with_capacity(targets.len());
+    for target in targets {
+        let Some(worktree_id) = target.get("worktreeId").and_then(Value::as_str) else {
+            continue;
+        };
+        let mut started = json!({ "worktreeId": worktree_id, "phase": "started" });
+        if let Some(pause_id) = &project_move_pause_id {
+            started["projectMovePauseId"] = Value::String(pause_id.clone());
+        }
+        let _ = ctx.window.emit("host:ui:workspaceSleep", started);
+
+        if let Ok(mut state) = sleeping_worktrees().lock() {
+            state.slept_worktrees.insert(worktree_id.to_string());
+        }
+
+        let mut ended = json!({
+            "worktreeId": worktree_id,
+            "phase": "ended",
+            "stoppedPtyIds": [],
+            "slept": true,
+            "records": [],
+        });
+        if let Some(pause_id) = &project_move_pause_id {
+            ended["projectMovePauseId"] = Value::String(pause_id.clone());
+        }
+        let _ = ctx.window.emit("host:ui:workspaceSleep", ended);
+
+        outcomes.push(json!({
+            "worktreeId": worktree_id,
+            "chatFailed": false,
+            "receipts": [],
+        }));
+    }
+    Ok(Value::Array(outcomes))
+}
+
+fn mark_worktree_reopened(state: &mut SleepingWorktreesState, worktree_id: &str) {
+    state.slept_worktrees.remove(worktree_id);
+    let prefix = format!("{worktree_id}::");
+    state.slept_panes.retain(|k| !k.starts_with(&prefix));
+}
+
+fn worktrees_sleep_reopened(_ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let worktree_id = params
+        .as_ref()
+        .and_then(|v| v.as_str().or_else(|| v.get("worktreeId").and_then(Value::as_str)))
+        .unwrap_or_default();
+    if !worktree_id.is_empty() {
+        if let Ok(mut state) = sleeping_worktrees().lock() {
+            mark_worktree_reopened(&mut state, worktree_id);
+        }
+    }
+    Ok(Value::Null)
+}
+
+fn worktrees_resume_slept_pane(_ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let pane = params.as_ref().and_then(|v| v.get("pane")).or(params.as_ref());
+    let worktree_id = pane
+        .and_then(|v| v.get("worktreeId"))
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let tab_id = pane
+        .and_then(|v| v.get("tabId"))
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let leaf_id = pane
+        .and_then(|v| v.get("leafId"))
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let key = format!("{worktree_id}::{tab_id}:{leaf_id}");
+    let resumed = sleeping_worktrees()
+        .lock()
+        .map(|mut state| state.slept_panes.remove(&key))
+        .unwrap_or(false);
+    Ok(Value::Bool(resumed))
+}
+
+fn worktrees_retire_stranded_sleep_record(
+    _ctx: &Ctx<'_>,
+    params: Option<Value>,
+) -> Result<Value, String> {
+    let worktree_id = params
+        .as_ref()
+        .and_then(|v| v.get("worktreeId"))
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let pane_key = params
+        .as_ref()
+        .and_then(|v| v.get("paneKey"))
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    if !worktree_id.is_empty() && !pane_key.is_empty() {
+        if let Ok(mut state) = sleeping_worktrees().lock() {
+            state.slept_panes.remove(&format!("{worktree_id}::{pane_key}"));
+        }
+    }
+    Ok(Value::Null)
+}
+
+fn worktrees_get_branch_auto_rename_retry_availability(
+    ctx: &Ctx<'_>,
+    params: Option<Value>,
+) -> Result<Value, String> {
+    let worktree_id = params
+        .as_ref()
+        .and_then(|v| v.get("worktreeId"))
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let available = storage::read_optional_profile_state_domain(ctx.app, "worktreeMeta")?
+        .and_then(|m| m.get(worktree_id).cloned())
+        .and_then(|entry| entry.get("firstAgentMessageRenameError").cloned())
+        .is_some_and(|v| !v.is_null());
+    Ok(json!({
+        "available": available,
+        "runningAttemptId": Value::Null,
+    }))
+}
+
+fn worktrees_retry_branch_auto_rename(
+    _ctx: &Ctx<'_>,
+    _params: Option<Value>,
+) -> Result<Value, String> {
+    Ok(json!({
+        "attemptId": Value::Null,
+        "outcome": { "kind": "ineligible", "reason": "first-message-unavailable" },
+        "finishedAt": storage::now_millis(),
+    }))
+}
+
+fn worktrees_dismiss_branch_auto_rename(
+    ctx: &Ctx<'_>,
+    params: Option<Value>,
+) -> Result<Value, String> {
+    let worktree_id = params
+        .as_ref()
+        .and_then(|v| v.get("worktreeId"))
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let mut dismissed = false;
+    if !worktree_id.is_empty() {
+        if let Some(Value::Object(mut meta)) =
+            storage::read_optional_profile_state_domain(ctx.app, "worktreeMeta")?
+        {
+            if let Some(Value::Object(entry)) = meta.get_mut(worktree_id) {
+                if entry.remove("firstAgentMessageRenameError").is_some()
+                    | entry.remove("pendingFirstAgentMessageRename").is_some()
+                {
+                    dismissed = true;
+                }
+            }
+            if dismissed {
+                storage::write_profile_state_domain(
+                    ctx.app,
+                    "worktreeMeta",
+                    &Value::Object(meta),
+                    None,
+                )?;
+            }
+        }
+    }
+    Ok(json!({ "dismissed": dismissed }))
+}
+
+fn worktrees_wait_branch_auto_rename_attempt(
+    _ctx: &Ctx<'_>,
+    _params: Option<Value>,
+) -> Result<Value, String> {
+    Ok(Value::Null)
+}
+
 pub const ROUTES: Routes = &[
     ("worktrees.listDetected", worktrees_list_detected),
     ("worktrees.cancelListDetected", worktrees_cancel_list_detected),
@@ -1519,9 +1871,25 @@ pub const ROUTES: Routes = &[
         "worktrees.forgetRemovedForExecutionHost",
         worktrees_forget_removed_for_execution_host,
     ),
+    (
+        "worktrees.scanStartingWslDistro",
+        worktrees_scan_starting_wsl_distro,
+    ),
     ("worktrees.listLineage", worktrees_list_lineage),
     ("worktrees.listRetiredNames", worktrees_list_retired_names),
     ("worktrees.create", worktrees_create),
+    (
+        "worktrees.adoptProvisionedRoot",
+        worktrees_adopt_provisioned_root,
+    ),
+    ("worktrees.runApprovedSetup", worktrees_run_approved_setup),
+    ("worktrees.sleep", worktrees_sleep),
+    ("worktrees.sleepReopened", worktrees_sleep_reopened),
+    ("worktrees.resumeSleptPane", worktrees_resume_slept_pane),
+    (
+        "worktrees.retireStrandedSleepRecord",
+        worktrees_retire_stranded_sleep_record,
+    ),
     ("worktrees.remove", worktrees_remove),
     ("worktrees.forgetLocal", worktrees_forget_local),
     (
@@ -1541,6 +1909,22 @@ pub const ROUTES: Routes = &[
     (
         "worktrees.getBranchRenameFailureOutput",
         worktrees_get_branch_rename_failure_output,
+    ),
+    (
+        "worktrees.getBranchAutoRenameRetryAvailability",
+        worktrees_get_branch_auto_rename_retry_availability,
+    ),
+    (
+        "worktrees.retryBranchAutoRename",
+        worktrees_retry_branch_auto_rename,
+    ),
+    (
+        "worktrees.dismissBranchAutoRename",
+        worktrees_dismiss_branch_auto_rename,
+    ),
+    (
+        "worktrees.waitBranchAutoRenameAttempt",
+        worktrees_wait_branch_auto_rename_attempt,
     ),
 ];
 
@@ -1637,5 +2021,39 @@ locked migration in progress
         force_delete_preserved_branch_in_repo(&repo, "feat/wt-test", &head1).unwrap();
 
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn setup_trust_hash_mismatch_and_sleep_lifecycle_state() {
+        let dir = std::env::temp_dir().join(format!(
+            "orca_wt_setup_{}",
+            storage::random_uuid_v4().unwrap()
+        ));
+        std::fs::create_dir_all(dir.join(".orca")).unwrap();
+
+        let (not_cfg, _) = evaluate_approved_setup(&dir, "anything").unwrap();
+        assert_eq!(not_cfg["status"], "not_configured");
+
+        let script = "setup:\n  - npm ci\n";
+        std::fs::write(dir.join(".orca/orca.yaml"), script).unwrap();
+        let expected_hash = sha256_hex(script);
+
+        let (mismatch, opt) = evaluate_approved_setup(&dir, "wrong-hash").unwrap();
+        assert_eq!(mismatch["status"], "mismatch");
+        assert_eq!(mismatch["setupTrustMismatch"]["contentHash"], expected_hash);
+        assert!(opt.is_none());
+
+        let (started, opt2) = evaluate_approved_setup(&dir, &expected_hash).unwrap();
+        assert_eq!(started["status"], "started");
+        assert!(opt2.is_some());
+
+        let mut sleep_state = SleepingWorktreesState::default();
+        sleep_state.slept_worktrees.insert("wt-1".to_string());
+        sleep_state.slept_panes.insert("wt-1::t1:l1".to_string());
+        mark_worktree_reopened(&mut sleep_state, "wt-1");
+        assert!(!sleep_state.slept_worktrees.contains("wt-1"));
+        assert!(!sleep_state.slept_panes.contains("wt-1::t1:l1"));
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -1966,10 +1966,599 @@ fn fs_resolve_dropped_paths_for_agent(
     Ok(resolve_dropped_paths_inner(&paths))
 }
 
+fn preview_grants() -> &'static Mutex<HashMap<String, PathBuf>> {
+    static GRANTS: OnceLock<Mutex<HashMap<String, PathBuf>>> = OnceLock::new();
+    GRANTS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn active_worktree_watchers() -> &'static Mutex<HashMap<String, Arc<AtomicBool>>> {
+    static WATCHERS: OnceLock<Mutex<HashMap<String, Arc<AtomicBool>>>> = OnceLock::new();
+    WATCHERS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn resolve_preview_url_path(
+    grants: &Mutex<HashMap<String, PathBuf>>,
+    app: Option<&tauri::AppHandle>,
+    url: &str,
+) -> Result<PathBuf, String> {
+    if let Ok(map) = grants.lock() {
+        if let Some(granted) = map.get(url) {
+            return Ok(granted.clone());
+        }
+    }
+    if let Some(raw_path) = url.strip_prefix("file://") {
+        if let Some(app_handle) = app {
+            let (authorized, _) = authorize_path(app_handle, raw_path)?;
+            return Ok(authorized);
+        }
+    }
+    Err("preview grant not found".to_string())
+}
+
+fn read_preview_range_from_path(path: &Path, offset: u64, length: usize) -> Result<Vec<u8>, String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let capped = length.min(MAX_READ_CHUNK_BYTES);
+    let mut file = std::fs::File::open(path)
+        .map_err(|error| format!("open preview file {}: {error}", path.display()))?;
+    file.seek(SeekFrom::Start(offset))
+        .map_err(|error| format!("seek preview file {}: {error}", path.display()))?;
+    let mut buf = vec![0u8; capped];
+    let n = file
+        .read(&mut buf)
+        .map_err(|error| format!("read preview file {}: {error}", path.display()))?;
+    buf.truncate(n);
+    Ok(buf)
+}
+
+fn fs_read_preview_range(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let params = params.ok_or_else(|| "fs.readPreviewRange requires params".to_string())?;
+    let url = params
+        .get("url")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "fs.readPreviewRange requires url".to_string())?;
+    let offset = params.get("offset").and_then(Value::as_u64).unwrap_or(0);
+    let length = params
+        .get("length")
+        .and_then(Value::as_u64)
+        .unwrap_or(65_536) as usize;
+
+    let path = resolve_preview_url_path(preview_grants(), Some(ctx.app), url)?;
+    let bytes = read_preview_range_from_path(&path, offset, length)?;
+    Ok(json!({ "contentBase64": encode_base64(&bytes) }))
+}
+
+fn guess_preview_mime(path: &Path) -> &'static str {
+    match path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("pdf") => "application/pdf",
+        Some("png") => "image/png",
+        Some("jpg" | "jpeg") => "image/jpeg",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        Some("svg") => "image/svg+xml",
+        Some("mp4") => "video/mp4",
+        Some("mp3") => "audio/mpeg",
+        Some("wav") => "audio/wav",
+        _ => "application/octet-stream",
+    }
+}
+
+fn fs_grant_runtime_file_preview(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let Some(params) = params else {
+        return Ok(Value::Null);
+    };
+    let candidate = params
+        .get("absolutePath")
+        .and_then(Value::as_str)
+        .map(PathBuf::from)
+        .or_else(|| {
+            let wt = params.get("worktree").and_then(Value::as_str)?;
+            let rel = params.get("relativePath").and_then(Value::as_str)?;
+            let base = wt.strip_prefix("path:").unwrap_or(wt);
+            Some(PathBuf::from(base).join(rel))
+        });
+    let Some(raw_path) = candidate else {
+        return Ok(Value::Null);
+    };
+    let Ok((authorized, _)) = authorize_path(ctx.app, &raw_path.to_string_lossy()) else {
+        return Ok(Value::Null);
+    };
+    if !authorized.is_file() {
+        return Ok(Value::Null);
+    }
+    let meta = std::fs::metadata(&authorized)
+        .map_err(|error| format!("stat preview file: {error}"))?;
+    let token = storage::random_uuid_v4()?;
+    let media_url = format!("orca-media://{token}");
+    if let Ok(mut map) = preview_grants().lock() {
+        map.insert(media_url.clone(), authorized.clone());
+    }
+    let mime = guess_preview_mime(&authorized);
+    let mut out = json!({
+        "content": "",
+        "isBinary": true,
+        "mimeType": mime,
+        "mediaUrl": media_url,
+        "size": meta.len(),
+    });
+    if mime.starts_with("image/") {
+        out["isImage"] = Value::Bool(true);
+    }
+    Ok(out)
+}
+
+fn copy_dir_recursive_plain(src: &Path, dst: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(dst)
+        .map_err(|error| format!("create directory {}: {error}", dst.display()))?;
+    for entry in std::fs::read_dir(src)
+        .map_err(|error| format!("read directory {}: {error}", src.display()))?
+    {
+        let entry = entry.map_err(|error| format!("read entry: {error}"))?;
+        let meta = std::fs::symlink_metadata(entry.path())
+            .map_err(|error| format!("stat entry: {error}"))?;
+        if meta.file_type().is_symlink() {
+            continue;
+        }
+        let target = dst.join(entry.file_name());
+        if meta.is_dir() {
+            copy_dir_recursive_plain(&entry.path(), &target)?;
+        } else if meta.is_file() {
+            std::fs::copy(entry.path(), &target)
+                .map_err(|error| format!("copy file {}: {error}", target.display()))?;
+        }
+    }
+    Ok(())
+}
+
+fn fs_download_file(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let params = params.ok_or_else(|| "fs.downloadFile requires params".to_string())?;
+    reject_remote_connection(&params)?;
+    let file_path = params
+        .get("filePath")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "fs.downloadFile requires filePath".to_string())?;
+    let (authorized, _) = authorize_path(ctx.app, file_path)?;
+    let name = authorized
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string());
+    let Some(dest) = os_dialogs::save_file("Save File As", None, name.as_deref())? else {
+        return Ok(json!({ "canceled": true }));
+    };
+    std::fs::copy(&authorized, &dest)
+        .map_err(|error| format!("copy downloaded file to {dest}: {error}"))?;
+    Ok(json!({ "canceled": false, "destinationPath": dest }))
+}
+
+fn fs_download_folder(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let params = params.ok_or_else(|| "fs.downloadFolder requires params".to_string())?;
+    reject_remote_connection(&params)?;
+    let dir_path = params
+        .get("dirPath")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "fs.downloadFolder requires dirPath".to_string())?;
+    let (authorized, _) = authorize_path(ctx.app, dir_path)?;
+    let picked = os_dialogs::pick_directories("Select Download Folder", false, None)?;
+    let Some(dest_parent) = picked.into_iter().next() else {
+        return Ok(json!({ "canceled": true }));
+    };
+    let folder_name = authorized
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "download".to_string());
+    let dest = PathBuf::from(dest_parent).join(folder_name);
+    copy_dir_recursive_plain(&authorized, &dest)?;
+    Ok(json!({ "canceled": false, "destinationPath": dest.to_string_lossy().to_string() }))
+}
+
+fn file_identity_from_metadata(meta: &std::fs::Metadata) -> Value {
+    let modified_ms = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    #[cfg(unix)]
+    let (inode, device_id) = {
+        use std::os::unix::fs::MetadataExt;
+        (meta.ino(), meta.dev())
+    };
+    #[cfg(not(unix))]
+    let (inode, device_id) = (0u64, 0u64);
+    json!({
+        "byteLength": meta.len(),
+        "inode": inode,
+        "deviceId": device_id,
+        "modifiedAtMs": modified_ms,
+    })
+}
+
+fn collect_staged_dir_entries(
+    base: &Path,
+    dir: &Path,
+    entries: &mut Vec<Value>,
+) -> Result<(), String> {
+    const MAX_STAGED_ENTRIES: usize = 2_000;
+    if entries.len() >= MAX_STAGED_ENTRIES {
+        return Ok(());
+    }
+    let read = std::fs::read_dir(dir)
+        .map_err(|error| format!("read staged dir {}: {error}", dir.display()))?;
+    for item in read.flatten() {
+        if entries.len() >= MAX_STAGED_ENTRIES {
+            break;
+        }
+        let Ok(meta) = std::fs::symlink_metadata(item.path()) else {
+            continue;
+        };
+        if meta.file_type().is_symlink() {
+            continue;
+        }
+        let rel = item
+            .path()
+            .strip_prefix(base)
+            .map(|p| p.to_string_lossy().replace('\\', "/"))
+            .unwrap_or_default();
+        if meta.is_dir() {
+            entries.push(json!({ "relativePath": rel, "kind": "directory" }));
+            collect_staged_dir_entries(base, &item.path(), entries)?;
+        } else if meta.is_file() {
+            let mut obj = file_identity_from_metadata(&meta);
+            obj["relativePath"] = Value::String(rel);
+            obj["kind"] = Value::String("file".to_string());
+            entries.push(obj);
+        }
+    }
+    Ok(())
+}
+
+fn stage_external_paths_inner(source_paths: &[String]) -> Value {
+    let mut sources = Vec::with_capacity(source_paths.len());
+    for raw in source_paths.iter().take(500) {
+        let path = Path::new(raw);
+        let meta = match std::fs::symlink_metadata(path) {
+            Ok(m) => m,
+            Err(err) => {
+                let reason = if err.kind() == std::io::ErrorKind::NotFound {
+                    "missing"
+                } else if err.kind() == std::io::ErrorKind::PermissionDenied {
+                    "permission-denied"
+                } else {
+                    "unsupported"
+                };
+                sources.push(json!({ "sourcePath": raw, "status": "skipped", "reason": reason }));
+                continue;
+            }
+        };
+        if meta.file_type().is_symlink() {
+            sources.push(json!({ "sourcePath": raw, "status": "skipped", "reason": "symlink" }));
+            continue;
+        }
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_else(|| "item".to_string());
+        if meta.is_file() {
+            let mut entry = file_identity_from_metadata(&meta);
+            entry["relativePath"] = Value::String(String::new());
+            entry["kind"] = Value::String("file".to_string());
+            sources.push(json!({
+                "sourcePath": raw,
+                "status": "staged",
+                "name": name,
+                "kind": "file",
+                "entries": [entry],
+            }));
+        } else if meta.is_dir() {
+            let mut entries = Vec::new();
+            match collect_staged_dir_entries(path, path, &mut entries) {
+                Ok(()) => sources.push(json!({
+                    "sourcePath": raw,
+                    "status": "staged",
+                    "name": name,
+                    "kind": "directory",
+                    "entries": entries,
+                })),
+                Err(reason) => {
+                    sources.push(json!({ "sourcePath": raw, "status": "failed", "reason": reason }))
+                }
+            }
+        } else {
+            sources.push(json!({ "sourcePath": raw, "status": "skipped", "reason": "unsupported" }));
+        }
+    }
+    json!({ "sources": sources })
+}
+
+fn fs_stage_external_paths_for_runtime_upload(
+    _ctx: &Ctx<'_>,
+    params: Option<Value>,
+) -> Result<Value, String> {
+    let source_paths: Vec<String> = params
+        .as_ref()
+        .and_then(|v| v.get("sourcePaths"))
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    Ok(stage_external_paths_inner(&source_paths))
+}
+
+fn fs_upload_external_file_to_runtime(
+    _ctx: &Ctx<'_>,
+    params: Option<Value>,
+) -> Result<Value, String> {
+    let params =
+        params.ok_or_else(|| "fs.uploadExternalFileToRuntime requires params".to_string())?;
+    let root = params
+        .get("sourceRootPath")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "fs.uploadExternalFileToRuntime requires sourceRootPath".to_string())?;
+    let entry_rel = params
+        .get("entryRelativePath")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let expected_len = params
+        .get("expected")
+        .and_then(|e| e.get("byteLength"))
+        .and_then(Value::as_u64);
+    let target = if entry_rel.is_empty() {
+        PathBuf::from(root)
+    } else {
+        PathBuf::from(root).join(entry_rel)
+    };
+    let meta = std::fs::symlink_metadata(&target)
+        .map_err(|error| format!("stat staged upload source {}: {error}", target.display()))?;
+    if meta.file_type().is_symlink() {
+        return Err("refusing symlink upload source".to_string());
+    }
+    if expected_len.is_some_and(|exp| exp != meta.len()) {
+        return Err("source file changed since staging".to_string());
+    }
+    Err("remote runtime upload transport is not migrated to Tauri yet".to_string())
+}
+
+fn fs_upload_paths_to_agent_session_attachments(
+    ctx: &Ctx<'_>,
+    params: Option<Value>,
+) -> Result<Value, String> {
+    const MAX_ATTACHMENT_BYTES: u64 = 50 * 1024 * 1024;
+    let params = params
+        .ok_or_else(|| "fs.uploadPathsToAgentSessionAttachments requires params".to_string())?;
+    let paths: Vec<String> = params
+        .get("paths")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let base_dir = storage::user_data_dir(ctx.app)?.join("agent-session-attachments");
+    std::fs::create_dir_all(&base_dir)
+        .map_err(|error| format!("create attachment dir {}: {error}", base_dir.display()))?;
+
+    let mut uploaded = Vec::new();
+    let mut skipped = Vec::new();
+    let mut failed = Vec::new();
+
+    for raw in paths {
+        let src = Path::new(&raw);
+        let Ok(meta) = std::fs::symlink_metadata(src) else {
+            skipped.push(json!({ "sourcePath": raw, "reason": "missing" }));
+            continue;
+        };
+        if meta.file_type().is_symlink() || !meta.is_file() || meta.len() > MAX_ATTACHMENT_BYTES {
+            skipped.push(json!({ "sourcePath": raw, "reason": "unsupported" }));
+            continue;
+        }
+        let upload_id = storage::random_uuid_v4()?;
+        let dest_dir = base_dir.join(upload_id);
+        std::fs::create_dir_all(&dest_dir)
+            .map_err(|error| format!("create upload subdir {}: {error}", dest_dir.display()))?;
+        let leaf = src
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "attachment".to_string());
+        let dest = dest_dir.join(leaf);
+        match std::fs::copy(src, &dest) {
+            Ok(_) => uploaded.push(json!({
+                "sourcePath": raw,
+                "path": dest.to_string_lossy().to_string(),
+            })),
+            Err(err) => failed.push(json!({
+                "sourcePath": raw,
+                "reason": err.to_string(),
+            })),
+        }
+    }
+
+    Ok(json!({
+        "uploaded": uploaded,
+        "skipped": skipped,
+        "failed": failed,
+    }))
+}
+
+#[derive(Clone, PartialEq, Eq)]
+struct WatchEntryMeta {
+    is_dir: bool,
+    len: u64,
+    mtime_nanos: u128,
+}
+
+fn scan_watch_snapshot(root: &Path) -> HashMap<PathBuf, WatchEntryMeta> {
+    const MAX_WATCHED_ENTRIES: usize = 3_000;
+    let mut map = HashMap::new();
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(read) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in read.flatten() {
+            if map.len() >= MAX_WATCHED_ENTRIES {
+                return map;
+            }
+            let name = entry.file_name();
+            let name_str = name.to_string_lossy();
+            if name_str == ".git" || name_str == "node_modules" {
+                continue;
+            }
+            let path = entry.path();
+            let Ok(meta) = std::fs::symlink_metadata(&path) else {
+                continue;
+            };
+            if meta.file_type().is_symlink() {
+                continue;
+            }
+            let mtime_nanos = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .map(|d| d.as_nanos())
+                .unwrap_or(0);
+            let is_dir = meta.is_dir();
+            map.insert(
+                path.clone(),
+                WatchEntryMeta {
+                    is_dir,
+                    len: meta.len(),
+                    mtime_nanos,
+                },
+            );
+            if is_dir {
+                stack.push(path);
+            }
+        }
+    }
+    map
+}
+
+fn diff_watch_snapshots(
+    prev: &HashMap<PathBuf, WatchEntryMeta>,
+    next: &HashMap<PathBuf, WatchEntryMeta>,
+) -> Vec<Value> {
+    let mut events = Vec::new();
+    for (path, next_meta) in next {
+        match prev.get(path) {
+            None => events.push(json!({
+                "kind": "create",
+                "absolutePath": path.to_string_lossy().to_string(),
+                "isDirectory": next_meta.is_dir,
+            })),
+            Some(old_meta) if old_meta != next_meta && !next_meta.is_dir => events.push(json!({
+                "kind": "update",
+                "absolutePath": path.to_string_lossy().to_string(),
+                "isDirectory": false,
+            })),
+            _ => {}
+        }
+    }
+    for (path, old_meta) in prev {
+        if !next.contains_key(path) {
+            events.push(json!({
+                "kind": "delete",
+                "absolutePath": path.to_string_lossy().to_string(),
+                "isDirectory": old_meta.is_dir,
+            }));
+        }
+    }
+    events
+}
+
+fn fs_watch_worktree(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let params = params.ok_or_else(|| "fs.watchWorktree requires params".to_string())?;
+    if params
+        .get("connectionId")
+        .and_then(Value::as_str)
+        .is_some_and(|s| !s.trim().is_empty())
+    {
+        return Ok(Value::Null);
+    }
+    let worktree_raw = params
+        .get("worktreePath")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "fs.watchWorktree requires worktreePath".to_string())?;
+    let Ok((authorized, _)) = authorize_path(ctx.app, worktree_raw) else {
+        return Ok(Value::String("unavailable".to_string()));
+    };
+    if !authorized.is_dir() {
+        return Ok(Value::String("unavailable".to_string()));
+    }
+    let key = authorized.to_string_lossy().to_string();
+    {
+        let mut watchers = active_worktree_watchers()
+            .lock()
+            .map_err(|_| "worktree watcher lock poisoned".to_string())?;
+        if watchers.contains_key(&key) {
+            return Ok(Value::String("watching".to_string()));
+        }
+        let stop = Arc::new(AtomicBool::new(false));
+        watchers.insert(key.clone(), Arc::clone(&stop));
+
+        let window = ctx.window.clone();
+        let root_path = authorized.clone();
+        let watch_path_str = worktree_raw.to_string();
+        std::thread::spawn(move || {
+            let mut prev = scan_watch_snapshot(&root_path);
+            while !stop.load(Ordering::Relaxed) {
+                std::thread::sleep(std::time::Duration::from_millis(250));
+                if stop.load(Ordering::Relaxed) {
+                    break;
+                }
+                let next = scan_watch_snapshot(&root_path);
+                let events = diff_watch_snapshots(&prev, &next);
+                if !events.is_empty() {
+                    let _ = window.emit(
+                        "host:fs:changed",
+                        json!({
+                            "worktreePath": watch_path_str,
+                            "events": events,
+                        }),
+                    );
+                }
+                prev = next;
+            }
+        });
+    }
+    Ok(Value::String("watching".to_string()))
+}
+
+fn fs_unwatch_worktree(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let Some(worktree_raw) = params
+        .as_ref()
+        .and_then(|v| v.get("worktreePath"))
+        .and_then(Value::as_str)
+    else {
+        return Ok(Value::Null);
+    };
+    let key = authorize_path(ctx.app, worktree_raw)
+        .map(|(p, _)| p.to_string_lossy().to_string())
+        .unwrap_or_else(|_| worktree_raw.to_string());
+    if let Ok(mut watchers) = active_worktree_watchers().lock() {
+        if let Some(stop) = watchers.remove(&key) {
+            stop.store(true, Ordering::Relaxed);
+        }
+    }
+    Ok(Value::Null)
+}
+
 pub const ROUTES: Routes = &[
     ("fs.readDir", fs_read_dir),
     ("fs.readFile", fs_read_file),
     ("fs.readFileChunk", fs_read_file_chunk),
+    ("fs.readPreviewRange", fs_read_preview_range),
+    ("fs.grantRuntimeFilePreview", fs_grant_runtime_file_preview),
     ("fs.writeFile", fs_write_file),
     ("fs.writeFileBytes", fs_write_file_bytes),
     ("fs.createFile", fs_create_file),
@@ -1986,6 +2575,8 @@ pub const ROUTES: Routes = &[
     ("fs.readLocalLogTail", fs_read_local_log_tail),
     ("fs.startLocalLogTail", fs_start_local_log_tail),
     ("fs.stopLocalLogTail", fs_stop_local_log_tail),
+    ("fs.downloadFile", fs_download_file),
+    ("fs.downloadFolder", fs_download_folder),
     ("fs.saveDownloadedFile", fs_save_downloaded_file),
     ("fs.startDownloadedFile", fs_start_downloaded_file),
     ("fs.appendDownloadedFileChunk", fs_append_downloaded_file_chunk),
@@ -1994,9 +2585,23 @@ pub const ROUTES: Routes = &[
     ("fs.prepareDroppedPaths", fs_prepare_dropped_paths),
     ("fs.importExternalPaths", fs_import_external_paths),
     (
+        "fs.stageExternalPathsForRuntimeUpload",
+        fs_stage_external_paths_for_runtime_upload,
+    ),
+    (
+        "fs.uploadExternalFileToRuntime",
+        fs_upload_external_file_to_runtime,
+    ),
+    (
+        "fs.uploadPathsToAgentSessionAttachments",
+        fs_upload_paths_to_agent_session_attachments,
+    ),
+    (
         "fs.resolveDroppedPathsForAgent",
         fs_resolve_dropped_paths_for_agent,
     ),
+    ("fs.watchWorktree", fs_watch_worktree),
+    ("fs.unwatchWorktree", fs_unwatch_worktree),
     ("fs.cancelListFiles", fs_cancel_request),
     ("fs.cancelSearch", fs_cancel_request),
     ("fs.search", fs_search),
@@ -2231,6 +2836,55 @@ mod tests {
         append_download_chunk_inner(&transfers, &tid2, &encode_base64(b"partial")).unwrap();
         cancel_download_inner(&transfers, &tid2).unwrap();
         assert!(!dest2.exists());
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn stages_preview_range_and_worktree_watcher_snapshot_diff() {
+        let base = std::env::temp_dir().join(format!(
+            "orca_fs_watch_preview_{}",
+            storage::random_uuid_v4().unwrap()
+        ));
+        std::fs::create_dir_all(&base).unwrap();
+        let file = base.join("sample.bin");
+        std::fs::write(&file, b"0123456789").unwrap();
+
+        let grants = Mutex::new(HashMap::from([(
+            "orca-media://tok-1".to_string(),
+            file.clone(),
+        )]));
+        let resolved = resolve_preview_url_path(&grants, None, "orca-media://tok-1").unwrap();
+        assert_eq!(
+            read_preview_range_from_path(&resolved, 2, 4).unwrap(),
+            b"2345"
+        );
+        assert!(resolve_preview_url_path(&grants, None, "orca-media://unknown").is_err());
+
+        let staged = stage_external_paths_inner(&[
+            file.to_string_lossy().into_owned(),
+            base.join("missing.bin").to_string_lossy().into_owned(),
+        ]);
+        let arr = staged["sources"].as_array().unwrap();
+        assert_eq!(arr[0]["status"], "staged");
+        assert_eq!(arr[0]["entries"][0]["byteLength"], 10);
+        assert_eq!(arr[1]["status"], "skipped");
+        assert_eq!(arr[1]["reason"], "missing");
+
+        let snap1 = scan_watch_snapshot(&base);
+        std::fs::write(base.join("added.txt"), b"hi").unwrap();
+        std::fs::write(&file, b"0123456789!!").unwrap();
+        let snap2 = scan_watch_snapshot(&base);
+        let events = diff_watch_snapshots(&snap1, &snap2);
+        assert!(events.iter().any(|e| e["kind"] == "create"));
+        assert!(events.iter().any(|e| e["kind"] == "update"));
+
+        let snap3 = {
+            std::fs::remove_file(base.join("added.txt")).unwrap();
+            scan_watch_snapshot(&base)
+        };
+        let events2 = diff_watch_snapshots(&snap2, &snap3);
+        assert!(events2.iter().any(|e| e["kind"] == "delete"));
 
         let _ = std::fs::remove_dir_all(&base);
     }
