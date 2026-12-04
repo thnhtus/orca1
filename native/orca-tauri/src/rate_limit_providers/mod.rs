@@ -7,6 +7,7 @@ pub mod cursor;
 pub mod grok;
 pub mod kimi;
 pub mod minimax;
+pub mod opencode_go;
 pub mod zcode;
 
 use serde_json::{json, Map, Value};

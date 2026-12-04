@@ -37,11 +37,12 @@ pub(crate) fn compute_rate_limit_state() -> Value {
     let cursor_reading = crate::rate_limit_providers::cursor::fetch();
     let minimax_reading = crate::rate_limit_providers::minimax::fetch(&json!(null));
     let zcode_reading = crate::rate_limit_providers::zcode::fetch();
+    let opencode_go_reading = crate::rate_limit_providers::opencode_go::fetch();
 
     json!({
         "claude": claude_reading,
         "codex": codex_reading,
-        "opencodeGo": Value::Null,
+        "opencodeGo": opencode_go_reading,
         "kimi": kimi_reading,
         "minimax": minimax_reading,
         "grok": grok_reading,
