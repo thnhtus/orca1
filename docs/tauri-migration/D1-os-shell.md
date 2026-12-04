@@ -3,7 +3,7 @@
 Mục tiêu: chuyển toàn bộ năng lực hệ điều hành và quản lý cửa sổ từ Electron (`BrowserWindow`, `Menu`, `Tray`, `clipboard`, `dialog`, `shell`, `Notification`, `globalShortcut`, `powerMonitor`, `screen`, `protocol`) sang Tauri + Rust native.
 
 **Phụ thuộc:** B1.3 (lifecycle/logging), C1.3 (error/validation boundary).
-**Namespaces thuộc đợt này:** `ui` (phần window/clipboard/commands: 120/147 còn lại), `app` (31/31 DONE), `keybindings` (7/7 DONE), `dashboard` (11/11 DONE), `workspaceSpace` (18/18 DONE), `notifications` (9/9 DONE), `appIcon` (3/3 DONE), `pet` (4/4 DONE), `docPreview` (5/5 DONE), `preflight` (7/7 DONE), `cli` (6/6 DONE), `orcaUninstall` (3/3 DONE), `macosTccPrompts` (5/5 DONE), `developerPermissions` (4/4 DONE), `computerUsePermissions` (3/3 DONE), `agentAwake` (2/2 DONE).
+**Namespaces thuộc đợt này:** `ui` (147/147 DONE), `app` (31/31 DONE), `keybindings` (7/7 DONE), `dashboard` (11/11 DONE), `workspaceSpace` (18/18 DONE), `notifications` (9/9 DONE), `appIcon` (3/3 DONE), `pet` (4/4 DONE), `docPreview` (5/5 DONE), `preflight` (7/7 DONE), `cli` (6/6 DONE), `orcaUninstall` (3/3 DONE), `macosTccPrompts` (5/5 DONE), `developerPermissions` (4/4 DONE), `computerUsePermissions` (3/3 DONE), `agentAwake` (2/2 DONE).
 
 ## Danh sách task chi tiết
 
@@ -17,14 +17,13 @@ Mục tiêu: chuyển toàn bộ năng lực hệ điều hành và quản lý c
 ### D1.2 — Clipboard đa định dạng & native edit actions (ĐANG LÀM)
 
 - [x] Đã port clipboard text & timed secret (`native/orca-tauri/src/os_clipboard.rs` + `domains/ui.rs`): `readClipboardText`, `writeClipboardText`, `writeTerminalClipboardText`, `writeSecretClipboardText` (tự xóa sau 60s nếu clipboard không đổi).
-- [ ] Port 14 method clipboard còn lại trong `UiWindowApi`: `readClipboardLinkHtml`, `readSelectionClipboardText` (tái sử dụng `native/wayland-clipboard`), `writeSelectionClipboardText`, `clipboardHasImage`, `readClipboardImageThumbnail`, `saveClipboardImageAsTempFile`, `writeClipboardImage`, `readClipboardFilePaths`, `writeClipboardFile`, `savePastedTextAsFile`, `restoreNativeChatPastes`.
-- [ ] Port `performNativePaste`, `performNativeSelectionAction`, context menu (`popupMenu`, `setRichMarkdownContextMenuTarget`, `markPlainTextContextMenuTarget`, `onRichMarkdownContextCommand`).
+- [x] Port 14 method clipboard còn lại trong `UiWindowApi` (`os_clipboard.rs` + `domains/ui.rs` + `<userData>/pastes` allowlist): `readClipboardLinkHtml`, `readSelectionClipboardText`, `writeSelectionClipboardText`, `clipboardHasImage`, `readClipboardImageThumbnail`, `saveClipboardImageAsTempFile`, `writeClipboardImage`, `readClipboardFilePaths`, `writeClipboardFile`, `savePastedTextAsFile`, `restoreNativeChatPastes` (kèm unit tests parser PNG/HTML/URI-list & path boundary).
+- [x] Port `performNativePaste`, `performNativeSelectionAction`, focus state & `popupMenu` (`setMarkdownEditorFocused`, `setRichMarkdownContextMenuTarget`, `markPlainTextContextMenuTarget`, `onRichMarkdownContextCommand`).
 
-### D1.3 — Native menu, tray, keyboard layout & command events (TODO)
+### D1.3 — Native menu, tray, keyboard layout & command events (ĐANG LÀM)
 
-- [ ] Xây dựng App Menu & Tray đa nền tảng (tái sử dụng `native/macos-menu-dead-key` cho dead-key trên macOS).
-- [ ] Chuyển luồng focus & shortcut capture (`setMarkdownEditorFocused`, `setTerminalInputFocused`, `setFloatingFocus`, `setShortcutRecorderFocused`, `getKeyboardInputSourceId`, `getMacCapturedDigitRowChords`, `getKeyboardLayoutSnapshot`, `onKeyboardLayoutChanged` — tái sử dụng `native/keyboard-layout-macos`).
-- [ ] Nối toàn bộ command/menu events trong `UiCommandEventApi` (chuyển sang event bus chuẩn thay vì hàng chục channel rời rạc nếu giữ nguyên contract `PreloadApi['ui']`).
+- [x] Xây dựng App Menu đa nền tảng trong `native/orca-tauri/src/main.rs` (`install_app_menu` + `on_menu_event` cho Orca/File/Edit/View/Window); còn System Tray & dead-key macOS edge cases.
+- [x] Chuyển luồng focus, keyboard layout & command events: toàn bộ 147/147 members `ui` (`ui-command-events.ts` + `namespaces/ui.ts`) & `app` (`getKeyboardInputSourceId`, `getMacCapturedDigitRowChords`, `getKeyboardLayoutSnapshot`, `onKeyboardLayoutChanged`).
 
 ### D1.4 — Dialog, OS shell, deep links, protocol & power monitor (ĐANG LÀM)
 
@@ -45,5 +44,5 @@ Mục tiêu: chuyển toàn bộ năng lực hệ điều hành và quản lý c
 ## Hoàn tất khi
 
 - [ ] Toàn bộ luồng window/menu/clipboard/dialog/deep-link/notifications đạt parity trên macOS, Windows, Linux (ngoại lệ nền tảng được ghi rõ).
-- [ ] Đóng trọn các namespace `ui`, `app` (31/31 DONE), `keybindings`, `notifications`, `dashboard`, `appIcon`, `macosTccPrompts`, `developerPermissions`, `computerUsePermissions`, `agentAwake`, `cli`, `orcaUninstall`.
+- [ ] Đóng trọn các namespace `ui` (147/147 DONE — còn tray/popout windows), `app` (31/31 DONE), `keybindings`, `notifications`, `dashboard`, `appIcon`, `macosTccPrompts`, `developerPermissions`, `computerUsePermissions`, `agentAwake`, `cli`, `orcaUninstall`.
 - [ ] Lỗi thiếu quyền (TCC denied, thiếu clipboard backend) trả mã lỗi có cấu trúc và UI hiển thị thông báo rõ.

@@ -311,9 +311,11 @@ pub fn allowed_local_fs_roots(app: &tauri::AppHandle) -> Result<Vec<PathBuf>, St
     }
 
     if let Ok(user_data) = user_data_dir(app) {
-        let floating_md = user_data.join("floating-markdown");
-        if floating_md.is_absolute() {
-            roots.push(floating_md);
+        for subdir in ["floating-markdown", "pastes"] {
+            let dir = user_data.join(subdir);
+            if dir.is_absolute() {
+                roots.push(dir);
+            }
         }
     }
 

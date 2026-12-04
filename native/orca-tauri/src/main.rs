@@ -280,6 +280,170 @@ fn create_main_window(app: &tauri::AppHandle) -> Result<tauri::WebviewWindow, St
     Ok(window)
 }
 
+fn install_app_menu(app: &tauri::AppHandle) {
+    use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
+
+    let Ok(app_menu) = (|| -> tauri::Result<_> {
+        let app_sub = SubmenuBuilder::new(app, "Orca")
+            .item(
+                &MenuItemBuilder::with_id("orca.openSettings", "Settings...")
+                    .accelerator("CmdOrCtrl+,")
+                    .build(app)?,
+            )
+            .item(
+                &MenuItemBuilder::with_id("orca.quitAndStopAllSessions", "Quit Completely")
+                    .accelerator("CmdOrCtrl+Shift+Q")
+                    .build(app)?,
+            )
+            .separator()
+            .item(&PredefinedMenuItem::quit(app, None)?)
+            .build()?;
+
+        let file_sub = SubmenuBuilder::new(app, "File")
+            .item(
+                &MenuItemBuilder::with_id("orca.openNewWorkspace", "New Workspace")
+                    .accelerator("CmdOrCtrl+N")
+                    .build(app)?,
+            )
+            .item(
+                &MenuItemBuilder::with_id("orca.openQuickOpen", "Quick Open")
+                    .accelerator("CmdOrCtrl+P")
+                    .build(app)?,
+            )
+            .item(
+                &MenuItemBuilder::with_id("orca.closeActiveTab", "Close Tab")
+                    .accelerator("CmdOrCtrl+W")
+                    .build(app)?,
+            )
+            .build()?;
+
+        let edit_sub = SubmenuBuilder::new(app, "Edit")
+            .item(&PredefinedMenuItem::undo(app, None)?)
+            .item(&PredefinedMenuItem::redo(app, None)?)
+            .separator()
+            .item(&PredefinedMenuItem::cut(app, None)?)
+            .item(&PredefinedMenuItem::copy(app, None)?)
+            .item(&PredefinedMenuItem::paste(app, None)?)
+            .item(&PredefinedMenuItem::select_all(app, None)?)
+            .build()?;
+
+        let view_sub = SubmenuBuilder::new(app, "View")
+            .item(
+                &MenuItemBuilder::with_id("orca.toggleLeftSidebar", "Toggle Left Sidebar")
+                    .accelerator("CmdOrCtrl+B")
+                    .build(app)?,
+            )
+            .item(
+                &MenuItemBuilder::with_id("orca.toggleRightSidebar", "Toggle Right Sidebar")
+                    .accelerator("CmdOrCtrl+Shift+B")
+                    .build(app)?,
+            )
+            .item(
+                &MenuItemBuilder::with_id(
+                    "orca.toggleFloatingTerminal",
+                    "Toggle Floating Terminal",
+                )
+                .build(app)?,
+            )
+            .separator()
+            .item(
+                &MenuItemBuilder::with_id("orca.openWorkspaceBoard", "Workspace Board")
+                    .build(app)?,
+            )
+            .item(&MenuItemBuilder::with_id("orca.openTasks", "Tasks").build(app)?)
+            .item(
+                &MenuItemBuilder::with_id("orca.toggleAgentDashboard", "Agent Dashboard")
+                    .build(app)?,
+            )
+            .separator()
+            .item(
+                &MenuItemBuilder::with_id("orca.terminalZoomIn", "Zoom In")
+                    .accelerator("CmdOrCtrl+=")
+                    .build(app)?,
+            )
+            .item(
+                &MenuItemBuilder::with_id("orca.terminalZoomOut", "Zoom Out")
+                    .accelerator("CmdOrCtrl+-")
+                    .build(app)?,
+            )
+            .item(
+                &MenuItemBuilder::with_id("orca.terminalZoomReset", "Reset Zoom")
+                    .accelerator("CmdOrCtrl+0")
+                    .build(app)?,
+            )
+            .build()?;
+
+        let window_sub = SubmenuBuilder::new(app, "Window")
+            .item(&PredefinedMenuItem::minimize(app, None)?)
+            .item(&PredefinedMenuItem::fullscreen(app, None)?)
+            .item(&PredefinedMenuItem::close_window(app, None)?)
+            .build()?;
+
+        MenuBuilder::new(app)
+            .items(&[&app_sub, &file_sub, &edit_sub, &view_sub, &window_sub])
+            .build()
+    })() else {
+        return;
+    };
+
+    let _ = app.set_menu(app_menu);
+    app.on_menu_event(|app_handle, event| {
+        let Some(window) = app_handle.get_webview_window("main") else {
+            return;
+        };
+        match event.id().as_ref() {
+            "orca.openSettings" => {
+                domains::ui::enqueue_pending_open_settings();
+                let _ = window.emit("host:ui:openSettings", serde_json::Value::Null);
+            }
+            "orca.quitAndStopAllSessions" => {
+                domains::ui::enqueue_pending_quit_and_stop_all_sessions();
+                let _ = window.emit("host:ui:quitAndStopAllSessions", serde_json::Value::Null);
+            }
+            "orca.openNewWorkspace" => {
+                let _ = window.emit("host:ui:openNewWorkspace", serde_json::Value::Null);
+            }
+            "orca.openQuickOpen" => {
+                let _ = window.emit("host:ui:openQuickOpen", serde_json::Value::Null);
+            }
+            "orca.closeActiveTab" => {
+                let _ = window.emit(
+                    "host:ui:closeActiveTab",
+                    serde_json::json!({ "sourceId": "app-menu" }),
+                );
+            }
+            "orca.toggleLeftSidebar" => {
+                let _ = window.emit("host:ui:toggleLeftSidebar", serde_json::Value::Null);
+            }
+            "orca.toggleRightSidebar" => {
+                let _ = window.emit("host:ui:toggleRightSidebar", serde_json::Value::Null);
+            }
+            "orca.toggleFloatingTerminal" => {
+                let _ = window.emit("host:ui:toggleFloatingTerminal", serde_json::Value::Null);
+            }
+            "orca.openWorkspaceBoard" => {
+                let _ = window.emit("host:ui:openWorkspaceBoard", serde_json::Value::Null);
+            }
+            "orca.openTasks" => {
+                let _ = window.emit("host:ui:openTasks", serde_json::Value::Null);
+            }
+            "orca.toggleAgentDashboard" => {
+                let _ = window.emit("host:ui:toggleAgentDashboard", serde_json::Value::Null);
+            }
+            "orca.terminalZoomIn" => {
+                let _ = window.emit("host:ui:terminalZoom", "in");
+            }
+            "orca.terminalZoomOut" => {
+                let _ = window.emit("host:ui:terminalZoom", "out");
+            }
+            "orca.terminalZoomReset" => {
+                let _ = window.emit("host:ui:terminalZoom", "reset");
+            }
+            _ => {}
+        }
+    });
+}
+
 fn main() {
     install_panic_hook();
     let smoke = smoke_mode();
@@ -295,6 +459,7 @@ fn main() {
             }
         })
         .setup(|app| {
+            install_app_menu(app.handle());
             create_main_window(app.handle())?;
             Ok(())
         })
