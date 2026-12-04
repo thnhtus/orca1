@@ -24,7 +24,9 @@ pub(crate) fn compute_rate_limit_state() -> Value {
         os_keychain::has_secret("zcode-plan-api-key", Some("zcode-plan-api-key")).unwrap_or(false);
     let grok = home.join(".grok/auth.json").is_file()
         || std::env::var_os("XAI_API_KEY").is_some_and(|v| !v.is_empty());
-    let cursor = home.join(".cursor/cli-config.json").is_file();
+    let cursor = super::cursor_accounts::is_cursor_auth_configured(
+        &super::cursor_accounts::CursorAuthPaths::default(),
+    );
 
     json!({
         "claude": Value::Null,
