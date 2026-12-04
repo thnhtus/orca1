@@ -1,9 +1,9 @@
-# D2 — Process, terminal, PTY, shell & WSL (ĐANG LÀM — ADR 0004 + paired daemon client + `pty` 13/66)
+# D2 — Process, terminal, PTY, shell & WSL (ĐANG LÀM — ADR 0004 + paired daemon client + `pty` 66/66 DONE)
 
 Mục tiêu: thay thế hoàn toàn `node-pty` và quản lý tiến trình từ Electron main bằng kiến trúc Rust native (kết nối Terminal Daemon ở Giai đoạn 1 → thay bằng `orca-pty-daemon` Rust ở Giai đoạn 2) bảo đảm hiệu năng terminal, cold-park/restore và không rò rỉ process trên macOS, Linux, Windows/WSL.
 
 **Phụ thuộc:** A1.3 (inventory native crates), B1.3 (graceful shutdown), D3 (session scrollback storage).
-**Namespaces thuộc đợt này:** `pty` (53/66 còn lại), `shell` (15/15 DONE), `terminalPreview` (6/6 DONE), `hooks` (4/4 DONE), `agentStatus` (21/21 DONE), `automations` (5/5 DONE), `wsl` (3/3 DONE), `pwsh` (1/1 DONE), `gitBash` (1/1 DONE), và nhóm `WIRED (STUB)`: `wslMove` (15/15), `wslDriveProject` (2/2), `wslDriveUnc` (3/3), `emulator` (12/12), `ephemeralVm` (19/19).
+**Namespaces thuộc đợt này:** `pty` (**66/66 DONE**), `shell` (15/15 DONE), `terminalPreview` (6/6 DONE), `hooks` (4/4 DONE), `agentStatus` (21/21 DONE), `automations` (5/5 DONE), `wsl` (3/3 DONE), `pwsh` (1/1 DONE), `gitBash` (1/1 DONE), và nhóm `WIRED (STUB)`: `wslMove` (15/15), `wslDriveProject` (2/2), `wslDriveUnc` (3/3), `emulator` (12/12), `ephemeralVm` (19/19).
 
 ## Danh sách task chi tiết
 
@@ -12,10 +12,10 @@ Mục tiêu: thay thế hoàn toàn `node-pty` và quản lý tiến trình từ
 - [ ] Duyệt [ADR-0004-pty-daemon.md](ADR-0004-pty-daemon.md) (đã viết nháp kiến trúc 2 giai đoạn: không nhúng PTY vào process UI; Giai đoạn 1 dùng Rust client kết nối Terminal Daemon `PROTOCOL_VERSION = 63`, Giai đoạn 2 thay bằng `orca-pty-daemon` Rust trước F1).
 - [x] Tạo nền tảng `native/orca-tauri/src/daemon_client.rs` kiểm tra liveness endpoint không phá hủy (tuân thủ bất biến `src/main/daemon/AGENTS.md`) và client cặp `control` + `stream` bền vững trên Unix socket (`PersistentDaemonClient` + 4 unit tests).
 
-### D2.2 — Vòng đời terminal & `pty` core (ĐANG LÀM — 13/66)
+### D2.2 — Vòng đời terminal & `pty` core (`pty` 66/66 DONE; chờ `orca-pty-daemon` Rust)
 
 - [x] Port lớp RPC & streaming cốt lõi trên macOS/Linux (`domains/pty.rs` + `daemon_client.rs`): `spawn` (`createOrAttach`), `write`, `resize`, `kill`, `signal`, `getCwd`, `getSize`, `hasPty`, `clearBuffer`, `resetInputModes`, `listSessions` và đẩy `pty:data` / `pty:exit` live qua `PersistentDaemonClient`.
-- [ ] Hoàn thiện `pty` trên Windows (Named Pipe RPC/stream) + 53 members còn lại (history seed, snapshot/cold-park, delivery ack/backpressure, `management`, `moveLeafToNewTab`, `inspectProcess`, `killFenced`).
+- [x] Hoàn thiện Windows Named Pipe RPC/stream (`windows_daemon_pipe_path` + duplex pipe client trong `daemon_client.rs`) và đủ **66/66 members** (`domains/pty.rs` — 61 routes + unit tests): delivery flow control/debug snapshot, `inspectProcess`/`killFenced`, `moveLeafToNewTab`, `getMainBufferSnapshot`, `getGoneSessionIds`, serializer generation coordination & toàn bộ `pty.management` (9 routes).
 - [ ] Port `orca-pty-daemon` Rust (Giai đoạn 2 ADR 0004) + scrollback/cold-park/restore lúc startup (`prepareTerminalStartupRestoration`); đã nối `terminalPreview` (**6/6 DONE**: `connect`/`input`/`fit`/`ack`/`unsubscribe`/`onData`).
 
 ### D2.3 — Shell discovery, login env & process cleanup (ĐANG LÀM)

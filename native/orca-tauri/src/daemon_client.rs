@@ -90,6 +90,16 @@ pub fn daemon_socket_path(runtime_dir: &Path, protocol_version: u32) -> PathBuf 
     runtime_dir.join(format!("daemon-v{protocol_version}.sock"))
 }
 
+#[cfg(any(test, windows))]
+pub fn windows_daemon_pipe_path(runtime_dir: &Path, protocol_version: u32) -> PathBuf {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(runtime_dir.to_string_lossy().as_bytes());
+    let suffix: String = digest.iter().take(6).map(|b| format!("{b:02x}")).collect();
+    PathBuf::from(format!(
+        r"\\?\pipe\orca-terminal-host-v{protocol_version}-{suffix}"
+    ))
+}
+
 pub fn daemon_token_path(runtime_dir: &Path, protocol_version: u32) -> PathBuf {
     runtime_dir.join(format!("daemon-v{protocol_version}.token"))
 }
@@ -103,6 +113,79 @@ pub fn probe_unix_endpoint(socket_path: &Path) -> EndpointLiveness {
         Ok(_stream) => EndpointLiveness::Occupied,
         Err(error) => classify_connect_error(error.kind()),
     }
+}
+
+pub fn probe_daemon_endpoint(runtime_dir: &Path, protocol_version: u32) -> EndpointLiveness {
+    #[cfg(unix)]
+    {
+        probe_unix_endpoint(&daemon_socket_path(runtime_dir, protocol_version))
+    }
+    #[cfg(windows)]
+    {
+        let pipe_path = windows_daemon_pipe_path(runtime_dir, protocol_version);
+        match std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&pipe_path)
+        {
+            Ok(_) => EndpointLiveness::Occupied,
+            Err(error) => classify_connect_error(error.kind()),
+        }
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = (runtime_dir, protocol_version);
+        EndpointLiveness::Indeterminate
+    }
+}
+
+fn read_daemon_token(token_path: &Path) -> Result<String, String> {
+    let token = std::fs::read_to_string(token_path)
+        .map_err(|error| format!("read daemon token {}: {error}", token_path.display()))?
+        .trim()
+        .to_string();
+    if token.is_empty() {
+        return Err("daemon token file is empty".to_string());
+    }
+    Ok(token)
+}
+
+fn send_hello_and_verify<W: std::io::Write, R: std::io::BufRead>(
+    writer: &mut W,
+    reader: &mut R,
+    token: &str,
+    protocol_version: u32,
+    client_id: &str,
+    role: &str,
+) -> Result<(), String> {
+    let hello = json!({
+        "type": "hello",
+        "version": protocol_version,
+        "token": token,
+        "clientId": client_id,
+        "role": role,
+    });
+    let mut line = serde_json::to_string(&hello)
+        .map_err(|error| format!("serialize daemon hello: {error}"))?;
+    line.push('\n');
+    writer
+        .write_all(line.as_bytes())
+        .map_err(|error| format!("write daemon hello: {error}"))?;
+
+    let mut hello_reply_line = String::new();
+    reader
+        .read_line(&mut hello_reply_line)
+        .map_err(|error| format!("read daemon hello response: {error}"))?;
+    let hello_reply: Value = serde_json::from_str(hello_reply_line.trim())
+        .map_err(|error| format!("parse daemon hello response: {error}"))?;
+    if hello_reply.get("ok").and_then(Value::as_bool) != Some(true) {
+        let reason = hello_reply
+            .get("error")
+            .and_then(Value::as_str)
+            .unwrap_or("hello rejected");
+        return Err(format!("daemon hello failed: {reason}"));
+    }
+    Ok(())
 }
 
 #[cfg(unix)]
@@ -119,7 +202,7 @@ fn perform_hello(
     ),
     String,
 > {
-    use std::io::{BufRead, BufReader, Write};
+    use std::io::BufReader;
     use std::os::unix::net::UnixStream;
     use std::time::Duration;
 
@@ -128,63 +211,28 @@ fn perform_hello(
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
 
-    let hello = json!({
-        "type": "hello",
-        "version": protocol_version,
-        "token": token,
-        "clientId": client_id,
-        "role": role,
-    });
-    let mut line = serde_json::to_string(&hello)
-        .map_err(|error| format!("serialize daemon hello: {error}"))?;
-    line.push('\n');
-    stream
-        .write_all(line.as_bytes())
-        .map_err(|error| format!("write daemon hello: {error}"))?;
-
     let mut reader = BufReader::new(
         stream
             .try_clone()
             .map_err(|error| format!("clone daemon stream: {error}"))?,
     );
-    let mut hello_reply_line = String::new();
-    reader
-        .read_line(&mut hello_reply_line)
-        .map_err(|error| format!("read daemon hello response: {error}"))?;
-    let hello_reply: Value = serde_json::from_str(hello_reply_line.trim())
-        .map_err(|error| format!("parse daemon hello response: {error}"))?;
-    if hello_reply.get("ok").and_then(Value::as_bool) != Some(true) {
-        let reason = hello_reply
-            .get("error")
-            .and_then(Value::as_str)
-            .unwrap_or("hello rejected");
-        return Err(format!("daemon hello failed: {reason}"));
-    }
-
+    send_hello_and_verify(
+        &mut stream,
+        &mut reader,
+        token,
+        protocol_version,
+        client_id,
+        role,
+    )?;
     Ok((stream, reader))
 }
 
-#[cfg(unix)]
-fn read_daemon_token(token_path: &Path) -> Result<String, String> {
-    let token = std::fs::read_to_string(token_path)
-        .map_err(|error| format!("read daemon token {}: {error}", token_path.display()))?
-        .trim()
-        .to_string();
-    if token.is_empty() {
-        return Err("daemon token file is empty".to_string());
-    }
-    Ok(token)
-}
-
-#[cfg(unix)]
-fn write_and_read_rpc(
-    writer: &mut std::os::unix::net::UnixStream,
-    reader: &mut std::io::BufReader<std::os::unix::net::UnixStream>,
+fn write_and_read_rpc<W: std::io::Write, R: std::io::BufRead>(
+    writer: &mut W,
+    reader: &mut R,
     request_type: &str,
     payload: Option<Value>,
 ) -> Result<Value, String> {
-    use std::io::{BufRead, Write};
-
     let req_id = format!("tauri-{}", NEXT_REQ_ID.fetch_add(1, Ordering::Relaxed));
     let mut req = serde_json::Map::new();
     req.insert("id".into(), Value::String(req_id.clone()));
@@ -356,6 +404,51 @@ impl Drop for PersistentDaemonClient {
     }
 }
 
+fn make_stream_emitter(
+    app: &tauri::AppHandle,
+) -> std::sync::Arc<dyn Fn(StreamEvent) + Send + Sync> {
+    use std::sync::Arc;
+    use tauri::Emitter;
+
+    let app_for_emit = app.clone();
+    Arc::new(move |event| match event {
+        StreamEvent::Data {
+            session_id,
+            data,
+            seq,
+            raw_length,
+            transformed,
+        } => {
+            let mut map = serde_json::Map::new();
+            map.insert("id".into(), Value::String(session_id));
+            map.insert("data".into(), Value::String(data));
+            if let Some(seq) = seq {
+                map.insert("seq".into(), Value::from(seq));
+            }
+            if let Some(raw_length) = raw_length {
+                map.insert("rawLength".into(), Value::from(raw_length));
+            }
+            if let Some(transformed) = transformed {
+                map.insert("transformed".into(), Value::from(transformed));
+            }
+            let _ = app_for_emit.emit("host:pty:data", Value::Object(map));
+        }
+        StreamEvent::Exit {
+            session_id,
+            code,
+            incarnation_id,
+        } => {
+            let mut map = serde_json::Map::new();
+            map.insert("id".into(), Value::String(session_id));
+            map.insert("code".into(), Value::from(code));
+            if let Some(incarnation_id) = incarnation_id {
+                map.insert("incarnationId".into(), Value::String(incarnation_id));
+            }
+            let _ = app_for_emit.emit("host:pty:exit", Value::Object(map));
+        }
+    })
+}
+
 #[cfg(unix)]
 pub fn send_paired_rpc(
     app: &tauri::AppHandle,
@@ -365,55 +458,13 @@ pub fn send_paired_rpc(
     request_type: &str,
     payload: Option<Value>,
 ) -> Result<Value, String> {
-    use std::sync::{Arc, Mutex, OnceLock};
-    use tauri::Emitter;
+    use std::sync::{Mutex, OnceLock};
 
     static CLIENT: OnceLock<Mutex<Option<PersistentDaemonClient>>> = OnceLock::new();
     let cell = CLIENT.get_or_init(|| Mutex::new(None));
     let mut guard = cell
         .lock()
         .map_err(|_| "daemon client lock poisoned".to_string())?;
-
-    let app_handle = app.clone();
-    let make_emitter = move || -> Arc<dyn Fn(StreamEvent) + Send + Sync> {
-        let app_for_emit = app_handle.clone();
-        Arc::new(move |event| match event {
-            StreamEvent::Data {
-                session_id,
-                data,
-                seq,
-                raw_length,
-                transformed,
-            } => {
-                let mut map = serde_json::Map::new();
-                map.insert("id".into(), Value::String(session_id));
-                map.insert("data".into(), Value::String(data));
-                if let Some(seq) = seq {
-                    map.insert("seq".into(), Value::from(seq));
-                }
-                if let Some(raw_length) = raw_length {
-                    map.insert("rawLength".into(), Value::from(raw_length));
-                }
-                if let Some(transformed) = transformed {
-                    map.insert("transformed".into(), Value::from(transformed));
-                }
-                let _ = app_for_emit.emit("host:pty:data", Value::Object(map));
-            }
-            StreamEvent::Exit {
-                session_id,
-                code,
-                incarnation_id,
-            } => {
-                let mut map = serde_json::Map::new();
-                map.insert("id".into(), Value::String(session_id));
-                map.insert("code".into(), Value::from(code));
-                if let Some(incarnation_id) = incarnation_id {
-                    map.insert("incarnationId".into(), Value::String(incarnation_id));
-                }
-                let _ = app_for_emit.emit("host:pty:exit", Value::Object(map));
-            }
-        })
-    };
 
     let needs_reconnect = guard
         .as_ref()
@@ -423,7 +474,7 @@ pub fn send_paired_rpc(
             socket_path,
             token_path,
             protocol_version,
-            make_emitter(),
+            make_stream_emitter(app),
         )?);
     }
 
@@ -442,7 +493,7 @@ pub fn send_paired_rpc(
                 socket_path,
                 token_path,
                 protocol_version,
-                make_emitter(),
+                make_stream_emitter(app),
             )?);
             guard
                 .as_mut()
@@ -453,7 +504,92 @@ pub fn send_paired_rpc(
     }
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+pub fn send_paired_rpc(
+    app: &tauri::AppHandle,
+    socket_path: &Path,
+    token_path: &Path,
+    protocol_version: u32,
+    request_type: &str,
+    payload: Option<Value>,
+) -> Result<Value, String> {
+    use std::io::{BufRead, BufReader};
+
+    let pipe_path = windows_daemon_pipe_path(
+        socket_path.parent().unwrap_or(socket_path),
+        protocol_version,
+    );
+    let token = read_daemon_token(token_path)?;
+    let client_id = format!(
+        "orca-tauri-{}-{}",
+        std::process::id(),
+        NEXT_REQ_ID.fetch_add(1, Ordering::Relaxed)
+    );
+
+    let mut stream_conn = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&pipe_path)
+        .map_err(|error| format!("open daemon stream pipe {}: {error}", pipe_path.display()))?;
+    let mut stream_reader = BufReader::new(
+        stream_conn
+            .try_clone()
+            .map_err(|error| format!("clone daemon stream pipe: {error}"))?,
+    );
+    send_hello_and_verify(
+        &mut stream_conn,
+        &mut stream_reader,
+        &token,
+        protocol_version,
+        &client_id,
+        "stream",
+    )?;
+    let emitter = make_stream_emitter(app);
+    std::thread::spawn(move || {
+        let mut line = String::new();
+        loop {
+            line.clear();
+            match stream_reader.read_line(&mut line) {
+                Ok(0) | Err(_) => break,
+                Ok(_) => {
+                    let trimmed = line.trim();
+                    if let Ok(value) = serde_json::from_str::<Value>(trimmed) {
+                        if let Some(event) = parse_stream_event(&value) {
+                            emitter(event);
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    let mut control_writer = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&pipe_path)
+        .map_err(|error| format!("open daemon control pipe {}: {error}", pipe_path.display()))?;
+    let mut control_reader = BufReader::new(
+        control_writer
+            .try_clone()
+            .map_err(|error| format!("clone daemon control pipe: {error}"))?,
+    );
+    send_hello_and_verify(
+        &mut control_writer,
+        &mut control_reader,
+        &token,
+        protocol_version,
+        &client_id,
+        "control",
+    )?;
+    write_and_read_rpc(
+        &mut control_writer,
+        &mut control_reader,
+        request_type,
+        payload,
+    )
+}
+
+#[cfg(not(any(unix, windows)))]
 pub fn send_paired_rpc(
     _app: &tauri::AppHandle,
     _socket_path: &Path,
@@ -463,13 +599,21 @@ pub fn send_paired_rpc(
     _payload: Option<Value>,
 ) -> Result<Value, String> {
     Err(format!(
-        "Windows named-pipe daemon RPC for '{request_type}' is not wired yet (D2.2)"
+        "daemon RPC for '{request_type}' is not supported on this OS"
     ))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn windows_pipe_path_formats_with_protocol_and_hash() {
+        let pipe = windows_daemon_pipe_path(Path::new("/Users/test/AppData/orca/daemon"), 63);
+        let text = pipe.to_string_lossy();
+        assert!(text.starts_with(r"\\?\pipe\orca-terminal-host-v63-"));
+        assert_eq!(text.len(), r"\\?\pipe\orca-terminal-host-v63-".len() + 12);
+    }
 
     #[test]
     fn never_collapses_permission_or_timeout_errors_into_dead() {
