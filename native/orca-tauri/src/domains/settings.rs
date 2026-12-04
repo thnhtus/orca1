@@ -1,5 +1,5 @@
 use super::api::{to_host_value, Ctx, Routes};
-use crate::{os_dialogs, storage};
+use crate::{floating_workspace, os_dialogs, storage};
 use serde_json::{Map, Value};
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -15,17 +15,62 @@ fn settings_get(ctx: &Ctx<'_>, _params: Option<Value>) -> Result<Value, String> 
     storage::read_profile_state_domain(ctx.app, "settings")
 }
 
+/// Fields a generic settings writer may not change. The server preference has its own route, and the
+/// trusted floating-workspace list is granted only by a host picker; a renderer-written value would
+/// be a privilege escalation, so the host keeps the stored one.
+const HOST_OWNED_SETTING_KEYS: [&str; 2] = [
+    "activeRuntimeEnvironmentId",
+    "floatingTerminalTrustedCwds",
+];
+
+fn restore_host_owned_settings(document: &mut Value, existing: Option<&Value>) {
+    let Some(map) = document.as_object_mut() else {
+        return;
+    };
+    for key in HOST_OWNED_SETTING_KEYS {
+        match existing.and_then(|doc| doc.get(key)) {
+            Some(value) => {
+                map.insert(key.to_string(), value.clone());
+            }
+            None => {
+                map.remove(key);
+            }
+        }
+    }
+}
+
 fn settings_set_document(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
     let params = params.ok_or_else(|| "settings.setDocument requires params".to_string())?;
-    let document = params
+    let mut document = params
         .get("settings")
+        .cloned()
         .ok_or_else(|| "settings.setDocument requires a settings object".to_string())?;
     if !document.is_object() {
         return Err("settings.setDocument requires a settings object".to_string());
     }
-    storage::write_profile_state_domain(ctx.app, "settings", document, None)?;
+    let existing = storage::read_optional_profile_state_domain(ctx.app, "settings")?;
+    restore_host_owned_settings(&mut document, existing.as_ref());
+    if let Some(cwd) = document.get("floatingTerminalCwd").and_then(Value::as_str) {
+        let sanitized = floating_workspace::sanitize_configured_cwd(ctx.app, cwd)?;
+        if let Some(map) = document.as_object_mut() {
+            map.insert("floatingTerminalCwd".to_string(), Value::String(sanitized));
+        }
+    }
+    storage::write_profile_state_domain(ctx.app, "settings", &document, None)?;
     let written = storage::read_profile_state_domain(ctx.app, "settings")?;
-    let updates = params.get("updates").unwrap_or(&written);
+    let updates = match params.get("updates") {
+        Some(Value::Object(map)) => {
+            let mut map = map.clone();
+            for key in HOST_OWNED_SETTING_KEYS {
+                map.remove(key);
+            }
+            if map.is_empty() {
+                return Ok(written);
+            }
+            Value::Object(map)
+        }
+        _ => written.clone(),
+    };
     let _ = ctx.window.emit("host:settings:changed", updates);
     Ok(written)
 }

@@ -25,9 +25,8 @@ type SettingsApi = PreloadApi['settings']
 
 async function setSettings(args: Partial<GlobalSettings>): Promise<GlobalSettings> {
   const sanitizedArgs = sanitizeRendererSettingsUpdate(args)
-  // Generic settings writers cannot change the server preference or trusted cwd allowlist.
-  delete sanitizedArgs.activeRuntimeEnvironmentId
-  delete sanitizedArgs.floatingTerminalTrustedCwds
+  // The host owns the server preference and the trusted cwd allowlist; a renderer delete here
+  // would read the setting and still not be a boundary, so `settings.setDocument` restores them.
   // Never weaken browser password reauth from true -> false without OS owner confirmation (D3.2).
   if (sanitizedArgs.browserPasswordsFillRequiresReauth === false) {
     delete sanitizedArgs.browserPasswordsFillRequiresReauth

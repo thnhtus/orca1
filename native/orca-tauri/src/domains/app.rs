@@ -1,5 +1,5 @@
 use super::api::{to_host_value, Ctx, Routes};
-use crate::{daemon_client, os_dialogs, storage};
+use crate::{daemon_client, floating_workspace, os_dialogs, storage};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
@@ -931,7 +931,7 @@ fn app_pick_floating_markdown_document(
 }
 
 fn app_pick_floating_workspace_directory(
-    _ctx: &Ctx<'_>,
+    ctx: &Ctx<'_>,
     _params: Option<Value>,
 ) -> Result<Value, String> {
     let picked = os_dialogs::pick_directories("Select Floating Workspace Directory", false, None)?;
@@ -939,7 +939,8 @@ fn app_pick_floating_workspace_directory(
         return Ok(Value::Null);
     };
     let path = PathBuf::from(&first);
-    storage::authorize_runtime_fs_root(path);
+    storage::authorize_runtime_fs_root(path.clone());
+    floating_workspace::trust_directory(ctx.app, &first)?;
     Ok(Value::String(first))
 }
 

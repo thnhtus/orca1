@@ -1,5 +1,6 @@
 mod daemon_client;
 mod domains;
+mod floating_workspace;
 mod host_log;
 mod migration;
 mod os_clipboard;
