@@ -78,12 +78,15 @@ fn authorize_path_against_roots(roots: &[PathBuf], raw_path: &str) -> Result<Pat
     }
     let resolved = resolve_with_symlinks(Path::new(raw_path))?;
     for root in roots {
-        let canonical_root = std::fs::canonicalize(root).unwrap_or_else(|_| normalize_lexical(root));
+        let canonical_root =
+            std::fs::canonicalize(root).unwrap_or_else(|_| normalize_lexical(root));
         if resolved.starts_with(&canonical_root) {
             return Ok(resolved);
         }
     }
-    Err(format!("access denied outside authorized workspace roots: {raw_path}"))
+    Err(format!(
+        "access denied outside authorized workspace roots: {raw_path}"
+    ))
 }
 
 pub(crate) fn authorize_path(
@@ -248,8 +251,13 @@ fn fs_rename(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
     let roots = storage::allowed_local_fs_roots(ctx.app)?;
     let old_resolved = authorize_path_against_roots(&roots, old_path)?;
     let new_resolved = authorize_path_against_roots(&roots, new_path)?;
-    std::fs::rename(&old_resolved, &new_resolved)
-        .map_err(|error| format!("rename {} -> {}: {error}", old_resolved.display(), new_resolved.display()))?;
+    std::fs::rename(&old_resolved, &new_resolved).map_err(|error| {
+        format!(
+            "rename {} -> {}: {error}",
+            old_resolved.display(),
+            new_resolved.display()
+        )
+    })?;
     Ok(Value::Null)
 }
 
@@ -394,10 +402,12 @@ fn fs_paths_exist(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String>
     let results: Vec<Value> = request
         .file_paths
         .iter()
-        .map(|file_path| match authorize_path_against_roots(&roots, file_path) {
-            Ok(resolved) => serde_json::json!({ "exists": resolved.exists() }),
-            Err(error) => serde_json::json!({ "error": error }),
-        })
+        .map(
+            |file_path| match authorize_path_against_roots(&roots, file_path) {
+                Ok(resolved) => serde_json::json!({ "exists": resolved.exists() }),
+                Err(error) => serde_json::json!({ "error": error }),
+            },
+        )
         .collect();
     Ok(Value::Array(results))
 }
@@ -489,7 +499,9 @@ fn list_files_in_root(
     // Prefer `git ls-files` inside Git repos so .gitignore rules match Electron's file finder.
     if root.join(".git").exists() {
         let mut cmd = std::process::Command::new("git");
-        cmd.arg("-C").arg(root).args(["ls-files", "-z", "--cached", "--others"]);
+        cmd.arg("-C")
+            .arg(root)
+            .args(["ls-files", "-z", "--cached", "--others"]);
         if !include_ignored {
             cmd.arg("--exclude-standard");
         }
@@ -521,8 +533,8 @@ fn list_files_in_root(
 
 fn fs_list_files(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
     let value = params.ok_or_else(|| "fs.listFiles requires params".to_string())?;
-    let request: ListFilesRequest =
-        serde_json::from_value(value).map_err(|error| format!("invalid fs.listFiles args: {error}"))?;
+    let request: ListFilesRequest = serde_json::from_value(value)
+        .map_err(|error| format!("invalid fs.listFiles args: {error}"))?;
     if request
         .connection_id
         .as_deref()
@@ -780,10 +792,7 @@ fn search_with_rg(
         let Some(path_text) = data.pointer("/path/text").and_then(Value::as_str) else {
             continue;
         };
-        let line_num = data
-            .get("line_number")
-            .and_then(Value::as_u64)
-            .unwrap_or(1) as usize;
+        let line_num = data.get("line_number").and_then(Value::as_u64).unwrap_or(1) as usize;
         let line_content = data
             .pointer("/lines/text")
             .and_then(Value::as_str)
@@ -807,7 +816,10 @@ fn search_with_rg(
                 break;
             }
             let start = sub.get("start").and_then(Value::as_u64).unwrap_or(0) as usize;
-            let end = sub.get("end").and_then(Value::as_u64).unwrap_or(start as u64) as usize;
+            let end = sub
+                .get("end")
+                .and_then(Value::as_u64)
+                .unwrap_or(start as u64) as usize;
             let col = line_content
                 .get(..start)
                 .map(|s| s.chars().count() + 1)
@@ -880,7 +892,8 @@ fn search_in_root_fallback(
         let text = String::from_utf8_lossy(&bytes);
         let mut file_matches = Vec::new();
         for (idx, line) in text.lines().enumerate() {
-            for (col, match_len) in find_line_matches(line, &request.query, case_sensitive, whole_word)
+            for (col, match_len) in
+                find_line_matches(line, &request.query, case_sensitive, whole_word)
             {
                 if total_matches >= max_matches || cancel.is_cancelled() {
                     truncated = true;
@@ -918,8 +931,8 @@ fn search_in_root_fallback(
 
 fn fs_search(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
     let value = params.ok_or_else(|| "fs.search requires params".to_string())?;
-    let request: SearchRequest =
-        serde_json::from_value(value).map_err(|error| format!("invalid fs.search args: {error}"))?;
+    let request: SearchRequest = serde_json::from_value(value)
+        .map_err(|error| format!("invalid fs.search args: {error}"))?;
     if request
         .connection_id
         .as_deref()
@@ -958,10 +971,7 @@ fn decode_base64(input: &str) -> Result<Vec<u8>, String> {
             _ => None,
         }
     }
-    let clean: Vec<u8> = input
-        .bytes()
-        .filter(|b| !b.is_ascii_whitespace())
-        .collect();
+    let clean: Vec<u8> = input.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
     if !clean.len().is_multiple_of(4) {
         return Err("invalid base64 length".to_string());
     }
@@ -1772,10 +1782,7 @@ fn unique_dest_path(dest_dir: &Path, file_name: &str) -> (PathBuf, bool) {
         return (direct, false);
     }
     let p = Path::new(file_name);
-    let stem = p
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or(file_name);
+    let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or(file_name);
     let ext = p.extension().and_then(|s| s.to_str());
     for n in 2..10_000 {
         let candidate_name = match ext {
@@ -1923,7 +1930,9 @@ fn resolve_dropped_paths_inner(paths: &[String]) -> Value {
                 } else {
                     match std::fs::canonicalize(p) {
                         Ok(canon) => resolved_paths.push(canon.to_string_lossy().into_owned()),
-                        Err(e) => failed.push(json!({ "sourcePath": raw, "reason": e.to_string() })),
+                        Err(e) => {
+                            failed.push(json!({ "sourcePath": raw, "reason": e.to_string() }))
+                        }
                     }
                 }
             }
@@ -1998,7 +2007,11 @@ fn resolve_preview_url_path(
     Err("preview grant not found".to_string())
 }
 
-fn read_preview_range_from_path(path: &Path, offset: u64, length: usize) -> Result<Vec<u8>, String> {
+fn read_preview_range_from_path(
+    path: &Path,
+    offset: u64,
+    length: usize,
+) -> Result<Vec<u8>, String> {
     use std::io::{Read, Seek, SeekFrom};
     let capped = length.min(MAX_READ_CHUNK_BYTES);
     let mut file = std::fs::File::open(path)
@@ -2073,8 +2086,8 @@ fn fs_grant_runtime_file_preview(ctx: &Ctx<'_>, params: Option<Value>) -> Result
     if !authorized.is_file() {
         return Ok(Value::Null);
     }
-    let meta = std::fs::metadata(&authorized)
-        .map_err(|error| format!("stat preview file: {error}"))?;
+    let meta =
+        std::fs::metadata(&authorized).map_err(|error| format!("stat preview file: {error}"))?;
     let token = storage::random_uuid_v4()?;
     let media_url = format!("orca-media://{token}");
     if let Ok(mut map) = preview_grants().lock() {
@@ -2270,7 +2283,8 @@ fn stage_external_paths_inner(source_paths: &[String]) -> Value {
                 }
             }
         } else {
-            sources.push(json!({ "sourcePath": raw, "status": "skipped", "reason": "unsupported" }));
+            sources
+                .push(json!({ "sourcePath": raw, "status": "skipped", "reason": "unsupported" }));
         }
     }
     json!({ "sources": sources })
@@ -2582,7 +2596,10 @@ pub const ROUTES: Routes = &[
     ("fs.downloadFolder", fs_download_folder),
     ("fs.saveDownloadedFile", fs_save_downloaded_file),
     ("fs.startDownloadedFile", fs_start_downloaded_file),
-    ("fs.appendDownloadedFileChunk", fs_append_downloaded_file_chunk),
+    (
+        "fs.appendDownloadedFileChunk",
+        fs_append_downloaded_file_chunk,
+    ),
     ("fs.finishDownloadedFile", fs_finish_downloaded_file),
     ("fs.cancelDownloadedFile", fs_cancel_downloaded_file),
     ("fs.prepareDroppedPaths", fs_prepare_dropped_paths),
@@ -2630,7 +2647,10 @@ mod tests {
         let relative = authorize_path_against_roots(&roots, "relative/file.txt");
         assert!(relative.is_err());
 
-        assert!(is_exact_root(&roots, &std::fs::canonicalize(&temp).unwrap()));
+        assert!(is_exact_root(
+            &roots,
+            &std::fs::canonicalize(&temp).unwrap()
+        ));
         let _ = std::fs::remove_dir_all(&temp);
     }
 
@@ -2648,10 +2668,8 @@ mod tests {
         symlink(&outside, root.join("link")).unwrap();
 
         let roots = vec![root.clone()];
-        let attempt = authorize_path_against_roots(
-            &roots,
-            &root.join("link/secret.txt").to_string_lossy(),
-        );
+        let attempt =
+            authorize_path_against_roots(&roots, &root.join("link/secret.txt").to_string_lossy());
         assert!(attempt.is_err());
 
         let _ = std::fs::remove_dir_all(&base);
@@ -2688,8 +2706,7 @@ mod tests {
         assert_eq!(std::fs::read(&target).unwrap(), initial_bytes);
 
         let initial_hash = sha256_hex(initial_bytes);
-        let stale_res =
-            write_file_bytes_inner(&target, b"next", Some("wronghash"), false).unwrap();
+        let stale_res = write_file_bytes_inner(&target, b"next", Some("wronghash"), false).unwrap();
         assert_eq!(stale_res["ok"], false);
         assert_eq!(stale_res["diskConflict"], "changed");
 
@@ -2723,7 +2740,10 @@ mod tests {
         let id = first["fileIdentity"].as_str().unwrap().to_string();
         let tail = read_local_log_tail_inner(&log_path, 6, Some(&id)).unwrap();
         assert_eq!(tail["reset"], false);
-        assert_eq!(decode_base64(tail["contentBase64"].as_str().unwrap()).unwrap(), b"second\n");
+        assert_eq!(
+            decode_base64(tail["contentBase64"].as_str().unwrap()).unwrap(),
+            b"second\n"
+        );
 
         let mismatched = read_local_log_tail_inner(&log_path, 6, Some("0:0:999")).unwrap();
         assert_eq!(mismatched["reset"], true);
@@ -2781,9 +2801,13 @@ mod tests {
         assert_eq!(first[1]["kind"], "directory");
         assert_eq!(first[2]["status"], "skipped");
         assert_eq!(first[2]["reason"], "missing");
-        assert_eq!(std::fs::read_to_string(dst_dir.join("folder/inner.md")).unwrap(), "# inner");
+        assert_eq!(
+            std::fs::read_to_string(dst_dir.join("folder/inner.md")).unwrap(),
+            "# inner"
+        );
 
-        let collision = import_external_paths_inner(&[file_a.to_string_lossy().into_owned()], &dst_dir);
+        let collision =
+            import_external_paths_inner(&[file_a.to_string_lossy().into_owned()], &dst_dir);
         assert_eq!(collision[0]["status"], "imported");
         assert_eq!(collision[0]["renamed"], true);
         assert!(dst_dir.join("note (2).txt").exists());
@@ -2793,7 +2817,8 @@ mod tests {
             use std::os::unix::fs::symlink;
             let link_path = src_dir.join("sym.txt");
             symlink(&file_a, &link_path).unwrap();
-            let sym_res = import_external_paths_inner(&[link_path.to_string_lossy().into_owned()], &dst_dir);
+            let sym_res =
+                import_external_paths_inner(&[link_path.to_string_lossy().into_owned()], &dst_dir);
             assert_eq!(sym_res[0]["status"], "skipped");
             assert_eq!(sym_res[0]["reason"], "symlink");
         }

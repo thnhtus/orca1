@@ -46,7 +46,10 @@ fn clean_env_value(value: Option<String>) -> Option<String> {
         return None;
     }
     if trimmed.chars().count() > MAX_LABEL_LENGTH {
-        let mut out = trimmed.chars().take(MAX_LABEL_LENGTH - 3).collect::<String>();
+        let mut out = trimmed
+            .chars()
+            .take(MAX_LABEL_LENGTH - 3)
+            .collect::<String>();
         out.push_str("...");
         return Some(out);
     }
@@ -122,7 +125,10 @@ fn resolve_identity() -> AppIdentity {
     }
 }
 
-fn app_get_identity(_ctx: &Ctx<'_>, _params: Option<serde_json::Value>) -> Result<serde_json::Value, String> {
+fn app_get_identity(
+    _ctx: &Ctx<'_>,
+    _params: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
     to_host_value(resolve_identity())
 }
 
@@ -167,7 +173,11 @@ fn get_intel_ventura_support(model_identifier: &str) -> &'static str {
         if major < *min_major {
             return "unsupported";
         }
-        return if major <= *max_major { "supported" } else { "unknown" };
+        return if major <= *max_major {
+            "supported"
+        } else {
+            "unknown"
+        };
     }
     "unknown"
 }
@@ -193,7 +203,9 @@ fn runs_under_rosetta() -> bool {
     Command::new("/usr/sbin/sysctl")
         .args(["-n", "sysctl.proc_translated"])
         .output()
-        .map(|output| output.status.success() && String::from_utf8_lossy(&output.stdout).trim() == "1")
+        .map(|output| {
+            output.status.success() && String::from_utf8_lossy(&output.stdout).trim() == "1"
+        })
         .unwrap_or(false)
 }
 
@@ -377,7 +389,9 @@ fn app_restart_as_administrator(ctx: &Ctx<'_>, _params: Option<Value>) -> Result
 }
 
 fn resolve_dev_feature_wall_asset_dir() -> Option<PathBuf> {
-    let rel = Path::new("resources").join("onboarding").join("feature-wall");
+    let rel = Path::new("resources")
+        .join("onboarding")
+        .join("feature-wall");
     let cwd = std::env::current_dir().ok()?;
     let candidates = [
         cwd.join(&rel),
@@ -431,9 +445,7 @@ fn app_get_feature_wall_asset_base_url(
         .path()
         .resource_dir()
         .map_err(|error| format!("resolve resource directory: {error}"))?;
-    let asset_dir = resource_dir
-        .join("onboarding")
-        .join("feature-wall");
+    let asset_dir = resource_dir.join("onboarding").join("feature-wall");
     Ok(Value::String(path_to_file_url_dir(&asset_dir)))
 }
 
@@ -443,7 +455,11 @@ fn app_set_window_material_suppressed(
 ) -> Result<Value, String> {
     let suppressed = params
         .as_ref()
-        .and_then(|value| value.as_bool().or_else(|| value.get("suppressed").and_then(Value::as_bool)))
+        .and_then(|value| {
+            value
+                .as_bool()
+                .or_else(|| value.get("suppressed").and_then(Value::as_bool))
+        })
         .ok_or_else(|| "app.setWindowMaterialSuppressed requires a boolean".to_string())?;
     WINDOW_MATERIAL_SUPPRESSED.store(suppressed, Ordering::SeqCst);
     Ok(Value::Null)
@@ -465,13 +481,18 @@ fn write_partition_state(
         storage::write_profile_state_domain(app, "workspaceSession", next_state, None)?;
         return Ok(());
     }
-    let mut map = match storage::read_optional_profile_state_domain(app, "workspaceSessionsByHostId")?
-    {
-        Some(Value::Object(existing)) => existing,
-        _ => Map::new(),
-    };
+    let mut map =
+        match storage::read_optional_profile_state_domain(app, "workspaceSessionsByHostId")? {
+            Some(Value::Object(existing)) => existing,
+            _ => Map::new(),
+        };
     map.insert(host_id.to_string(), next_state.clone());
-    storage::write_profile_state_domain(app, "workspaceSessionsByHostId", &Value::Object(map), None)?;
+    storage::write_profile_state_domain(
+        app,
+        "workspaceSessionsByHostId",
+        &Value::Object(map),
+        None,
+    )?;
     Ok(())
 }
 
@@ -701,8 +722,7 @@ fn app_startup_diagnostic(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value,
         .append(true)
         .open(&log_path)
         .map_err(|error| format!("open startup diagnostics log: {error}"))?;
-    writeln!(file, "{line}")
-        .map_err(|error| format!("write startup diagnostics log: {error}"))?;
+    writeln!(file, "{line}").map_err(|error| format!("write startup diagnostics log: {error}"))?;
     Ok(Value::Null)
 }
 
@@ -861,18 +881,19 @@ fn app_get_floating_terminal_cwd(ctx: &Ctx<'_>, params: Option<Value>) -> Result
     } else {
         None
     };
-    let resolved = resolve_floating_cwd(
-        candidate,
-        trusted_roots.as_deref(),
-        home_or_cwd_fallback(),
-    );
+    let resolved =
+        resolve_floating_cwd(candidate, trusted_roots.as_deref(), home_or_cwd_fallback());
     Ok(Value::String(resolved))
 }
 
 fn floating_markdown_dir_for(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     let dir = storage::user_data_dir(app)?.join("floating-markdown");
-    std::fs::create_dir_all(&dir)
-        .map_err(|error| format!("create floating markdown directory {}: {error}", dir.display()))?;
+    std::fs::create_dir_all(&dir).map_err(|error| {
+        format!(
+            "create floating markdown directory {}: {error}",
+            dir.display()
+        )
+    })?;
     storage::authorize_runtime_fs_root(dir.clone());
     Ok(dir)
 }
@@ -987,8 +1008,9 @@ fn write_desync_evidence_in_dir(
             let meta_path = capture_dir.join(format!("{phase}.json"));
             let json_bytes = serde_json::to_vec_pretty(meta)
                 .map_err(|error| format!("serialize evidence metadata: {error}"))?;
-            std::fs::write(&meta_path, &json_bytes)
-                .map_err(|error| format!("write evidence metadata {}: {error}", meta_path.display()))?;
+            std::fs::write(&meta_path, &json_bytes).map_err(|error| {
+                format!("write evidence metadata {}: {error}", meta_path.display())
+            })?;
             Some(meta_path.to_string_lossy().to_string())
         }
         _ => None,
@@ -1045,10 +1067,7 @@ pub const ROUTES: Routes = &[
         "app.getWindowsAdministratorStatus",
         app_get_windows_administrator_status,
     ),
-    (
-        "app.restartAsAdministrator",
-        app_restart_as_administrator,
-    ),
+    ("app.restartAsAdministrator", app_restart_as_administrator),
     (
         "app.getFeatureWallAssetBaseUrl",
         app_get_feature_wall_asset_base_url,
@@ -1128,7 +1147,10 @@ mod tests {
         let valid_png_b64 = os_dialogs::encode_base64(b"\x89PNG\r\n\x1a\ntest");
         let valid_data_url = format!("data:image/png;base64,{valid_png_b64}");
 
-        assert!(write_desync_evidence_in_dir(&base, "../bad", "corrupt", &valid_data_url, None).is_err());
+        assert!(
+            write_desync_evidence_in_dir(&base, "../bad", "corrupt", &valid_data_url, None)
+                .is_err()
+        );
         assert!(write_desync_evidence_in_dir(&base, "", "corrupt", &valid_data_url, None).is_err());
         let too_long = "a".repeat(121);
         assert!(
@@ -1154,7 +1176,8 @@ mod tests {
         let png_path = out["pngPath"].as_str().unwrap();
         let meta_path = out["metadataPath"].as_str().unwrap();
         assert_eq!(std::fs::read(png_path).unwrap(), b"\x89PNG\r\n\x1a\ntest");
-        let parsed_meta: Value = serde_json::from_slice(&std::fs::read(meta_path).unwrap()).unwrap();
+        let parsed_meta: Value =
+            serde_json::from_slice(&std::fs::read(meta_path).unwrap()).unwrap();
         assert_eq!(parsed_meta["cols"], 120);
 
         let healed =

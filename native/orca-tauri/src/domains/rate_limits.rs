@@ -17,9 +17,9 @@ pub(crate) fn compute_rate_limit_state() -> Value {
         os_keychain::has_secret("minimax-api-key", Some("minimax-api-key")).unwrap_or(false);
     let minimax_cookie =
         os_keychain::has_secret("minimax-cookie", Some("minimax-cookie")).unwrap_or(false);
-    let opencode_go =
-        os_keychain::has_secret("opencode-go-api-key", Some("opencode-go-api-key")).unwrap_or(false)
-            || std::env::var_os("OPENCODE_API_KEY").is_some_and(|v| !v.is_empty());
+    let opencode_go = os_keychain::has_secret("opencode-go-api-key", Some("opencode-go-api-key"))
+        .unwrap_or(false)
+        || std::env::var_os("OPENCODE_API_KEY").is_some_and(|v| !v.is_empty());
     let zcode =
         os_keychain::has_secret("zcode-plan-api-key", Some("zcode-plan-api-key")).unwrap_or(false);
     let grok = home.join(".grok/auth.json").is_file()
@@ -107,7 +107,10 @@ pub const ROUTES: Routes = &[
         "rateLimits.refreshOnOwnerReturn",
         rate_limits_refresh_on_owner_return,
     ),
-    ("rateLimits.refreshCodexForTarget", rate_limits_refresh_target),
+    (
+        "rateLimits.refreshCodexForTarget",
+        rate_limits_refresh_target,
+    ),
     (
         "rateLimits.consumeCodexResetCredit",
         rate_limits_consume_codex_credit,
@@ -119,7 +122,10 @@ pub const ROUTES: Routes = &[
     ("rateLimits.fetchInactiveClaudeAccounts", rate_limits_noop),
     ("rateLimits.fetchInactiveCodexAccounts", rate_limits_noop),
     ("rateLimits.refreshGrok", rate_limits_refresh),
-    ("rateLimits.readUsageForRuntimeTarget", rate_limits_read_target_usage),
+    (
+        "rateLimits.readUsageForRuntimeTarget",
+        rate_limits_read_target_usage,
+    ),
 ];
 
 #[cfg(test)]

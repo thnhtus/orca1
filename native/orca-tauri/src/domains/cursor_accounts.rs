@@ -48,10 +48,13 @@ impl Default for CursorAuthPaths {
         let (cli_root, desktop_root) = if cfg!(target_os = "macos") {
             (
                 home.join(".cursor"),
-                home.join("Library").join("Application Support").join("Cursor"),
+                home.join("Library")
+                    .join("Application Support")
+                    .join("Cursor"),
             )
         } else if cfg!(target_os = "windows") {
-            let root = env_trimmed("APPDATA").unwrap_or_else(|| home.join("AppData").join("Roaming"));
+            let root =
+                env_trimmed("APPDATA").unwrap_or_else(|| home.join("AppData").join("Roaming"));
             (root.join("Cursor"), root.join("Cursor"))
         } else {
             let root = env_trimmed("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config"));
@@ -239,12 +242,14 @@ fn read_cli_file(auth_path: &Path) -> CliFileRead {
     }
     match std::fs::read_to_string(auth_path) {
         Ok(raw) => parse_cli_credentials(&raw),
-        Err(error) => CliFileRead::Error(if error.kind() == std::io::ErrorKind::InvalidData {
-            CLI_INVALID
-        } else {
-            CLI_UNREADABLE
-        }
-        .to_string()),
+        Err(error) => CliFileRead::Error(
+            if error.kind() == std::io::ErrorKind::InvalidData {
+                CLI_INVALID
+            } else {
+                CLI_UNREADABLE
+            }
+            .to_string(),
+        ),
     }
 }
 
@@ -335,7 +340,9 @@ fn unprotect_dpapi(blob_b64: &str) -> Result<Option<Vec<u8>>, String> {
     if trimmed.is_empty() {
         return Ok(None);
     }
-    decode_base64(trimmed).map(Some).map_err(|_| DPAPI_ERROR.to_string())
+    decode_base64(trimmed)
+        .map(Some)
+        .map_err(|_| DPAPI_ERROR.to_string())
 }
 
 fn read_windows_dpapi_token(auth_path: &Path) -> Result<Option<String>, String> {
@@ -401,7 +408,9 @@ fn read_desktop_profile(db_path: &Path) -> Option<CursorDesktopProfile> {
         match row.0.as_str() {
             "cursorAuth/accessToken" => profile.access_token = Some(trimmed.to_string()),
             "cursorAuth/cachedEmail" => profile.email = Some(trimmed.to_string()),
-            "cursorAuth/stripeMembershipType" => profile.membership_type = Some(trimmed.to_string()),
+            "cursorAuth/stripeMembershipType" => {
+                profile.membership_type = Some(trimmed.to_string())
+            }
             "cursorAuth/stripeSubscriptionStatus" => {
                 profile.subscription_status = Some(trimmed.to_string())
             }
@@ -470,7 +479,11 @@ fn decrypt_ide_token(stored: &str, db_path: &Path) -> Result<Option<String>, Str
     }
 }
 
-fn session_from(raw: &str, source: TokenSource, identity: CursorIdentity) -> Option<CursorAuthSession> {
+fn session_from(
+    raw: &str,
+    source: TokenSource,
+    identity: CursorIdentity,
+) -> Option<CursorAuthSession> {
     let token = parse_cursor_session_token(raw)?;
     Some(CursorAuthSession {
         identity,
@@ -685,7 +698,10 @@ mod tests {
         let future = now_ms() / 1000 + 3600;
         std::fs::write(
             dir.join("auth.json"),
-            format!(r#"{{"accessToken":"{}"}}"#, jwt(&format!(r#"{{"sub":"u1","exp":{future}}}"#))),
+            format!(
+                r#"{{"accessToken":"{}"}}"#,
+                jwt(&format!(r#"{{"sub":"u1","exp":{future}}}"#))
+            ),
         )
         .unwrap();
         std::fs::write(
