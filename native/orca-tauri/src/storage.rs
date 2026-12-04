@@ -2,7 +2,22 @@ use rusqlite::{Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 use tauri::Manager;
+
+static RUNTIME_ALLOWED_FS_ROOTS: OnceLock<Mutex<Vec<PathBuf>>> = OnceLock::new();
+
+pub fn authorize_runtime_fs_root(path: PathBuf) {
+    if !path.is_absolute() {
+        return;
+    }
+    let lock = RUNTIME_ALLOWED_FS_ROOTS.get_or_init(|| Mutex::new(Vec::new()));
+    if let Ok(mut guard) = lock.lock() {
+        if !guard.contains(&path) {
+            guard.push(path);
+        }
+    }
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -291,6 +306,23 @@ pub fn allowed_local_fs_roots(app: &tauri::AppHandle) -> Result<Vec<PathBuf>, St
         for entry in std::env::split_paths(&extra) {
             if entry.is_absolute() {
                 roots.push(entry);
+            }
+        }
+    }
+
+    if let Ok(user_data) = user_data_dir(app) {
+        let floating_md = user_data.join("floating-markdown");
+        if floating_md.is_absolute() {
+            roots.push(floating_md);
+        }
+    }
+
+    if let Some(lock) = RUNTIME_ALLOWED_FS_ROOTS.get() {
+        if let Ok(guard) = lock.lock() {
+            for entry in guard.iter() {
+                if entry.is_absolute() && !roots.contains(entry) {
+                    roots.push(entry.clone());
+                }
             }
         }
     }

@@ -24,6 +24,58 @@ pub fn encode_base64(bytes: &[u8]) -> String {
     out
 }
 
+pub fn decode_base64(input: &str) -> Result<Vec<u8>, String> {
+    let bytes: Vec<u8> = input.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
+    if bytes.is_empty() {
+        return Ok(Vec::new());
+    }
+    if !bytes.len().is_multiple_of(4) {
+        return Err("invalid base64 length".to_string());
+    }
+    fn decode_char(b: u8) -> Option<u8> {
+        match b {
+            b'A'..=b'Z' => Some(b - b'A'),
+            b'a'..=b'z' => Some(b - b'a' + 26),
+            b'0'..=b'9' => Some(b - b'0' + 52),
+            b'+' => Some(62),
+            b'/' => Some(63),
+            _ => None,
+        }
+    }
+    let mut out = Vec::with_capacity(bytes.len() / 4 * 3);
+    let (chunks, _) = bytes.as_chunks::<4>();
+    let total = chunks.len();
+    for (idx, chunk) in chunks.iter().enumerate() {
+        let is_last = idx + 1 == total;
+        let a = decode_char(chunk[0]).ok_or_else(|| "invalid base64 char".to_string())?;
+        let b = decode_char(chunk[1]).ok_or_else(|| "invalid base64 char".to_string())?;
+        let pad_c = chunk[2] == b'=';
+        let pad_d = chunk[3] == b'=';
+        if (pad_c && !pad_d) || (!is_last && (pad_c || pad_d)) {
+            return Err("invalid base64 padding".to_string());
+        }
+        let c = if pad_c {
+            0
+        } else {
+            decode_char(chunk[2]).ok_or_else(|| "invalid base64 char".to_string())?
+        };
+        let d = if pad_d {
+            0
+        } else {
+            decode_char(chunk[3]).ok_or_else(|| "invalid base64 char".to_string())?
+        };
+        let triple = ((a as u32) << 18) | ((b as u32) << 12) | ((c as u32) << 6) | (d as u32);
+        out.push(((triple >> 16) & 0xff) as u8);
+        if !pad_c {
+            out.push(((triple >> 8) & 0xff) as u8);
+        }
+        if !pad_d {
+            out.push((triple & 0xff) as u8);
+        }
+    }
+    Ok(out)
+}
+
 pub fn escape_applescript_string(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     for ch in input.chars() {
@@ -372,6 +424,16 @@ mod tests {
     fn encodes_base64_and_parses_dialog_lines() {
         assert_eq!(encode_base64(b"hi"), "aGk=");
         assert_eq!(encode_base64(b"orca"), "b3JjYQ==");
+        assert_eq!(decode_base64("").unwrap(), b"");
+        assert_eq!(decode_base64("aGk=").unwrap(), b"hi");
+        assert_eq!(decode_base64("b3Jj YQ==\n").unwrap(), b"orca");
+        assert_eq!(
+            decode_base64(&encode_base64(b"hello world!")).unwrap(),
+            b"hello world!"
+        );
+        assert!(decode_base64("abc").is_err());
+        assert!(decode_base64("a=aa").is_err());
+        assert!(decode_base64("!!!!").is_err());
         assert_eq!(
             parse_dialog_lines("  /tmp/a.png \n\n /tmp/b.png  \n"),
             vec!["/tmp/a.png", "/tmp/b.png"]

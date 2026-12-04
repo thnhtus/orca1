@@ -3,7 +3,7 @@
 Mục tiêu: chuyển toàn bộ năng lực hệ điều hành và quản lý cửa sổ từ Electron (`BrowserWindow`, `Menu`, `Tray`, `clipboard`, `dialog`, `shell`, `Notification`, `globalShortcut`, `powerMonitor`, `screen`, `protocol`) sang Tauri + Rust native.
 
 **Phụ thuộc:** B1.3 (lifecycle/logging), C1.3 (error/validation boundary).
-**Namespaces thuộc đợt này:** `ui` (phần window/clipboard/commands: 120/147 còn lại), `app` (25/31 còn lại), `keybindings` (7/7 DONE), `dashboard` (11/11 DONE), `workspaceSpace` (18/18 DONE), `notifications` (9/9 DONE), `appIcon` (3/3 DONE), `pet` (4/4 DONE), `docPreview` (5/5 DONE), `preflight` (7/7 DONE), `cli` (6/6 DONE), `orcaUninstall` (3/3 DONE), `macosTccPrompts` (5/5 DONE), `developerPermissions` (4/4 DONE), `computerUsePermissions` (3/3 DONE), `agentAwake` (2/2 DONE).
+**Namespaces thuộc đợt này:** `ui` (phần window/clipboard/commands: 120/147 còn lại), `app` (31/31 DONE), `keybindings` (7/7 DONE), `dashboard` (11/11 DONE), `workspaceSpace` (18/18 DONE), `notifications` (9/9 DONE), `appIcon` (3/3 DONE), `pet` (4/4 DONE), `docPreview` (5/5 DONE), `preflight` (7/7 DONE), `cli` (6/6 DONE), `orcaUninstall` (3/3 DONE), `macosTccPrompts` (5/5 DONE), `developerPermissions` (4/4 DONE), `computerUsePermissions` (3/3 DONE), `agentAwake` (2/2 DONE).
 
 ## Danh sách task chi tiết
 
@@ -28,7 +28,7 @@ Mục tiêu: chuyển toàn bộ năng lực hệ điều hành và quản lý c
 
 ### D1.4 — Dialog, OS shell, deep links, protocol & power monitor (ĐANG LÀM)
 
-- [x] File/folder dialogs đa nền tảng (`native/orca-tauri/src/os_dialogs.rs` — macOS `osascript`, Windows WinForms STA, Linux `zenity`): đóng trọn `appIcon` (**3/3 DONE**: `importCustom`, `readCustomPreview`, `removeCustom`), `pet` (**4/4 DONE**: `read`, `delete`, `import`, `importPetBundle`), và nối 6 pickers trong `shell` (`pickAttachment`, `pickAttachments`, `pickImage`, `pickRepoIconImage`, `pickAudio`, `pickDirectory` — **13/15**); còn `pickFloatingMarkdownDocument`, `pickFloatingWorkspaceDirectory`.
+- [x] File/folder dialogs đa nền tảng (`native/orca-tauri/src/os_dialogs.rs` — macOS `osascript`, Windows WinForms STA, Linux `zenity`): đóng trọn `appIcon` (**3/3 DONE**), `pet` (**4/4 DONE**), `shell` (**15/15 DONE**), và `app` (**31/31 DONE**: `pickFloatingMarkdownDocument`, `pickFloatingWorkspaceDirectory`, `getFloatingTerminalCwd`, `getFloatingMarkdownDirectory` kèm runtime fs root allowlist).
 - [x] Mở URL/file/reveal folder cơ bản (`native/orca-tauri/src/os_shell.rs` + `domains/shell.rs`): `keybindings.openFile`/`revealFile` (`keybindings` 7/7), `shell.openUrl`, `shell.openInFileManager`, `shell.openPath`, `shell.openFilePath`, `shell.openFileUri` (`parse_local_file_uri` kèm unit test), `shell.pathExists`, `shell.pathsExist`, cùng `starNag.openWeb` (**12/12 DONE**).
 - [x] Port trọn `shell` (**15/15 DONE**: thêm `openInExternalEditor` & `openForwardedUrl`) và `docPreview` (**5/5 DONE**).
 - [ ] Custom protocol handler & deep links (`orca://`, `onOpenSkillShare`, `onOpenPluginInstallLink`, `onOpenMarkdownFiles`, `onBotLinkPending`) + single-instance forwarding.
@@ -40,10 +40,10 @@ Mục tiêu: chuyển toàn bộ năng lực hệ điều hành và quản lý c
 - [x] Port `macosTccPrompts` (**5/5 DONE**), `developerPermissions` (**4/4 DONE**), `computerUsePermissions` (**3/3 DONE**).
 - [x] Port `dashboard` (**11/11 DONE**): popout state, snapshot cache/replay & `host:dashboard:*` events.
 - [x] Port `preflight` (**7/7 DONE**: đóng trọn `detectRemoteAgents`, `detectRemoteWindowsTerminalCapabilities`).
-- [x] Port `cli` (**6/6 DONE**) và `orcaUninstall` (**3/3 DONE**); còn `app` (`getWindowsAdministratorStatus`, `restartAsAdministrator` — tái sử dụng `native/windows-security` / `native/windows-registry`).
+- [x] Port `cli` (**6/6 DONE**), `orcaUninstall` (**3/3 DONE**), và `app` (**31/31 DONE**, gồm `getWindowsAdministratorStatus` & `restartAsAdministrator`).
 
 ## Hoàn tất khi
 
 - [ ] Toàn bộ luồng window/menu/clipboard/dialog/deep-link/notifications đạt parity trên macOS, Windows, Linux (ngoại lệ nền tảng được ghi rõ).
-- [ ] Đóng trọn các namespace `ui`, `app`, `keybindings`, `notifications`, `dashboard`, `appIcon`, `macosTccPrompts`, `developerPermissions`, `computerUsePermissions`, `agentAwake`, `cli`, `orcaUninstall`.
+- [ ] Đóng trọn các namespace `ui`, `app` (31/31 DONE), `keybindings`, `notifications`, `dashboard`, `appIcon`, `macosTccPrompts`, `developerPermissions`, `computerUsePermissions`, `agentAwake`, `cli`, `orcaUninstall`.
 - [ ] Lỗi thiếu quyền (TCC denied, thiếu clipboard backend) trả mã lỗi có cấu trúc và UI hiển thị thông báo rõ.
