@@ -1,4 +1,5 @@
 - When presented with a choice between finishing remaining scope piecemeal vs. doing everything, prefers doing it all at once rather than being asked to prioritize slices (e.g. replied "làm hết đi" — do it all — to a prioritized TODO list; again "xử lý dứt hẳn đi" when asked whether to handle cache piecemeal or fully). Confidence: 0.9
 - Prefers using generator script to create stub files for both Rust + TS proxies. Confidence: 0.8
 - Dislikes maintaining parallel implementations of the same thing in two languages — questions why a Rust version AND a TS version must both exist and asks whether the TS one can be dropped entirely in favor of one Rust implementation. Confidence: 0.7
+- Wants migration planning done Spec Kit–style: invokes `/speckit.specify` and expects one spec directory per work item (`specs/NNN-<short-name>/spec.md`), covering every work item at once rather than only the next one. Confidence: 0.75
 - Never overwrites/copy-modifies existing tracked domain files when adding stubs — only add new files or extend; if a mistake corrupts tracked files, revert immediately before proceeding. Confidence: 0.8

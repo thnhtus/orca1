@@ -96,10 +96,7 @@ fn rate_limits_refresh_target(_ctx: &Ctx<'_>, _params: Option<Value>) -> Result<
     to_host_value(compute_rate_limit_state())
 }
 
-fn rate_limits_consume_codex_credit(
-    ctx: &Ctx<'_>,
-    params: Option<Value>,
-) -> Result<Value, String> {
+fn rate_limits_consume_codex_credit(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
     let _guard = consume_lock()
         .lock()
         .map_err(|_| "Codex reset queue is unavailable.".to_string())?;
@@ -117,14 +114,20 @@ fn rate_limits_consume_codex_credit(
 
 fn consume_codex_reset_credit(ctx: &Ctx<'_>, idempotency_key: &str) -> Result<String, String> {
     let mut ledger = Ledger::parse(
-        crate::storage::read_optional_profile_state_domain(ctx.app, codex_reset_credit::LEDGER_DOMAIN)?
-            .as_ref(),
+        crate::storage::read_optional_profile_state_domain(
+            ctx.app,
+            codex_reset_credit::LEDGER_DOMAIN,
+        )?
+        .as_ref(),
     )?;
     let accounts = super::codex_accounts::load_state(ctx.app)?;
     let target = Target::host();
     let account = codex_reset_credit::selected_account(&accounts, &target);
-    let scope: Scope =
-        codex_reset_credit::build_scope(&target, account, &crate::rate_limit_providers::codex::fetch().into())?;
+    let scope: Scope = codex_reset_credit::build_scope(
+        &target,
+        account,
+        &crate::rate_limit_providers::codex::fetch().into(),
+    )?;
     let persist = |next: &Ledger| {
         crate::storage::write_profile_state_domain(
             ctx.app,
