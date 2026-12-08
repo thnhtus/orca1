@@ -19,7 +19,7 @@ pub struct Tokens {
     pub account_id: Option<String>,
 }
 
-fn codex_home() -> PathBuf {
+pub fn codex_home() -> PathBuf {
     std::env::var_os("CODEX_HOME")
         .map(|value| PathBuf::from(value.to_string_lossy().trim().to_string()))
         .filter(|path| !path.as_os_str().is_empty())
@@ -138,7 +138,7 @@ fn classify_windows(
     (session, weekly)
 }
 
-fn headers(tokens: &Tokens) -> Vec<(String, String)> {
+pub fn backend_headers(tokens: &Tokens) -> Vec<(String, String)> {
     let mut headers = vec![
         (
             "Authorization".into(),
@@ -202,7 +202,7 @@ pub fn fetch_at(home: &std::path::Path) -> Map<String, Value> {
     };
     let req = Request {
         url: USAGE_URL.to_string(),
-        headers: headers(&tokens),
+        headers: backend_headers(&tokens),
         body: None,
         timeout_secs: 10,
     };

@@ -79,7 +79,7 @@ fn codex_system_default_identity() -> Value {
     })
 }
 
-fn load_state(app: &tauri::AppHandle) -> Result<Value, String> {
+pub fn load_state(app: &tauri::AppHandle) -> Result<Value, String> {
     let stored = storage::read_optional_profile_state_domain(app, "codexAccounts")?;
     let obj = stored.and_then(|v| v.as_object().cloned()).unwrap_or_default();
     let accounts = obj

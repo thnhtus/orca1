@@ -1,8 +1,16 @@
 use super::api::{to_host_value, Ctx, Routes};
 use crate::os_keychain;
+use crate::rate_limit_providers::codex_reset_credit::{self, ConsumePorts, Ledger, Scope, Target};
 use serde_json::{json, Value};
 use std::path::PathBuf;
+use std::sync::{Mutex, OnceLock};
 use tauri::Emitter;
+
+/// The host spends one credit at a time, so the ledger stays in step with the provider.
+fn consume_lock() -> &'static Mutex<()> {
+    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+    LOCK.get_or_init(|| Mutex::new(()))
+}
 
 fn home_dir() -> PathBuf {
     std::env::var_os("HOME")
@@ -90,15 +98,50 @@ fn rate_limits_refresh_target(_ctx: &Ctx<'_>, _params: Option<Value>) -> Result<
 
 fn rate_limits_consume_codex_credit(
     ctx: &Ctx<'_>,
-    _params: Option<Value>,
+    params: Option<Value>,
 ) -> Result<Value, String> {
-    // ponytail: no local Codex reset-credit ledger in tauri host; report noCredit with fresh state.
+    let _guard = consume_lock()
+        .lock()
+        .map_err(|_| "Codex reset queue is unavailable.".to_string())?;
+    let idempotency_key = params
+        .as_ref()
+        .and_then(|value| value.get("idempotencyKey"))
+        .and_then(Value::as_str)
+        .map(str::to_string)
+        .unwrap_or_else(|| super::profile_catalog::random_id().unwrap_or_default());
+    let outcome = consume_codex_reset_credit(ctx, &idempotency_key)?;
     let state = compute_rate_limit_state();
     let _ = ctx.app.emit("host:rateLimits:update", &state);
-    to_host_value(json!({
-        "outcome": "noCredit",
-        "state": state,
-    }))
+    to_host_value(json!({ "outcome": outcome, "state": state }))
+}
+
+fn consume_codex_reset_credit(ctx: &Ctx<'_>, idempotency_key: &str) -> Result<String, String> {
+    let mut ledger = Ledger::parse(
+        crate::storage::read_optional_profile_state_domain(ctx.app, codex_reset_credit::LEDGER_DOMAIN)?
+            .as_ref(),
+    )?;
+    let accounts = super::codex_accounts::load_state(ctx.app)?;
+    let target = Target::host();
+    let account = codex_reset_credit::selected_account(&accounts, &target);
+    let scope: Scope =
+        codex_reset_credit::build_scope(&target, account, &crate::rate_limit_providers::codex::fetch().into())?;
+    let persist = |next: &Ledger| {
+        crate::storage::write_profile_state_domain(
+            ctx.app,
+            codex_reset_credit::LEDGER_DOMAIN,
+            &next.to_value(),
+            None,
+        )
+        .map(|_| ())
+    };
+    let redeem = |key: &str| {
+        codex_reset_credit::redeem_at_home(key, &crate::rate_limit_providers::codex::codex_home())
+    };
+    let ports = ConsumePorts {
+        persist: &persist,
+        redeem: &redeem,
+    };
+    codex_reset_credit::consume(&mut ledger, &ports, idempotency_key, scope)
 }
 
 fn rate_limits_noop(_ctx: &Ctx<'_>, _params: Option<Value>) -> Result<Value, String> {

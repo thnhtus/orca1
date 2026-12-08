@@ -3,6 +3,7 @@
 
 pub mod claude;
 pub mod codex;
+pub mod codex_reset_credit;
 pub mod cursor;
 pub mod grok;
 pub mod kimi;
