@@ -1,6 +1,6 @@
 # ADR 0005 — Kiến trúc Embedded Browser & Extensions trên Tauri (D4.3)
 
-**Trạng thái:** Đề xuất (cần duyệt trước khi code `browser` 130+ members) · **Ngày:** 2026-12-03 · **Liên quan:** [A2](A2-architecture.md), [D4](D4-integrations.md), [`src/main/browser/browser-backend.ts`](../../src/main/browser/browser-backend.ts).
+**Trạng thái:** Accepted · **Ngày:** 2026-12-03 · **Duyệt:** thnhtus (2026-12-08) · **Liên quan:** [A2](A2-architecture.md), [D4](D4-integrations.md), [`src/main/browser/browser-backend.ts`](../../src/main/browser/browser-backend.ts).
 
 ## Bối cảnh
 
@@ -12,7 +12,13 @@
 
 Tauri v2 sử dụng webview gốc hệ điều hành (**WKWebView** trên macOS, **WebView2** trên Windows, **WebKitGTK** trên Linux). Các webview này **không** chạy Chrome Extension APIs (Manifest V3 service workers, `chrome.action`, `chrome.sidePanel`, Web Store CRX install) đồng nhất trên 3 OS.
 
-## Quyết định đề xuất: Kiến trúc 2 tầng (Tauri Child Webviews + CDP Engine tùy chọn)
+## Quyết định: Kiến trúc 2 tầng (Tauri Child Webviews + CDP Engine tùy chọn)
+
+### Phạm vi v1 (ScopeDecision)
+
+- **Trong scope v1 (bắt buộc parity):** core browsing nhúng (navigate/back/forward/reload/title/favicon/zoom/find-in-page/history/download/site permissions/audio mute) + xem localhost dev server + profile `data_directory` tách biệt theo profileId. Đáp ứng ~85% nhu cầu duyệt web nhúng.
+- **Ngoài scope v1 (cho phép bỏ ở v1):** Chrome Extensions (toolbar, side panel, Web Store, content-script shim — ~23 methods + 3 preload phụ) — chỉ bật khi dùng backend CDP/Chromium ngoài, feature-gated qua D4.3c.
+- **Quyết định cụ thể cho CDP/DevTools (D4.3c):** agent automation & CDP kết nối trực tiếp tới Chrome/Chromium đã cài (hoặc headless Playwright/Chromium) — **không nhúng** CDP runtime vào boxed Tauri; dùng khi có nhu cầu agent browser rõ ràng.
 
 ### Tầng 1 — Core Embedded Browser trên Tauri v2 Multi-Webview (mặc định, nhẹ, không phụ thuộc Chromium)
 
@@ -39,3 +45,7 @@ Tauri v2 sử dụng webview gốc hệ điều hành (**WKWebView** trên macOS
 1. **D4.3a:** Tạo `domains/browser.rs` quản lý bảng child webview (`create`, `setBounds`, `navigate`, `goBack`/`goForward`, `reload`, `close`, `setVisible`) kèm capability cô lập tuyệt đối cho guest webview.
 2. **D4.3b:** Chuyển `cookies`/profile `data_directory`, downloads, zoom, find-in-page, site display/color scheme và `linkPreview`.
 3. **D4.3c:** Nối agent CDP automation & xử lý graceful feature-gate cho phần Chrome Extensions nếu không dùng Chromium ngoài.
+
+## Revisions
+
+- **r1 (2026-12-08):** Duyệt Accepted + thêm mục ScopeDecision (trong/ngoài scope v1, quyết định CDP/DevTools).

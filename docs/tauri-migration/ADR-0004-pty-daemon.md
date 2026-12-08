@@ -1,6 +1,6 @@
 # ADR 0004 — Kiến trúc PTY, Terminal & Process Lifecycle trên Tauri (D2)
 
-**Trạng thái:** Đề xuất (sẵn sàng triển khai D2.2) · **Ngày:** 2026-12-03 · **Liên quan:** [A2](A2-architecture.md), [D2](D2-process-terminal.md), [`src/main/daemon/AGENTS.md`](../../src/main/daemon/AGENTS.md).
+**Trạng thái:** Accepted · **Ngày:** 2026-12-03 · **Duyệt:** thnhtus (2026-12-08) · **Liên quan:** [A2](A2-architecture.md), [D2](D2-process-terminal.md), [`src/main/daemon/AGENTS.md`](../../src/main/daemon/AGENTS.md).
 
 ## Bối cảnh
 
@@ -41,7 +41,12 @@ Ngoài ra, repo đã sở hữu sẵn các khối native quan trọng trong `nat
 
 ## Hệ quả & kế hoạch kiểm chứng
 
+- **Điều kiện duyệt Giai đoạn 2 (deadline):** `orca-pty-daemon` Rust độc lập phải hoàn tất và đạt stress test trước khi F1 bắt đầu — đây là điều kiện cứng, không được cutover khi còn `node-pty` trong bản phát hành. Duyệt Giai đoạn 1 (client Rust, đã chạy) không tự động duyệt Giai đoạn 2: việc chuyển sang daemon Rust cần xác nhận riêng khi D2.5/D2.6 xong.
 - **Lợi ích:** Tauri app thừa hưởng ngay tính năng crash-survival/reattach ở Giai đoạn 1 và thay thế lõi PTY sang Rust hoàn toàn minh bạch ở Giai đoạn 2 nhờ ranh giới giao thức socket cố định.
 - **Kiểm chứng bắt buộc (D2.6 / E3):**
   - Stress test 50 terminal song song + xả output lớn + `SIGKILL` host UI → 100% terminal còn sống và reattach sạch.
   - Đạt ngưỡng `bench:cold-park-reveal`, `bench:cold-park-resource`, `smoke:windows-pty-native-capability`, và golden journeys `golden-agent-tui-launch` / `golden-shell-after-agent-exit`.
+
+## Revisions
+
+- **r1 (2026-12-08):** Duyệt Accepted + bổ sung điều kiện cứng cho Giai đoạn 2 (deadline trước F1).

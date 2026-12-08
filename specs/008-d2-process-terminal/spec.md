@@ -12,7 +12,7 @@
 
 Giai đoạn 1 (hiện tại): Rust client `native/orca-tauri/src/daemon_client.rs` kết nối Terminal Daemon hiện có (`PROTOCOL_VERSION = 63`) qua Unix socket (macOS/Linux) hoặc Named Pipe (Windows), phát `pty:data`/`pty:exit` qua `PersistentDaemonClient`.
 
-Giai đoạn 2 (ADR 0004, **chưa duyệt**): thay bằng `orca-pty-daemon` Rust độc lập **trước F1**, kèm scrollback/cold-park/restore lúc startup.
+Giai đoạn 2 (ADR 0004, đã **Accepted**) đa dạng: thay bằng `orca-pty-daemon` Rust độc lập **trước F1**, kèm scrollback/cold-park/restore lúc startup.
 
 Đã DONE: `pty` (66/66 — 61 route + tests: delivery flow control, `inspectProcess`, `killFenced`, `moveLeafToNewTab`, `getMainBufferSnapshot`, `getGoneSessionIds`, serializer generation, `pty.management` 9 route), `terminalPreview` (6/6), `shell` (15/15), `hooks` (4/4), `agentStatus` (21/21), `automations` (5/5), `wsl` (3/3), `pwsh` (1/1), `gitBash` (1/1).
 
@@ -96,7 +96,7 @@ Người dùng Windows di chuyển project sang WSL, convert ổ đĩa, dùng em
 
 - **FR-001**: Host MUST cung cấp `pty` đầy đủ 66 member qua daemon client (Unix socket + Windows Named Pipe).
 - **FR-002**: Host MUST phát `pty:data`/`pty:exit` live, không polling.
-- **FR-003**: Hệ thống MUST có `orca-pty-daemon` Rust độc lập (Giai đoạn 2 ADR 0004) trước F1.
+- **FR-003**: Hệ thống MUST có `orca-pty-daemon` Rust độc lập (Giai đoạn 2 ADR 0004) trước F1 — điều kiện cứng duyệt ADR 0004.
 - **FR-004**: Hệ thống MUST hỗ trợ scrollback cold-park/restore lúc startup (`prepareTerminalStartupRestoration`).
 - **FR-005**: Hệ thống MUST tracking process tree: Job Object (Windows), process group `setsid`/`killpg` (macOS/Linux).
 - **FR-006**: Hệ thống MUST đảm bảo 0 process/FD mồ côi sau đóng tab, thoát app, crash, và sleep/wake.
@@ -133,6 +133,6 @@ Người dùng Windows di chuyển project sang WSL, convert ổ đĩa, dùng em
 ## Assumptions
 
 - Terminal Daemon Protocol 63 vẫn tương thích trong suốt Giai đoạn 1; thay đổi protocol phải qua ADR 0004 revision.
-- ADR 0004 được duyệt trước khi bắt đầu port `orca-pty-daemon`.
+- ADR 0004 đã duyệt; deadline Giai đoạn 2 là trước F1.
 - WSL test cần máy Windows thật hoặc runner Windows có WSL2; CI ảo có thể chỉ chạy phần POSIX.
 - `provider-exec` và `windows-agent-hook` đã tồn tại trong `native/` và có thể dùng trực tiếp.

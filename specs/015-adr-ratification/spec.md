@@ -4,9 +4,17 @@
 
 **Created**: 2026-12-08
 
-**Status**: ĐANG CHỜ DUYỆT — cả 3 ADR đang ở trạng thái "Đề xuất"; việc duyệt là **điều kiện chặn** cho một phần D2/D4.
+**Status**: **DONE** (2026-12-08) — cả 3 ADR đã chuyển **Accepted** bởi thnhtus; các gate treo ở D2/D4/C1.4 đã được gỡ.
 
 **Input**: `docs/tauri-migration/ADR-0004-pty-daemon.md`, `ADR-0005-embedded-browser.md`, `ADR-0006-plugin-host.md`.
+
+### Kết quả duyệt (2026-12-08)
+
+| ADR                                                   | Quyết định   | Người duyệt | Điều kiện kèm theo                                                                                                                                    |
+| ----------------------------------------------------- | ------------ | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [0004 PTY daemon](ADR-0004-pty-daemon.md)             | **Accepted** | thnhtus     | Giai đoạn 1 duyệt ngay; Giai đoạn 2 (`orca-pty-daemon` Rust) là điều kiện cứng trước F1, chưa tự động duyệt                                           |
+| [0005 Embedded Browser](ADR-0005-embedded-browser.md) | **Accepted** | thnhtus     | v1: core browsing + localhost trong scope; Chrome Extensions **ngoài** scope v1 (feature-gated); CDP/DevTools dùng Chrome/Chromium ngoài, không nhúng |
+| [0006 Plugin Host](ADR-0006-plugin-host.md)           | **Accepted** | thnhtus     | `orca-plugin://` + deny-by-default + origin check; threat model 4 mục; gate merge = test `../` + symlink                                              |
 
 ## Ngữ cảnh
 

@@ -35,10 +35,10 @@ Các số dưới đây tạo từ static scan trong `inventory/` + kiểm đế
 ### A1.4 — Inventory build, packaging, signing & test harness (TODO)
 
 - [ ] Liệt kê toàn bộ script/workflow đang phụ thuộc Electron: `electron.vite.config.ts`, `config/scripts/desktop-build/`, `config/scripts/desktop-distribution/`, `config/scripts/electron-installation/`, các workflow `*-mac-build.yml`, `dev-channel-win-*.yml`, `release-*.yml`, `e2e.yml`.
-- [ ] Liệt kê các tính năng **bắt buộc parity** cho E3/F1 (kèm ngoại lệ nền tảng macOS/Windows/Linux và tính năng được phép bỏ như `legacyRelayBridge?`).
+- [x] Liệt kê các tính năng **bắt buộc parity** cho E3/F1 — xem [parity-matrix.md](parity-matrix.md) cột `Required v1` + `Platform exceptions`.
 
 ## Hoàn tất khi
 
 - [ ] 0 channel dynamic chưa rõ tên; 100/100 namespace + 8 preload phụ có đích rõ (Tauri command, Tauri plugin, shared TS, sidecar có hạn, hoặc bỏ).
-- [ ] Có danh sách **Mandatory Parity Matrix** dùng làm gate cho E3 và F1.
+- [x] Có danh sách **Mandatory Parity Matrix** dùng làm gate cho E3 và F1 — [parity-matrix.md](parity-matrix.md) (27 capability, 2026-12-08).
 - [ ] Mỗi đợt D1–D4 có đầu vào rõ về crate `native/` tái sử dụng được.

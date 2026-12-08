@@ -14,7 +14,7 @@
 
 10 domain: (1) App identity/lifecycle/settings; (2) Window/UI commands/menu/tray; (3) Profile/storage/secrets/cache; (4) Filesystem/workspaces/docs; (5) Projects/repos/Git; (6) Terminal/PTY/shell/Windows-WSL; (7) SSH/remote runtime/mobile; (8) Browser & extensions; (9) Integrations/agents/accounts; (10) Diagnostics/telemetry/updater/plugins.
 
-Hiện trạng từng nhóm (theo `docs/tauri-migration/namespace-inventory.md`): domain 1, 3, 4, 5 gần như DONE; domain 2 còn tray/popout; domain 6, 7, 9, 10 còn nhóm `WIRED (STUB)`; domain 8 DONE* với gap CDP/DevTools/cookie (chờ ADR 0005).
+Hiện trạng từng nhóm (theo `docs/tauri-migration/namespace-inventory.md`): domain 1, 3, 4, 5 gần như DONE; domain 2 còn tray/popout; domain 6, 7, 9, 10 còn nhóm `WIRED (STUB)`; domain 8 DONE* với gap CDP/DevTools/cookie — phạm vi đã chốt bởi ADR 0005 (CDP/DevTools dùng Chromium ngoài, ngoài scope v1).
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -66,7 +66,7 @@ Các domain liên quan remote (SSH, runtime, mobile pairing) hoạt động vớ
 - Namespace `legacyRelayBridge?` được phép giữ shim `not-bridged` có chủ đích — phải ghi lý do và đánh dấu trong parity.
 - `rateLimits` đã có 8 provider thật + reset-credit ledger mới (commit `ce5b8fe29a`), nhưng vẫn được liệt kê là stub ở tài liệu cũ → phải cập nhật trạng thái.
 - `macosTccPrompts`/`computerUsePermissions` mới DONE trên macOS; Windows/Linux trả `unknown`/`unsupported` — ghi ngoại lệ.
-- `browser`/`plugins` phụ thuộc ADR 0005/0006 chưa duyệt → hành vi bị gate, không được coi là DONE.
+- `browser`/`plugins` đã có ADR 0005/0006 duyệt → phần ngoài scope v1 (Chrome Extensions, CDP/DevTools nhúng) được gate có cấu trúc; phần core vẫn phải DONE để tính parity.
 - Namespace có gap `DONE*` (sparsePresets, orcaProfiles, browserPasswords, developerPermissions, gh/gl/linear/jira, skills, ssh, runtimeEnvironments, plugins, browser) phải được liệt kê từng gap, không gộp.
 
 ## Requirements _(mandatory)_
@@ -106,5 +106,5 @@ Các domain liên quan remote (SSH, runtime, mobile pairing) hoạt động vớ
 
 - `docs/tauri-migration/inventory/summary.json` là nguồn đếm channel; nếu lệch mã thì mã thắng.
 - Số liệu namespace/member cập nhật theo `namespace-inventory.md` (85 DONE/15 STUB) vs README (88/12) đang lệch — spec yêu cầu chốt lại một nguồn.
-- Browser/plugins không thể DONE trước khi ADR 0005/0006 được duyệt.
+- Browser/plugins chỉ DONE theo phạm vi v1 đã chốt trong ADR 0005/0006 (Chrome Extensions và CDP/DevTools nhúng ngoài scope).
 - Domain 8 (Browsers) và 10 (plugins) giữ gate tính năng; E3 không tính chúng là blocker parity cho tới khi ADR duyệt.

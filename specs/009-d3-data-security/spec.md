@@ -65,14 +65,14 @@ Người dùng đang đăng nhập trên Electron, nâng cấp lên Tauri; nếu
 
 Người dùng lưu password cho site; metadata ở `profile-state.db`, secret chỉ trong keychain; điền tự động hoạt động khi embedded browser sẵn sàng.
 
-**Why this priority**: Lưu password sai chỗ là rủi ro; thiếu fillLogin là gap parity đã biết (chờ ADR 0005).
+**Why this priority**: Lưu password sai chỗ là rủi ro; thiếu fillLogin là gap parity đã biết (thuộc phạm vi core browsing của ADR 0005, đã duyệt).
 
 **Independent Test**: Import CSV RFC-4180, kiểm tra metadata trong DB và secret trong keychain; thử `fillLogin` trên browser (nếu đã có ADR 0005).
 
 **Acceptance Scenarios**:
 
 1. **Given** file CSV password, **When** import, **Then** chỉ metadata vào DB, secret vào keychain, không có secret trong DB.
-2. **Given** browser chưa sẵn sàng (ADR 0005 chưa duyệt), **When** gọi `fillLogin`, **Then** trả `unavailable` có cấu trúc (không giả lập thành công).
+2. **Given** browser child webview chưa được dựng (D4.3a chưa xong dù ADR 0005 đã duyệt), **When** gọi `fillLogin`, **Then** trả `unavailable` có cấu trúc (không giả lập thành công).
 
 ### Edge Cases
 

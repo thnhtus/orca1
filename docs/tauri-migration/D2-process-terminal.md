@@ -7,7 +7,7 @@ Mục tiêu: thay thế hoàn toàn `node-pty` và quản lý tiến trình từ
 
 ## Danh sách task chi tiết
 
-### D2.1 — ADR kiến trúc PTY & daemon ([ADR 0004](ADR-0004-pty-daemon.md)) (ĐANG LÀM — đã viết nháp ADR 0004 chờ duyệt + dựng client Giai đoạn 1)
+### D2.1 — ADR kiến trúc PTY & daemon ([ADR 0004](ADR-0004-pty-daemon.md)) (ĐANG LÀM — ADR 0004 **Accepted** 2026-12-08; client Giai đoạn 1 đã dựng; Giai đoạn 2 phải xong trước F1)
 
 - [ ] Duyệt [ADR-0004-pty-daemon.md](ADR-0004-pty-daemon.md) (đã viết nháp kiến trúc 2 giai đoạn: không nhúng PTY vào process UI; Giai đoạn 1 dùng Rust client kết nối Terminal Daemon `PROTOCOL_VERSION = 63`, Giai đoạn 2 thay bằng `orca-pty-daemon` Rust trước F1).
 - [x] Tạo nền tảng `native/orca-tauri/src/daemon_client.rs` kiểm tra liveness endpoint không phá hủy (tuân thủ bất biến `src/main/daemon/AGENTS.md`) và client cặp `control` + `stream` bền vững trên Unix socket (`PersistentDaemonClient` + 4 unit tests).

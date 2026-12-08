@@ -19,13 +19,13 @@ Mục tiêu: chuyển các miền sản phẩm nặng nhất — Source Control 
 
 ### D4.3 — ADR & tái kiến trúc Embedded Browser + Extensions (ĐANG LÀM — đã viết nháp ADR 0005)
 
-- [x] **Viết nháp [ADR 0005 — Embedded Browser trên Tauri](ADR-0005-embedded-browser.md) (chờ duyệt):** đề xuất kiến trúc 2 tầng (Tauri v2 multi-webview cho core browsing/localhost + CDP/Chromium ngoài tùy chọn, tách Chrome Extensions ra ngoài phạm vi parity v1).
+- [x] **Viết nháp [ADR 0005 — Embedded Browser trên Tauri](ADR-0005-embedded-browser.md) (**Accepted** 2026-12-08):** kiến trúc 2 tầng (Tauri v2 multi-webview cho core browsing/localhost + CDP/Chromium ngoài tùy chọn, tách Chrome Extensions ra ngoài phạm vi parity v1).
 - [x] Đã nối **`browser` (74/74+ / 130+ merged methods\*)** theo hướng [ADR 0005](ADR-0005-embedded-browser.md): profile storage & isolated `data_directory`, cross-OS browser detection, site display/zoom/color-scheme, permissions, guest registry/audio/discard state, external link scheme validation, toàn bộ 44 `hostSubscribe` events, và ranh giới feature-gate Chrome Extensions (`support-disabled` cho `extensions*`); đã migrate `linkPreview` (**1/1 DONE**).
 - [ ] Duyệt chính thức ADR 0005, nối CDP/WebContentsView cho element grab/DevTools docking/cookie decryption và loại bỏ 6 preload phụ Electron (`src/preload/browser-*.ts`) ở F1.
 
 ### D4.4 — ADR & tái kiến trúc Plugin Host (`plugins` 49 members) (ĐANG LÀM — đã viết nháp ADR 0006)
 
-- [x] **Viết nháp [ADR 0006 — Plugin Host trên Tauri](ADR-0006-plugin-host.md) (chờ duyệt):** đề xuất cô lập plugin frame bằng custom scheme `orca-plugin://<plugin-id>/...` deny-by-default trong capability + `MessageChannel` / origin check.
+- [x] **Viết nháp [ADR 0006 — Plugin Host trên Tauri](ADR-0006-plugin-host.md) (**Accepted** 2026-12-08):** plugin frame bằng custom scheme `orca-plugin://<plugin-id>/...` deny-by-default trong capability + `MessageChannel` / origin check.
 - [x] Đã nối **`plugins` (49/49\*)** theo hướng [ADR 0006](ADR-0006-plugin-host.md): custom protocol **`orca-plugin://`** (`handle_plugin_protocol` trong `main.rs`, không cấp capability cho plugin), kiểm tra containment + chặn symlink escape (`resolve_plugin_asset_path`), SHA-256 `contentHash`, consent/enabled/settings SQLite (`profile-state.db`), CSP-wrapped frames (`readPanelEntry`/`readCustomEditorEntry`), local install & `git ls-remote`; phần worker JS execution & marketplace install từ xa còn chờ runtime worker.
 - [ ] Duyệt chính thức ADR 0006, nối JS worker execution & loại bỏ `src/preload/plugin-frame-guest.ts` ở F1.
 

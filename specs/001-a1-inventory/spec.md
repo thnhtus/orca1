@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-08
 
-**Status**: Draft
+**Status**: IN PROGRESS — Mandatory Parity Matrix đã có (`docs/tauri-migration/parity-matrix.md`, 27 dòng); còn A1.1 (47 channel dynamic) và A1.3 (classify Electron API) cần evidence.
 
 **Input**: Work item A1 trong `docs/tauri-migration/A1-inventory.md` — lập danh mục chính xác mọi thứ Electron cung cấp, gắn consumer, rủi ro và đích thay thế trên Tauri.
 
@@ -33,9 +33,9 @@ Một kỹ sư nhận task chuyển một namespace phải trả lời được,
 
 ### User Story 2 - Quyết định số phận 8 preload phụ trước khi thiết kế browser/plugin (Priority: P2)
 
-Kiến trúc sư cần biết mỗi API trong 6 preload browser, `plugin-frame-guest.ts` và `doc-preview-link.ts` sẽ được giữ, thiết kế lại, hay bỏ — trước khi chốt ADR 0005/0006.
+Kiến trúc sư cần biết mỗi API trong 6 preload browser, `plugin-frame-guest.ts` và `doc-preview-link.ts` sẽ được giữ, thiết kế lại, hay bỏ — trước khi ADR 0005/0006 được duyệt (đã được duyệt 2026-12-08; quyết định đã cập nhật).
 
-**Why this priority**: ADR 0005 và 0006 đang chờ duyệt; quyết định sai phạm vi preload sẽ phải làm lại toàn bộ `browser` (74+ member) và `plugins` (49 member).
+**Why this priority**: ADR 0005 và 0006 đã duyệt; quyết định sai phạm vi preload sẽ phải làm lại toàn bộ `browser` (74+ member) và `plugins` (49 member).
 
 **Independent Test**: Mở `specs/001-a1-inventory/` cùng ADR 0005/0006: mọi API preload phụ có đánh dấu giữ/thiết-kế-lại/bỏ, không còn mục "chưa rõ".
 

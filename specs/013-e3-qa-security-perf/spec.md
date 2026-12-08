@@ -99,7 +99,7 @@ Trước F1, nhóm quyết định dựa trên báo cáo: 0 P0 blocker, 0 lỗ h
 
 - CI ảo không có GPU: golden journey cần chế độ headless ổn định; nếu không chạy được, phải ghi rõ và có phương án chạy trên máy thật.
 - macOS arm64 vs Windows x64 vs Linux: không được suy rộng kết quả một OS cho OS khác.
-- Feature bị gate bởi ADR 0005/0006 (browser CDP, plugin worker) không tính là P0 nếu ADR chưa duyệt — nhưng phải có trong parity matrix (A1).
+- Chrome Extensions và CDP/DevTools nhúng nằm ngoài scope v1 theo ADR 0005 (đã duyệt) → không tính là P0 blocker, nhưng phải có dòng trong parity matrix (A1) ghi rõ lý do.
 - Benchmark phải cùng máy, cùng profile fixture, trung vị ≥5 lần; không so giữa 2 máy khác nhau.
 - `cargo audit` có thể fail vì advisory ngoài tầm kiểm soát (dependency bên thứ ba) — cần quy trình chấp nhận có ghi chú.
 
@@ -147,5 +147,5 @@ Trước F1, nhóm quyết định dựa trên báo cáo: 0 P0 blocker, 0 lỗ h
 - Harness golden hiện có có thể mở rộng cho Tauri mà không viết lại từ đầu.
 - Máy/VM Windows và Linux đủ để chạy golden (không chỉ CI ảo).
 - Ngưỡng hiệu năng được chốt ở đầu E3 (dựa `performance-findings.md`) trước khi đo, để tránh "đo rồi mới chọn ngưỡng".
-- Browser CDP/plugin worker bị gate bởi ADR chưa duyệt không tính P0 (theo parity matrix A1).
+- Chrome Extensions / CDP-DevTools nhúng ngoài scope v1 theo ADR 0005 → không tính P0 (phải ghi trong parity matrix A1).
 - `cargo audit`/`cargo deny` chấp nhận chạy offline với advisory DB cache nếu CI cần.

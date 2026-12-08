@@ -1,6 +1,6 @@
 # ADR 0006 — Kiến trúc Plugin Host & Guest Isolation trên Tauri (D4.4)
 
-**Trạng thái:** Đề xuất (cần duyệt trước khi port `plugins` 49 members) · **Ngày:** 2026-12-03 · **Liên quan:** [A2](A2-architecture.md), [D4](D4-integrations.md), [`src/preload/plugin-frame-guest.ts`](../../src/preload/plugin-frame-guest.ts).
+**Trạng thái:** Accepted · **Ngày:** 2026-12-03 · **Duyệt:** thnhtus (2026-12-08) · **Liên quan:** [A2](A2-architecture.md), [D4](D4-integrations.md), [`src/preload/plugin-frame-guest.ts`](../../src/preload/plugin-frame-guest.ts).
 
 ## Bối cảnh
 
@@ -29,8 +29,19 @@ Hệ thống plugin của Orca (`src/main/plugins/`, `PreloadApi['plugins']` —
 - **Chạy code plugin trong cùng JS context của renderer chính:** vi phạm ranh giới bảo mật — bất kỳ plugin nào cũng có thể đọc toàn bộ `window.api` (filesystem, git, keychain, PTY).
 - **Spawn 1 tiến trình Node riêng cho mỗi plugin UI:** tốn RAM và phức tạp hóa vòng đời quản lý tiến trình mà không tăng độ cô lập so với sandboxed origin + capability deny-by-default.
 
+## Threat model (FR-004)
+
+- **Plugin escape origin** (gọi Tauri command trực tiếp): deny-by-default, origin `orca-plugin://*` KHÔNG trong capability `main-window.json`; không có `host_call`/`plugin:event`. _Test:_ assert capability list không chứa `orca-plugin://`; gọi command từ plugin → bị từ chối.
+- **Path traversal giữa các plugin** (`../`): containment check chuẩn hóa đường dẫn trong `domains/plugins.rs`. _Test:_ ít nhất 1 test `../` bị chặn.
+- **Symlink trỏ ngoài `<userData>/plugins/`**: canonicalize + so nằm trong root plugin. _Test:_ ít nhất 1 test symlink bị chặn.
+- **CSP/script injection trong iframe**: custom protocol chỉ phục vụ tài sản tĩnh, không relay JS tùy ý. _Test:_ test CSP header + không cho phép inline script ngoài manifest.
+
 ## Lộ trình triển khai sau khi duyệt
 
 1. **D4.4a:** Port catalog/discovery/install/uninstall/consent/settings của `plugins` sang `native/orca-tauri/src/domains/plugins.rs`.
 2. **D4.4b:** Đăng ký custom protocol `orca-plugin://` với containment check + security test chống traversal giữa các plugin.
 3. **D4.4c:** Chuyển cầu nối `plugin-frame-guest` sang `MessageChannel` + origin check và xóa `src/preload/plugin-frame-guest.ts` ở F1.
+
+## Revisions
+
+- **r1 (2026-12-08):** Duyệt Accepted + thêm threat model với test plan containment.
