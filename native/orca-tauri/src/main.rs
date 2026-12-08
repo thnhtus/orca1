@@ -497,17 +497,23 @@ fn main() {
         })
         .setup(|app| {
             match migration::run_startup_migration(app.handle()) {
-                Ok(report) => host_log::log_event(
-                    "info",
-                    "migration",
-                    &format!(
-                        "upgraded={} already={} checked={}",
-                        report.upgraded_from_electron,
-                        report.already_migrated,
-                        report.checked_profiles.len()
-                    ),
-                ),
-                Err(err) => host_log::log_event("error", "migration_failed", &err),
+                Ok(report) => {
+                    host_log::log_event(
+                        "info",
+                        "migration",
+                        &format!(
+                            "upgraded={} already={} checked={}",
+                            report.upgraded_from_electron,
+                            report.already_migrated,
+                            report.checked_profiles.len()
+                        ),
+                    );
+                    migration::notify_reconnect_required(&report.sealed_electron_sessions);
+                }
+                Err(failure) => {
+                    host_log::log_event("error", "migration_failed", &failure.message);
+                    migration::notify_migration_failure(&failure);
+                }
             }
             install_app_menu(app.handle());
             create_main_window(app.handle())?;

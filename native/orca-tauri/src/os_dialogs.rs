@@ -98,6 +98,143 @@ pub fn parse_dialog_lines(stdout: &str) -> Vec<String> {
         .collect()
 }
 
+/// Shows a blocking alert whose second button runs a caller action ("Open Backup Folder").
+/// Returns `true` when the user picked the action button, `false` for dismiss/cancel.
+pub fn confirm_alert_with_action(
+    title: &str,
+    message: &str,
+    action_label: &str,
+) -> Result<bool, String> {
+    #[cfg(target_os = "macos")]
+    {
+        let script = format!(
+            "set theChoice to display dialog \"{}\" with title \"{}\" buttons {{\"Later\", \"{}\"}} default button \"{}\" with icon caution\nreturn button returned of theChoice",
+            escape_applescript_string(message),
+            escape_applescript_string(title),
+            escape_applescript_string(action_label),
+            escape_applescript_string(action_label)
+        );
+        let output = Command::new("/usr/bin/osascript")
+            .args(["-e", &script])
+            .output()
+            .map_err(|error| format!("launch alert: {error}"))?;
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            if stderr.contains("-128") {
+                return Ok(false);
+            }
+            return Err(format!("alert failed: {}", stderr.trim()));
+        }
+        Ok(parse_dialog_lines(&String::from_utf8_lossy(&output.stdout))
+            .first()
+            .is_some_and(|choice| choice == action_label))
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let script = format!(
+            "Add-Type -AssemblyName System.Windows.Forms; \
+             $r = [System.Windows.Forms.MessageBox]::Show('{}', '{}', \
+               [System.Windows.Forms.MessageBoxButtons]::YesNo, \
+               [System.Windows.Forms.MessageBoxIcon]::Warning); \
+             Write-Output $r",
+            message.replace('\'', "''"),
+            title.replace('\'', "''")
+        );
+        let output = Command::new("powershell.exe")
+            .args(["-NoProfile", "-NonInteractive", "-STA", "-Command", &script])
+            .output()
+            .map_err(|error| format!("launch alert: {error}"))?;
+        if !output.status.success() {
+            return Err("alert failed".to_string());
+        }
+        Ok(parse_dialog_lines(&String::from_utf8_lossy(&output.stdout))
+            .first()
+            .is_some_and(|choice| choice.eq_ignore_ascii_case("yes")))
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let output = Command::new("zenity")
+            .args([
+                "--question",
+                &format!("--title={title}"),
+                &format!("--text={message}"),
+                &format!("--ok-label={action_label}"),
+                "--cancel-label=Later",
+            ])
+            .output()
+            .map_err(|error| format!("launch alert: {error}"))?;
+        if output.status.code() == Some(1) {
+            return Ok(false);
+        }
+        if !output.status.success() {
+            return Err("alert failed".to_string());
+        }
+        Ok(true)
+    }
+}
+
+/// Shows an acknowledgement-only alert (no destructive action).
+pub fn show_info_alert(title: &str, message: &str) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        let script = format!(
+            "display dialog \"{}\" with title \"{}\" buttons {{\"OK\"}} default button \"OK\"",
+            escape_applescript_string(message),
+            escape_applescript_string(title)
+        );
+        let output = Command::new("/usr/bin/osascript")
+            .args(["-e", &script])
+            .output()
+            .map_err(|error| format!("launch alert: {error}"))?;
+        if output.status.success() {
+            return Ok(());
+        }
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        if stderr.contains("-128") {
+            return Ok(());
+        }
+        Err(format!("alert failed: {}", stderr.trim()))
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let script = format!(
+            "Add-Type -AssemblyName System.Windows.Forms; \
+             [System.Windows.Forms.MessageBox]::Show('{}', '{}', \
+               [System.Windows.Forms.MessageBoxButtons]::OK, \
+               [System.Windows.Forms.MessageBoxIcon]::Information) | Out-Null",
+            message.replace('\'', "''"),
+            title.replace('\'', "''")
+        );
+        let output = Command::new("powershell.exe")
+            .args(["-NoProfile", "-NonInteractive", "-STA", "-Command", &script])
+            .output()
+            .map_err(|error| format!("launch alert: {error}"))?;
+        if !output.status.success() {
+            return Err("alert failed".to_string());
+        }
+        Ok(())
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let output = Command::new("zenity")
+            .args([
+                "--info",
+                &format!("--title={title}"),
+                &format!("--text={message}"),
+            ])
+            .output()
+            .map_err(|error| format!("launch alert: {error}"))?;
+        if !output.status.success() && output.status.code() != Some(1) {
+            return Err("alert failed".to_string());
+        }
+        Ok(())
+    }
+}
+
 pub fn pick_files(
     title: &str,
     extensions: &[&str],

@@ -1,4 +1,4 @@
-use crate::storage;
+use crate::{os_dialogs, os_shell, storage};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -8,6 +8,33 @@ use std::path::{Path, PathBuf};
 use tauri::Manager;
 
 pub const CURRENT_MIGRATION_VERSION: u32 = 1;
+
+#[derive(Debug)]
+pub struct MigrationFailure {
+    pub message: String,
+    pub backup_path: Option<PathBuf>,
+}
+
+impl MigrationFailure {
+    fn new(message: String, backup_path: Option<PathBuf>) -> Self {
+        Self {
+            message,
+            backup_path,
+        }
+    }
+}
+
+impl std::fmt::Display for MigrationFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl From<String> for MigrationFailure {
+    fn from(message: String) -> Self {
+        Self::new(message, None)
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -213,7 +240,7 @@ fn is_electron_sealed_session(user_data: &Path, profile_id: &str) -> bool {
         .is_some_and(|fmt| fmt == "electron-safe-storage-v1")
 }
 
-pub fn run_migration_in_dir(user_data: &Path) -> Result<MigrationReport, String> {
+pub fn run_migration_in_dir(user_data: &Path) -> Result<MigrationReport, MigrationFailure> {
     let marker = marker_path(user_data);
     if let Ok(raw) = fs::read_to_string(&marker) {
         if let Ok(mut existing) = serde_json::from_str::<MigrationReport>(&raw) {
@@ -252,9 +279,12 @@ pub fn run_migration_in_dir(user_data: &Path) -> Result<MigrationReport, String>
         if db_path.is_file() {
             if let Err(err) = verify_and_checkpoint_db(&db_path) {
                 restore_backup(user_data, &backup_dir);
-                return Err(format!(
-                    "{err}. Restored pre-migration backup at {}",
-                    backup_dir.display()
+                return Err(MigrationFailure::new(
+                    format!(
+                        "{err}. Restored pre-migration backup at {}",
+                        backup_dir.display()
+                    ),
+                    Some(backup_dir),
                 ));
             }
             checked_profiles.push(id.clone());
@@ -277,12 +307,53 @@ pub fn run_migration_in_dir(user_data: &Path) -> Result<MigrationReport, String>
     Ok(report)
 }
 
-pub fn run_startup_migration(app: &tauri::AppHandle) -> Result<MigrationReport, String> {
+pub fn run_startup_migration(app: &tauri::AppHandle) -> Result<MigrationReport, MigrationFailure> {
     let user_data = storage::user_data_dir(app)?;
     if let Err(err) = app.path().app_data_dir() {
         let _ = err;
     }
     run_migration_in_dir(&user_data)
+}
+
+pub fn notify_migration_failure(failure: &MigrationFailure) {
+    let message = if let Some(backup) = &failure.backup_path {
+        format!(
+            "{}\n\nA pre-migration backup is available at:\n{}",
+            failure.message,
+            backup.display()
+        )
+    } else {
+        failure.message.clone()
+    };
+    match os_dialogs::confirm_alert_with_action(
+        "Orca migration failed",
+        &message,
+        "Open Backup Folder",
+    ) {
+        Ok(true) => {
+            if let Some(backup) = &failure.backup_path {
+                let _ = os_shell::reveal_in_file_manager(backup);
+            }
+        }
+        Ok(false) => {}
+        Err(err) => {
+            let _ = os_dialogs::show_info_alert(
+                "Orca migration failed",
+                &format!("{message}\n\n{err}"),
+            );
+        }
+    }
+}
+
+pub fn notify_reconnect_required(sealed: &[String]) {
+    if sealed.is_empty() {
+        return;
+    }
+    let names: Vec<&str> = sealed.iter().map(|id| id.as_str()).collect();
+    let _ = os_dialogs::show_info_alert(
+        "Orca reconnect required",
+        &format!("These profiles use Electron-protected credentials:\n{}\nPlease sign in again after restart.", names.join(", ")),
+    );
 }
 
 #[cfg(test)]
@@ -500,7 +571,12 @@ mod tests {
         fs::write(prof_dir.join("profile-state.db"), b"NOT A SQLITE DATABASE").unwrap();
 
         let err = run_migration_in_dir(&dir).unwrap_err();
-        assert!(err.contains("Restored pre-migration backup"));
+        assert!(err.message.contains("Restored pre-migration backup"));
+        let backup = err.backup_path.expect("failure must carry the backup path");
+        assert!(
+            backup.is_dir(),
+            "backup path must exist for the dialog button"
+        );
         assert!(!marker_path(&dir).exists());
 
         let _ = fs::remove_dir_all(&dir);

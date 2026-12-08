@@ -25,9 +25,9 @@ Mục tiêu: bảo đảm người dùng hiện tại nâng cấp từ Orca Elec
 - [x] Thiết kế `migration-state.json` (versioned schema) chạy 1 lần lúc khởi động lần đầu của Tauri host:
   1. Tạo snapshot backup toàn bộ metadata + `profile-state.db` (`profiles/<id>/backups/pre-tauri-<timestamp>/`) **trước** khi ghi bất kỳ thay đổi nào.
   2. Chạy bước kiểm tra toàn vẹn SQLite (`PRAGMA integrity_check`).
-  3. Di chuyển/dọn dữ liệu cần chuyển đổi: đã phát hiện `account-session.json.enc` định dạng `electron-safe-storage-v1` và ghi vào `sealedElectronSessions` của migration report (UX re-connect chưa làm).
+  3. Di chuyển/dọn dữ liệu cần chuyển đổi: đã phát hiện `account-session.json.enc` định dạng `electron-safe-storage-v1` và ghi vào `sealedElectronSessions` của migration report; hộp thoại `reconnect-required` hiện dùng alert native (`migration::notify_reconnect_required`) liệt kê profile cần đăng nhập lại.
   4. Ghi marker hoàn tất atomic (`write temp + fsync + rename`).
-- [x] Đường phục hồi khi migration fail giữa chừng: tự động `restore_backup` rồi trả lỗi kèm đường dẫn backup (hộp thoại lỗi/nút mở folder log-backup **chưa** làm — hiện chỉ ghi `host_log` event `migration_failed`).
+- [x] Đường phục hồi khi migration fail giữa chừng: tự động `restore_backup` rồi trả `MigrationFailure { message, backup_path }`; `setup()` gọi `notify_migration_failure` → alert native kèm đường dẫn backup và nút **Open Backup Folder** (`os_shell::reveal_in_file_manager`), đồng thời ghi `host_log` `migration_failed`.
 
 ### E2.3 — Kiểm thử nâng cấp trên bộ fixture dữ liệu thật (ĐANG LÀM — 4/5 kịch bản có test Rust)
 
@@ -39,7 +39,7 @@ Mục tiêu: bảo đảm người dùng hiện tại nâng cấp từ Orca Elec
 - [x] Viết tài liệu chính sách downgrade — [E2-downgrade-policy.md](E2-downgrade-policy.md)
 - [ ] Chạy suite trên Windows & Linux thật (macOS xanh, 6/6 test pass) — phụ thuộc B1.4.
 
-Còn thiếu so với "Hoàn tất khi": chạy 3 OS, và UI hiển thị hộp thoại lỗi + nút mở folder backup (hiện chỉ ghi `host_log`).
+Còn thiếu so với "Hoàn tất khi": chạy suite trên Windows & Linux thật (phụ thuộc B1.4). Hộp thoại lỗi + nút mở folder backup và notice `reconnect-required` đã xong 2026-12-09 (native alert 3 OS).
 
 ## Hoàn tất khi
 
