@@ -118,6 +118,7 @@ fn create_pre_tauri_backup(
             "profile-state.db-wal",
             "profile-state.db-shm",
             "account-session.json.enc",
+            "orca-workspace-space-analysis.json",
         ] {
             copy_if_exists(&src_dir.join(name), &dst_dir.join(name))?;
         }
@@ -147,6 +148,7 @@ fn restore_backup(user_data: &Path, backup_dir: &Path) {
                 "profile-state.db-wal",
                 "profile-state.db-shm",
                 "account-session.json.enc",
+                "orca-workspace-space-analysis.json",
             ] {
                 let _ = copy_if_exists(&src_dir.join(name), &dst_dir.join(name));
             }
@@ -385,6 +387,107 @@ mod tests {
                 .is_file());
         }
         assert!(backup.join("orca-profile-index.json").is_file());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn interrupted_migration_reruns_to_completion() {
+        let dir = temp_dir("interrupted");
+        let prof_dir = dir.join("profiles").join("default");
+        fs::create_dir_all(&prof_dir).unwrap();
+        fs::write(
+            dir.join("orca-profile-index.json"),
+            r#"{"activeProfileId":"default"}"#,
+        )
+        .unwrap();
+        let db_path = prof_dir.join("profile-state.db");
+        Connection::open(&db_path)
+            .unwrap()
+            .execute_batch(
+                "CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT); INSERT INTO kv VALUES ('k', 'v');",
+            )
+            .unwrap();
+        // A crash after the backup but before the marker leaves a stale snapshot dir behind.
+        let stale = dir.join("backups").join("pre-tauri-1");
+        fs::create_dir_all(stale.join("profiles").join("default")).unwrap();
+        fs::write(
+            stale
+                .join("profiles")
+                .join("default")
+                .join("profile-state.db"),
+            b"stale",
+        )
+        .unwrap();
+
+        let report = run_migration_in_dir(&dir).unwrap();
+        assert!(report.upgraded_from_electron);
+        assert!(marker_path(&dir).is_file());
+        let backup = PathBuf::from(report.backup_path.as_ref().unwrap());
+        assert_ne!(backup, stale);
+        // The stale snapshot must not be overwritten or reused as this run's backup.
+        assert_eq!(
+            fs::read(
+                stale
+                    .join("profiles")
+                    .join("default")
+                    .join("profile-state.db")
+            )
+            .unwrap(),
+            b"stale"
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn crashed_wal_left_by_electron_keeps_every_row() {
+        let dir = temp_dir("crashed-wal");
+        let prof_dir = dir.join("profiles").join("big");
+        fs::create_dir_all(&prof_dir).unwrap();
+        fs::write(dir.join("orca-stats.json"), "{}").unwrap();
+
+        // Electron was killed before SQLite checkpointed: rows live in the -wal sidecar.
+        let staging = temp_dir("crashed-wal-src").join("profile-state.db");
+        let (db_bytes, wal_bytes) = {
+            let conn = Connection::open(&staging).unwrap();
+            conn.execute_batch(
+                "PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0;
+                 CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT);",
+            )
+            .unwrap();
+            let tx = conn.unchecked_transaction().unwrap();
+            for i in 0..5_000 {
+                tx.execute(
+                    "INSERT INTO kv VALUES (?1, ?2)",
+                    rusqlite::params![format!("k{i}"), "v".repeat(64)],
+                )
+                .unwrap();
+            }
+            tx.commit().unwrap();
+            let wal = PathBuf::from(format!("{}-wal", staging.display()));
+            let bytes = fs::read(&wal).unwrap();
+            (fs::read(&staging).unwrap(), bytes)
+        };
+        let db_path = prof_dir.join("profile-state.db");
+        fs::write(&db_path, db_bytes).unwrap();
+        fs::write(
+            PathBuf::from(format!("{}-wal", db_path.display())),
+            wal_bytes,
+        )
+        .unwrap();
+
+        let report = run_migration_in_dir(&dir).unwrap();
+        assert_eq!(report.checked_profiles, vec!["big"]);
+
+        let conn = Connection::open(&db_path).unwrap();
+        let rows: i64 = conn
+            .query_row("SELECT COUNT(*) FROM kv", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(
+            rows, 5_000,
+            "checkpoint must fold the WAL into the db, not drop it"
+        );
 
         let _ = fs::remove_dir_all(&dir);
     }

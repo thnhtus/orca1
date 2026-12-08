@@ -1,4 +1,4 @@
-# E2 — Nâng cấp dữ liệu từ bản Electron (TODO — 0%)
+# E2 — Nâng cấp dữ liệu từ bản Electron (ĐANG LÀM)
 
 Mục tiêu: bảo đảm người dùng hiện tại nâng cấp từ Orca Electron sang Orca Tauri **không mất bất kỳ dữ liệu nào** (profile, DB, cài đặt, phím tắt, workspaces, session, tài khoản), luôn có backup trước khi thay đổi và có đường phục hồi rõ ràng nếu lỗi giữa chừng.
 
@@ -6,9 +6,9 @@ Mục tiêu: bảo đảm người dùng hiện tại nâng cấp từ Orca Elec
 
 ## Danh sách task chi tiết
 
-### E2.1 — Bản đồ đầy đủ mọi vị trí dữ liệu Electron trên 3 OS (TODO)
+### E2.1 — Bản đồ đầy đủ mọi vị trí dữ liệu Electron trên 3 OS (XONG — xem [E2.1-data-locations.md](E2.1-data-locations.md))
 
-- [ ] Liệt kê chính xác đường dẫn đọc/ghi trên macOS (`~/Library/Application Support/orca`), Windows (`%APPDATA%\orca`), Linux (`$XDG_CONFIG_HOME/orca`) và thư mục ngoài (`~/.orca/keybindings.json`, `~/orca/workspaces`):
+- [x] Liệt kê chính xác đường dẫn đọc/ghi trên macOS (`~/Library/Application Support/orca`), Windows (`%APPDATA%\orca`), Linux (`$XDG_CONFIG_HOME/orca`) và thư mục ngoài (`~/.orca/keybindings.json`, `~/orca/workspaces`):
   - `orca-profile-index.json` (+ `.bak`)
   - `profiles/<id>/profile-state.db` (+ `-wal`/`-shm`)
   - `profiles/<id>/orca-workspace-space-analysis.json`
@@ -16,7 +16,7 @@ Mục tiêu: bảo đảm người dùng hiện tại nâng cấp từ Orca Elec
   - Credentials / session sealed bằng `electron-safe-storage-v1` (macOS Keychain / Windows DPAPI / Linux Secret Service)
   - Browser partition data (cookies, localStorage, extensions data) nếu ADR 0005 quyết định giữ
   - Scrollback logs, crash reports, AI vault DB, skills & plugins đã cài.
-- [ ] Khẳng định nguyên tắc **giữ nguyên thư mục dữ liệu** của Orca (không đổi sang đường dẫn mới làm người dùng mất profile).
+- [x] Khẳng định nguyên tắc **giữ nguyên thư mục dữ liệu** của Orca (không đổi sang đường dẫn mới làm người dùng mất profile).
 
 ### E2.2 — Cơ chế migration có version, backup & rollback (ĐANG LÀM — code xong, thiếu fixture E2.3)
 
@@ -29,14 +29,17 @@ Mục tiêu: bảo đảm người dùng hiện tại nâng cấp từ Orca Elec
   4. Ghi marker hoàn tất atomic (`write temp + fsync + rename`).
 - [x] Đường phục hồi khi migration fail giữa chừng: tự động `restore_backup` rồi trả lỗi kèm đường dẫn backup (hộp thoại lỗi/nút mở folder log-backup **chưa** làm — hiện chỉ ghi `host_log` event `migration_failed`).
 
-### E2.3 — Kiểm thử nâng cấp trên bộ fixture dữ liệu thật (TODO)
+### E2.3 — Kiểm thử nâng cấp trên bộ fixture dữ liệu thật (ĐANG LÀM — 4/5 kịch bản có test Rust)
 
-- [ ] Tạo bộ fixture nâng cấp đại diện:
-  - Profile mới (clean install)
-  - Profile nâng cấp từ nhiều phiên bản Electron cũ (nhiều profile, >20 repos/worktrees, DB lớn, có keybindings custom, sparsePresets, AI vault)
-  - Profile bị corrupt 1 phần (`orca-profile-index.json` lỗi → fallback `.bak`, DB có WAL chưa checkpoint)
-  - Tình huống mất điện / `SIGKILL` ngay giữa quá trình migration.
-- [ ] Viết tài liệu hỗ trợ người dùng nêu rõ hành vi nếu cố downgrade về bản Electron cũ (chính sách hỗ trợ và cách khôi phục từ thư mục backup).
+- [x] Tạo bộ fixture nâng cấp đại diện (test Rust trong `native/orca-tauri/src/migration.rs`):
+  - Profile mới (clean install) — `clean_install_writes_marker_without_backup`
+  - Nhiều profile, DB lớn — `multi_profile_upgrade_backs_up_all_profiles`, `crashed_wal_left_by_electron_keeps_every_row` (5.000 row trong `-wal` chưa checkpoint)
+  - Profile bị corrupt 1 phần — `upgrades_existing_wal_profile_creates_backup_and_detects_sealed_session`, `corrupt_profile_db_triggers_rollback_and_does_not_write_marker`
+  - "Crash" giữa migration — `interrupted_migration_reruns_to_completion` (snapshot cũ còn lại nhưng không bị dùng lại/ghi đè)
+- [x] Viết tài liệu chính sách downgrade — [E2-downgrade-policy.md](E2-downgrade-policy.md)
+- [ ] Chạy suite trên Windows & Linux thật (macOS xanh, 6/6 test pass) — phụ thuộc B1.4.
+
+Còn thiếu so với "Hoàn tất khi": chạy 3 OS, và UI hiển thị hộp thoại lỗi + nút mở folder backup (hiện chỉ ghi `host_log`).
 
 ## Hoàn tất khi
 
