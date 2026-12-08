@@ -354,6 +354,42 @@ mod tests {
     }
 
     #[test]
+    fn multi_profile_upgrade_backs_up_all_profiles() {
+        let dir = temp_dir("multi");
+        fs::write(
+            dir.join("orca-profile-index.json"),
+            r#"{"activeProfileId":"alpha"}"#,
+        )
+        .unwrap();
+        fs::write(dir.join("orca-stats.json"), "{}").unwrap();
+        for id in ["alpha", "beta"] {
+            let prof_dir = dir.join("profiles").join(id);
+            fs::create_dir_all(&prof_dir).unwrap();
+            let db_path = prof_dir.join("profile-state.db");
+            let conn = Connection::open(&db_path).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT); INSERT INTO kv VALUES ('a', '1');",
+            )
+            .unwrap();
+        }
+
+        let report = run_migration_in_dir(&dir).unwrap();
+        assert!(report.upgraded_from_electron);
+        assert_eq!(report.checked_profiles, vec!["alpha", "beta"]);
+        let backup = PathBuf::from(report.backup_path.as_ref().unwrap());
+        for id in ["alpha", "beta"] {
+            assert!(backup
+                .join("profiles")
+                .join(id)
+                .join("profile-state.db")
+                .is_file());
+        }
+        assert!(backup.join("orca-profile-index.json").is_file());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn corrupt_profile_db_triggers_rollback_and_does_not_write_marker() {
         let dir = temp_dir("corrupt");
         let prof_dir = dir.join("profiles").join("p1");
