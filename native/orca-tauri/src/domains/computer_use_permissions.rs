@@ -16,13 +16,37 @@ fn node_platform() -> &'static str {
     }
 }
 
-fn build_status() -> Value {
-    let status = if cfg!(target_os = "macos") {
-        "not-granted"
-    } else {
+#[cfg(target_os = "macos")]
+#[link(name = "ApplicationServices", kind = "framework")]
+extern "C" {
+    fn AXIsProcessTrusted() -> bool;
+}
+
+#[cfg(target_os = "macos")]
+#[link(name = "CoreGraphics", kind = "framework")]
+extern "C" {
+    fn CGPreflightScreenCaptureAccess() -> bool;
+    fn CGRequestScreenCaptureAccess() -> bool;
+}
+
+fn permission_status(granted: bool, supported: bool) -> &'static str {
+    if !supported {
         "unsupported"
-    };
-    let unavailable = if cfg!(target_os = "macos") {
+    } else if granted {
+        "granted"
+    } else {
+        "not-granted"
+    }
+}
+
+fn build_status() -> Value {
+    #[cfg(target_os = "macos")]
+    let (accessibility, screenshots, supported) =
+        unsafe { (AXIsProcessTrusted(), CGPreflightScreenCaptureAccess(), true) };
+    #[cfg(not(target_os = "macos"))]
+    let (accessibility, screenshots, supported) = (false, false, false);
+
+    let unavailable = if supported {
         Value::Null
     } else {
         Value::String("unsupported".to_string())
@@ -32,8 +56,8 @@ fn build_status() -> Value {
         "helperAppPath": null,
         "helperUnavailableReason": unavailable,
         "permissions": [
-            { "id": "accessibility", "status": status },
-            { "id": "screenshots", "status": status },
+            { "id": "accessibility", "status": permission_status(accessibility, supported) },
+            { "id": "screenshots", "status": permission_status(screenshots, supported) },
         ],
     })
 }
@@ -49,6 +73,12 @@ fn cu_perms_open_setup(_ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, S
         .and_then(Value::as_str);
     #[cfg(target_os = "macos")]
     let opened = {
+        if id == Some("screenshots") {
+            // Prompt macOS TCC dialog once; user still confirms in System Settings.
+            unsafe {
+                let _ = CGRequestScreenCaptureAccess();
+            }
+        }
         let url = match id {
             Some("screenshots") => {
                 "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"

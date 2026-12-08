@@ -26,8 +26,8 @@ fn codex_home() -> PathBuf {
         .unwrap_or_else(|| super::home_dir().join(".codex"))
 }
 
-pub fn read_tokens() -> Option<Tokens> {
-    let raw = std::fs::read_to_string(codex_home().join("auth.json")).ok()?;
+pub fn read_tokens_at(home: &std::path::Path) -> Option<Tokens> {
+    let raw = std::fs::read_to_string(home.join("auth.json")).ok()?;
     let parsed = serde_json::from_str::<Value>(&raw).ok()?;
     let tokens = parsed.get("tokens")?;
     let access_token = tokens
@@ -187,7 +187,11 @@ fn reset_credits(raw: &Value) -> Option<Value> {
 }
 
 pub fn fetch() -> Map<String, Value> {
-    let Some(tokens) = read_tokens() else {
+    fetch_at(&codex_home())
+}
+
+pub fn fetch_at(home: &std::path::Path) -> Map<String, Value> {
+    let Some(tokens) = read_tokens_at(home) else {
         let mut map = base(
             "codex",
             "unavailable",

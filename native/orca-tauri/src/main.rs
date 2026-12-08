@@ -511,6 +511,12 @@ fn main() {
             }
             install_app_menu(app.handle());
             create_main_window(app.handle())?;
+            // Defer TCC log watching past first paint so startup is not on its critical path.
+            let notice_app = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(10));
+                domains::macos_tcc_prompts::start_notice_watch(notice_app);
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

@@ -38,6 +38,7 @@ pub(crate) fn compute_rate_limit_state() -> Value {
     let minimax_reading = crate::rate_limit_providers::minimax::fetch(&json!(null));
     let zcode_reading = crate::rate_limit_providers::zcode::fetch();
     let opencode_go_reading = crate::rate_limit_providers::opencode_go::fetch();
+    let muse_reading = crate::rate_limit_providers::muse::fetch();
 
     json!({
         "claude": claude_reading,
@@ -48,7 +49,7 @@ pub(crate) fn compute_rate_limit_state() -> Value {
         "grok": grok_reading,
         "cursor": cursor_reading,
         "zcode": zcode_reading,
-        "muse": Value::Null,
+        "muse": muse_reading,
         "minimaxCookieConfigured": minimax_cookie,
         "minimaxApiKeyConfigured": minimax_api_key,
         "opencodeGoApiKeyConfigured": opencode_go,
@@ -79,6 +80,7 @@ fn rate_limits_refresh_on_owner_return(
 ) -> Result<Value, String> {
     let state = compute_rate_limit_state();
     let _ = ctx.app.emit("host:rateLimits:update", &state);
+    // TS store treats this as a side-effect refresh; return null for API compat.
     Ok(Value::Null)
 }
 
@@ -87,12 +89,15 @@ fn rate_limits_refresh_target(_ctx: &Ctx<'_>, _params: Option<Value>) -> Result<
 }
 
 fn rate_limits_consume_codex_credit(
-    _ctx: &Ctx<'_>,
+    ctx: &Ctx<'_>,
     _params: Option<Value>,
 ) -> Result<Value, String> {
+    // ponytail: no local Codex reset-credit ledger in tauri host; report noCredit with fresh state.
+    let state = compute_rate_limit_state();
+    let _ = ctx.app.emit("host:rateLimits:update", &state);
     to_host_value(json!({
         "outcome": "noCredit",
-        "state": compute_rate_limit_state(),
+        "state": state,
     }))
 }
 
@@ -100,8 +105,65 @@ fn rate_limits_noop(_ctx: &Ctx<'_>, _params: Option<Value>) -> Result<Value, Str
     Ok(Value::Null)
 }
 
-fn rate_limits_read_target_usage(_ctx: &Ctx<'_>, _params: Option<Value>) -> Result<Value, String> {
-    Ok(Value::Null)
+fn provider_reading(provider: &str) -> Value {
+    match provider {
+        "claude" => Value::Object(crate::rate_limit_providers::claude::fetch()),
+        "codex" => Value::Object(crate::rate_limit_providers::codex::fetch()),
+        "grok" => Value::Object(crate::rate_limit_providers::grok::fetch()),
+        "kimi" => Value::Object(crate::rate_limit_providers::kimi::fetch()),
+        "minimax" => Value::Object(crate::rate_limit_providers::minimax::fetch(&json!(null))),
+        "opencodeGo" => Value::Object(crate::rate_limit_providers::opencode_go::fetch()),
+        "zcode" => Value::Object(crate::rate_limit_providers::zcode::fetch()),
+        "cursor" => Value::Object(crate::rate_limit_providers::cursor::fetch()),
+        "muse" => Value::Object(crate::rate_limit_providers::muse::fetch()),
+        _ => Value::Null,
+    }
+}
+
+fn rate_limits_read_target_usage(_ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let params = params.unwrap_or(Value::Null);
+    let runtime = params
+        .get("target")
+        .and_then(|t| t.get("runtime"))
+        .and_then(Value::as_str)
+        .unwrap_or("host");
+
+    // Accept both shapes:
+    // - { target, providers: ["claude","codex"] } (current renderer)
+    // - { target, provider: "claude" } (legacy/single)
+    let providers: Vec<String> = params
+        .get("providers")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .or_else(|| {
+            params
+                .get("provider")
+                .and_then(Value::as_str)
+                .map(|p| vec![p.to_string()])
+        })
+        .unwrap_or_else(|| vec!["claude".into(), "codex".into()]);
+
+    let mut out = serde_json::Map::new();
+    for provider in providers {
+        // ponytail: WSL target probing not wired; host-only to avoid fake data.
+        let reading = if runtime == "host" {
+            provider_reading(&provider)
+        } else {
+            Value::Null
+        };
+        if !reading.is_null() {
+            out.insert(
+                provider.clone(),
+                json!({ "accountId": format!("{runtime}:default"), "reading": reading }),
+            );
+        }
+    }
+    to_host_value(Value::Object(out))
 }
 
 pub const ROUTES: Routes = &[
