@@ -33,7 +33,7 @@ Mục tiêu: chuyển toàn bộ năng lực hệ điều hành và quản lý c
 - [x] Mở URL/file/reveal folder cơ bản (`native/orca-tauri/src/os_shell.rs` + `domains/shell.rs`): `keybindings.openFile`/`revealFile` (`keybindings` 7/7), `shell.openUrl`, `shell.openInFileManager`, `shell.openPath`, `shell.openFilePath`, `shell.openFileUri` (`parse_local_file_uri` kèm unit test), `shell.pathExists`, `shell.pathsExist`, cùng `starNag.openWeb` (**12/12 DONE**).
 - [x] Port trọn `shell` (**15/15 DONE**: thêm `openInExternalEditor` & `openForwardedUrl`) và `docPreview` (**5/5 DONE**).
 - [ ] Custom protocol handler & deep links (`orca://`, `onOpenSkillShare`, `onOpenPluginInstallLink`, `onOpenMarkdownFiles`, `onBotLinkPending`) + single-instance forwarding.
-- [x] Power monitor & awake status: `agentAwake` (**2/2 DONE**: `getStatus`, `onChanged`); còn `onSystemResumed` (`ui`) và OS power-save assertion.
+- [x] Power monitor & awake status: `agentAwake` (**2/2 DONE**: `getStatus`, `onChanged`); `onSystemResumed` (`ui`) qua `native/orca-tauri/src/power_monitor.rs` (drift detector có unit test, emit `host:ui:systemResumed`); OS power-save assertion còn mở.
 
 ### D1.5 — OS notifications & desktop permissions (TCC / Accessibility) (ĐANG LÀM)
 

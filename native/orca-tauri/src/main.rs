@@ -10,6 +10,7 @@ mod os_dialogs;
 mod os_keychain;
 mod os_shell;
 mod popout_windows;
+mod power_monitor;
 mod rate_limit_providers;
 mod storage;
 mod system_tray;
@@ -520,6 +521,7 @@ fn main() {
             install_app_menu(app.handle());
             create_main_window(app.handle())?;
             system_tray::install(app.handle());
+            power_monitor::spawn(app.handle().clone());
             // Defer TCC log watching past first paint so startup is not on its critical path.
             let notice_app = app.handle().clone();
             std::thread::spawn(move || {
