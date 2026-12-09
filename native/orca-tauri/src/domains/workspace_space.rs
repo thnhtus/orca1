@@ -7,7 +7,7 @@ use std::fs;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 
 const SNAPSHOT_FILE_NAME: &str = "orca-workspace-space-analysis.json";
 const SNAPSHOT_VERSION: i64 = 2;
@@ -343,8 +343,15 @@ fn workspace_space_cancel(_ctx: &Ctx<'_>, _params: Option<Value>) -> Result<Valu
     Ok(Value::Bool(cancelled))
 }
 
+fn emit_to_window(app: &tauri::AppHandle, label: &str, event: &str, payload: Value) -> bool {
+    if let Some(window) = app.get_webview_window(label) {
+        return window.emit(event, payload).is_ok();
+    }
+    false
+}
+
 fn workspace_space_open_window(ctx: &Ctx<'_>, _params: Option<Value>) -> Result<Value, String> {
-    let _ = ctx.window.set_focus();
+    crate::popout_windows::open_space(ctx.app).map_err(|error| error.clone())?;
     Ok(Value::Null)
 }
 
@@ -353,7 +360,7 @@ fn workspace_space_publish_window_state(
     params: Option<Value>,
 ) -> Result<Value, String> {
     let state = params.and_then(|p| p.get("state").cloned()).unwrap_or(Value::Null);
-    let _ = ctx.window.emit("host:workspaceSpace:windowState", state);
+    let _ = emit_to_window(ctx.app, crate::popout_windows::SPACE_LABEL, "host:workspaceSpace:windowState", state);
     Ok(Value::Null)
 }
 
@@ -361,13 +368,13 @@ fn workspace_space_request_window_state(
     ctx: &Ctx<'_>,
     _params: Option<Value>,
 ) -> Result<Value, String> {
-    let _ = ctx.window.emit("host:workspaceSpace:windowStateRequested", ());
+    let _ = emit_to_window(ctx.app, "main", "host:workspaceSpace:windowStateRequested", Value::Null);
     Ok(Value::Null)
 }
 
 fn workspace_space_reveal_worktree(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
     let payload = params.unwrap_or_else(|| json!({}));
-    let _ = ctx.window.emit("host:workspaceSpace:revealWorktree", payload);
+    let _ = emit_to_window(ctx.app, "main", "host:workspaceSpace:revealWorktree", payload);
     Ok(Value::Null)
 }
 
@@ -375,9 +382,12 @@ fn workspace_space_request_worktree_refresh(
     ctx: &Ctx<'_>,
     _params: Option<Value>,
 ) -> Result<Value, String> {
-    let _ = ctx
-        .window
-        .emit("host:workspaceSpace:worktreeRefreshRequested", ());
+    let _ = emit_to_window(
+        ctx.app,
+        "main",
+        "host:workspaceSpace:worktreeRefreshRequested",
+        Value::Null,
+    );
     Ok(Value::Null)
 }
 
@@ -386,9 +396,12 @@ fn workspace_space_request_issue_refresh(
     params: Option<Value>,
 ) -> Result<Value, String> {
     let payload = params.unwrap_or_else(|| json!({}));
-    let _ = ctx
-        .window
-        .emit("host:workspaceSpace:issueRefreshRequested", payload);
+    let _ = emit_to_window(
+        ctx.app,
+        "main",
+        "host:workspaceSpace:issueRefreshRequested",
+        payload,
+    );
     Ok(Value::Null)
 }
 
@@ -399,7 +412,7 @@ fn workspace_space_publish_window_analysis(
     let analysis = params
         .and_then(|p| p.get("analysis").cloned())
         .unwrap_or(Value::Null);
-    let _ = ctx.window.emit("host:workspaceSpace:windowAnalysis", analysis);
+    let _ = emit_to_window(ctx.app, "main", "host:workspaceSpace:windowAnalysis", analysis);
     Ok(Value::Null)
 }
 

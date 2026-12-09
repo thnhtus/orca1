@@ -9,6 +9,7 @@ mod os_clipboard;
 mod os_dialogs;
 mod os_keychain;
 mod os_shell;
+mod popout_windows;
 mod rate_limit_providers;
 mod storage;
 mod system_tray;
@@ -166,7 +167,7 @@ fn host_smoke_report(status: String, detail: String) {
 
 /// `PlatformApi.get`, `SettingsApi.getSync`, and `E2EApi.getConfig` are synchronous in the
 /// preload contract and Tauri has no sync IPC, so they are injected before any renderer module.
-fn init_script(app: &tauri::AppHandle) -> String {
+pub(crate) fn init_script(app: &tauri::AppHandle) -> String {
     let platform = json_for_script(&domains::platform::resolve_platform());
     let settings = match storage::read_profile_state_domain(app, "settings") {
         Ok(settings) => json_for_script(&settings),
@@ -242,7 +243,7 @@ fn smoke_mode() -> Option<String> {
     std::env::var("ORCA_TAURI_SMOKE").ok()
 }
 
-fn is_background_launch() -> bool {
+pub(crate) fn is_background_launch() -> bool {
     smoke_mode().is_some()
         || std::env::var("ORCA_BACKGROUND_LAUNCH").is_ok_and(|value| value == "1")
 }

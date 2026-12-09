@@ -24,6 +24,8 @@ fn dashboard_open_popout(ctx: &Ctx<'_>, _params: Option<Value>) -> Result<Value,
     if !dashboard_enabled(ctx.app) {
         return Ok(Value::Null);
     }
+    crate::popout_windows::open_dashboard(ctx.app)
+        .map_err(|error| error.clone())?;
     POPOUT_OPEN.store(true, Ordering::SeqCst);
     let _ = ctx.app.emit("host:dashboard:popoutOpenChanged", true);
     Ok(Value::Null)
@@ -55,7 +57,8 @@ fn dashboard_publish_snapshot(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Va
 }
 
 fn dashboard_get_popout_open(ctx: &Ctx<'_>, _params: Option<Value>) -> Result<Value, String> {
-    let open = dashboard_enabled(ctx.app) && POPOUT_OPEN.load(Ordering::SeqCst);
+    let open = dashboard_enabled(ctx.app) && crate::popout_windows::is_dashboard_open(ctx.app);
+    POPOUT_OPEN.store(open, Ordering::SeqCst);
     to_host_value(open)
 }
 

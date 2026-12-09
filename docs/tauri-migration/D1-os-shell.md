@@ -10,6 +10,7 @@ Mục tiêu: chuyển toàn bộ năng lực hệ điều hành và quản lý c
 ### D1.1 — Multi-window, state/focus & popout windows (ĐANG LÀM)
 
 - [ ] Quản lý window labels tập trung trong Rust (`main`, popout `dashboard`, popout `workspaceSpace`, preview windows); khôi phục kích thước/vị trí/DPI đa màn hình.
+- [x] Popout windows thật (`native/orca-tauri/src/popout_windows.rs`): window tái sử dụng `dashboardPopout` (`popout.html`, 960×720, min 480×360) và `workspaceSpacePopout` (`space.html`, 1180×820, min 700×520), nạp qua `build.rollupOptions.input` của `config/vite.tauri.config.ts`; `dashboard.openPopout`/`getPopoutOpen` và `workspaceSpace.openWindow` mở/focus window thật; đóng window phát `host:dashboard:popoutOpenChanged` (false) / `host:workspaceSpace:windowClosed`; các route relay (`publishWindowState`, `requestWindowState`, `revealWorktree`, `requestWorktreeRefresh`, `requestIssueRefresh`, `publishWindowAnalysis`) giờ định tuyến đúng main ↔ space như Electron. Còn thiếu: khôi phục bounds/zoom của popout giữa các lần mở.
 - [x] Đã implement nhóm cửa sổ cơ bản trên `main`: `minimize`, `maximize`, `isMaximized`, `isWindowActive`, `onMaximizeChanged`, `onWindowActiveChanged`, `onFullscreenChanged` (`domains/ui.rs` + `main.rs`).
 - [x] Implement phần còn lại của `UiWindowApi` trên `main`: `requestClose`, `onWindowCloseRequested` (`CloseRequested` interceptor trong `main.rs`), `confirmWindowClose`, `cancelWindowClose`, `notifyWindowRevealed`, `getZoomLevel`, `setZoomLevel` (clamped `[-5, 5]` → `webview.set_zoom`).
 - [ ] Xử lý đặc thù macOS: `syncTrafficLights`, `setWindowMaterialSuppressed` (vibrancy/translucency), `appIcon` dock icon.
@@ -45,5 +46,5 @@ Mục tiêu: chuyển toàn bộ năng lực hệ điều hành và quản lý c
 ## Hoàn tất khi
 
 - [ ] Toàn bộ luồng window/menu/clipboard/dialog/deep-link/notifications đạt parity trên macOS, Windows, Linux (ngoại lệ nền tảng được ghi rõ).
-- [ ] Đóng trọn các namespace `ui` (147/147 DONE — còn popout windows), `app` (31/31 DONE), `keybindings`, `notifications`, `dashboard`, `appIcon`, `macosTccPrompts`, `developerPermissions`, `computerUsePermissions`, `agentAwake`, `cli`, `orcaUninstall`.
+- [ ] Đóng trọn các namespace `ui` (147/147 DONE), `app` (31/31 DONE), `keybindings`, `notifications`, `dashboard`, `appIcon`, `macosTccPrompts`, `developerPermissions`, `computerUsePermissions`, `agentAwake`, `cli`, `orcaUninstall`; còn popout bounds restore.
 - [ ] Lỗi thiếu quyền (TCC denied, thiếu clipboard backend) trả mã lỗi có cấu trúc và UI hiển thị thông báo rõ.

@@ -52,6 +52,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(repoRoot, 'src/renderer/index.html'),
+        popout: resolve(repoRoot, 'src/renderer/popout.html'),
+        space: resolve(repoRoot, 'src/renderer/space.html'),
         'bridge-smoke': resolve(repoRoot, 'src/renderer/tauri-smoke.html')
       },
       onwarn: ignoreIneffectiveDynamicImport
