@@ -172,7 +172,10 @@ fn helper_metadata(_supported: bool) -> (Value, Value) {
     #[cfg(target_os = "macos")]
     {
         match resolve_helper_app_path() {
-            Some(path) => (Value::String(path.to_string_lossy().into_owned()), Value::Null),
+            Some(path) => (
+                Value::String(path.to_string_lossy().into_owned()),
+                Value::Null,
+            ),
             None => (Value::Null, Value::String(HELPER_UNREACHABLE.to_string())),
         }
     }
@@ -228,7 +231,10 @@ fn open_system_settings_pane(id: Option<&str>) -> bool {
 }
 
 fn requested_permission_id(params: Option<&Value>) -> Result<Option<String>, String> {
-    let Some(id) = params.and_then(|value| value.get("id")).and_then(Value::as_str) else {
+    let Some(id) = params
+        .and_then(|value| value.get("id"))
+        .and_then(Value::as_str)
+    else {
         return Ok(None);
     };
     match id {
@@ -256,11 +262,8 @@ fn cu_perms_open_setup(_ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, S
             }
             match resolve_helper_app_path() {
                 Some(helper_app) => {
-                    let launched = launch_helper(
-                        &helper_app,
-                        permission_id.as_deref(),
-                        locale.as_deref(),
-                    );
+                    let launched =
+                        launch_helper(&helper_app, permission_id.as_deref(), locale.as_deref());
                     let opened = if launched {
                         false
                     } else {
@@ -306,8 +309,8 @@ fn cu_perms_reset(_ctx: &Ctx<'_>, _params: Option<Value>) -> Result<Value, Strin
             return Err(HELPER_UNREACHABLE.to_string());
         };
         kill_permission_helpers();
-        let bundle_id = read_bundle_id(&helper_app)
-            .unwrap_or_else(|| COMPUTER_USE_BUNDLE_ID.to_string());
+        let bundle_id =
+            read_bundle_id(&helper_app).unwrap_or_else(|| COMPUTER_USE_BUNDLE_ID.to_string());
         let outcomes = reset_tcc_permissions(&bundle_id);
         if let Some((service, false)) = outcomes.iter().find(|(_, ok)| !ok) {
             return Err(format!("Could not reset {service} for {bundle_id}"));
