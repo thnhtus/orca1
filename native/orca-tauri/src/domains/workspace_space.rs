@@ -123,12 +123,13 @@ fn parse_snapshot(snapshot: &Value) -> Option<Value> {
     if !is_number("scannedAt") || !is_number("totalSizeBytes") {
         return None;
     }
-    if analysis_object.get("repos").is_none_or(|repos| !repos.is_array()) {
+    if analysis_object
+        .get("repos")
+        .is_none_or(|repos| !repos.is_array())
+    {
         return None;
     }
-    let worktrees = analysis_object
-        .get("worktrees")
-        .and_then(Value::as_array)?;
+    let worktrees = analysis_object.get("worktrees").and_then(Value::as_array)?;
     if !worktrees.iter().all(is_persistable_worktree_row) {
         return None;
     }
@@ -359,8 +360,15 @@ fn workspace_space_publish_window_state(
     ctx: &Ctx<'_>,
     params: Option<Value>,
 ) -> Result<Value, String> {
-    let state = params.and_then(|p| p.get("state").cloned()).unwrap_or(Value::Null);
-    let _ = emit_to_window(ctx.app, crate::popout_windows::SPACE_LABEL, "host:workspaceSpace:windowState", state);
+    let state = params
+        .and_then(|p| p.get("state").cloned())
+        .unwrap_or(Value::Null);
+    let _ = emit_to_window(
+        ctx.app,
+        crate::popout_windows::SPACE_LABEL,
+        "host:workspaceSpace:windowState",
+        state,
+    );
     Ok(Value::Null)
 }
 
@@ -368,13 +376,23 @@ fn workspace_space_request_window_state(
     ctx: &Ctx<'_>,
     _params: Option<Value>,
 ) -> Result<Value, String> {
-    let _ = emit_to_window(ctx.app, "main", "host:workspaceSpace:windowStateRequested", Value::Null);
+    let _ = emit_to_window(
+        ctx.app,
+        "main",
+        "host:workspaceSpace:windowStateRequested",
+        Value::Null,
+    );
     Ok(Value::Null)
 }
 
 fn workspace_space_reveal_worktree(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
     let payload = params.unwrap_or_else(|| json!({}));
-    let _ = emit_to_window(ctx.app, "main", "host:workspaceSpace:revealWorktree", payload);
+    let _ = emit_to_window(
+        ctx.app,
+        "main",
+        "host:workspaceSpace:revealWorktree",
+        payload,
+    );
     Ok(Value::Null)
 }
 
@@ -412,7 +430,12 @@ fn workspace_space_publish_window_analysis(
     let analysis = params
         .and_then(|p| p.get("analysis").cloned())
         .unwrap_or(Value::Null);
-    let _ = emit_to_window(ctx.app, "main", "host:workspaceSpace:windowAnalysis", analysis);
+    let _ = emit_to_window(
+        ctx.app,
+        "main",
+        "host:workspaceSpace:windowAnalysis",
+        analysis,
+    );
     Ok(Value::Null)
 }
 
