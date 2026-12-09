@@ -1,4 +1,5 @@
 use super::api::{Ctx, Routes};
+use tauri::Manager;
 use super::profile_catalog as catalog;
 use crate::storage;
 use serde_json::{json, Value};
@@ -12,6 +13,20 @@ fn current_status() -> &'static Mutex<Value> {
 
 fn emit_status(ctx: &Ctx<'_>, status: &Value) {
     let _ = ctx.window.emit("host:updater:status", status.clone());
+}
+
+/// Used by the system tray's macOS-only "Check for Updates..." item, which has no calling window.
+pub fn host_initiated_check(app: &tauri::AppHandle) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    for (state, user_initiated) in [("checking", true), ("not-available", true)] {
+        let status = json!({ "state": state, "userInitiated": user_initiated });
+        if let Ok(mut guard) = current_status().lock() {
+            *guard = status.clone();
+        }
+        let _ = window.emit("host:updater:status", status);
+    }
 }
 
 fn updater_get_version(_ctx: &Ctx<'_>, _params: Option<Value>) -> Result<Value, String> {

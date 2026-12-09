@@ -22,7 +22,8 @@ Mục tiêu: chuyển toàn bộ năng lực hệ điều hành và quản lý c
 
 ### D1.3 — Native menu, tray, keyboard layout & command events (ĐANG LÀM)
 
-- [x] Xây dựng App Menu đa nền tảng trong `native/orca-tauri/src/main.rs` (`install_app_menu` + `on_menu_event` cho Orca/File/Edit/View/Window); còn System Tray & dead-key macOS edge cases.
+- [x] Xây dựng App Menu đa nền tảng trong `native/orca-tauri/src/main.rs` (`install_app_menu` + `on_menu_event` cho Orca/File/Edit/View/Window).
+- [x] System Tray (`native/orca-tauri/src/system_tray.rs`): icon template macOS + icon app cho Windows/Linux, menu `Open Orca` / `Quit` (macOS thêm `Settings`, `Check for Updates...` như Electron), Windows left-click mở app, Quit đi qua đường `quitAndStopAllSessions` để không còn PTY orphan. Thiếu `libayatana-appindicator3` trên Linux → log `ORCA_TAURI_TRAY_UNAVAILABLE` và app vẫn chạy (không crash).
 - [x] Chuyển luồng focus, keyboard layout & command events: toàn bộ 147/147 members `ui` (`ui-command-events.ts` + `namespaces/ui.ts`) & `app` (`getKeyboardInputSourceId`, `getMacCapturedDigitRowChords`, `getKeyboardLayoutSnapshot`, `onKeyboardLayoutChanged`).
 
 ### D1.4 — Dialog, OS shell, deep links, protocol & power monitor (ĐANG LÀM)
@@ -44,5 +45,5 @@ Mục tiêu: chuyển toàn bộ năng lực hệ điều hành và quản lý c
 ## Hoàn tất khi
 
 - [ ] Toàn bộ luồng window/menu/clipboard/dialog/deep-link/notifications đạt parity trên macOS, Windows, Linux (ngoại lệ nền tảng được ghi rõ).
-- [ ] Đóng trọn các namespace `ui` (147/147 DONE — còn tray/popout windows), `app` (31/31 DONE), `keybindings`, `notifications`, `dashboard`, `appIcon`, `macosTccPrompts`, `developerPermissions`, `computerUsePermissions`, `agentAwake`, `cli`, `orcaUninstall`.
+- [ ] Đóng trọn các namespace `ui` (147/147 DONE — còn popout windows), `app` (31/31 DONE), `keybindings`, `notifications`, `dashboard`, `appIcon`, `macosTccPrompts`, `developerPermissions`, `computerUsePermissions`, `agentAwake`, `cli`, `orcaUninstall`.
 - [ ] Lỗi thiếu quyền (TCC denied, thiếu clipboard backend) trả mã lỗi có cấu trúc và UI hiển thị thông báo rõ.

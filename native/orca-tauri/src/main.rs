@@ -11,6 +11,7 @@ mod os_keychain;
 mod os_shell;
 mod rate_limit_providers;
 mod storage;
+mod system_tray;
 
 use serde::{Deserialize, Serialize};
 use std::io::Write;
@@ -517,6 +518,7 @@ fn main() {
             }
             install_app_menu(app.handle());
             create_main_window(app.handle())?;
+            system_tray::install(app.handle());
             // Defer TCC log watching past first paint so startup is not on its critical path.
             let notice_app = app.handle().clone();
             std::thread::spawn(move || {
