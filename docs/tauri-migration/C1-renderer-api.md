@@ -44,12 +44,15 @@ Mục tiêu: cung cấp lớp `window.api` tương thích [`PreloadApi`](../../s
 - [x] Chuẩn hóa cơ chế cancellation cho command chạy lâu (`native/orca-tauri/src/cancellation.rs`): `host_call` nhận `requestId`, route mới `host_cancel`, `CancelToken` + thread-local token để helper subprocess tự thấy cancel; `fs.search` (rg + fallback) và mọi lệnh `git` đã dừng và kill child khi bị abort. Phía renderer: `hostCall(method, params, { signal })` gửi `host_cancel` khi `AbortSignal` fire và trả `HostCallError('cancelled')`.
 - [x] Bảo vệ contract test kiểm tra thêm mọi `namespace` đăng ký trong `namespaces/*.ts` đều là top-level key hợp lệ của `PreloadApi` (`host-call-contract.test.ts` — 3/3 pass); còn mở rộng kiểm tra từng tên member nằm trong `keyof PreloadApi[ns]`.
 
-### C1.4 — Preload phụ & dọn dẹp Electron preload (TODO — bám theo C2/D1–D4/F1)
+### C1.4 — Preload phụ & dọn dẹp Electron preload (ĐANG LÀM — bám theo C2/D1–D4/F1)
 
-- [ ] Kiểm kê và lập kế hoạch thay thế 8 preload phụ ngoài `src/preload/index.ts`:
-  - `src/preload/browser-guest.ts`, `browser-extension-preload.ts`, `browser-extension-content-script-api.ts`, `browser-extension-worker-shim.ts`, `browser-offscreen-page.ts`, `browser-system-dialogs.ts` (gắn D4)
-  - `src/preload/plugin-frame-guest.ts` (gắn D4)
-  - `src/preload/doc-preview-link.ts` (gắn D1/D4)
+Kế hoạch chi tiết + bảng ánh xạ: [`C1.4-preload-cleanup.md`](C1.4-preload-cleanup.md).
+
+- [x] Kiểm kê 8 preload phụ ngoài `src/preload/index.ts` (số dòng, API Electron riêng, cơ chế bundle, phase xóa):
+  - `src/preload/browser-guest.ts` (70), `browser-extension-preload.ts` (145), `browser-extension-content-script-api.ts` (62), `browser-extension-worker-shim.ts` (216), `browser-offscreen-page.ts` (25), `browser-system-dialogs.ts` (60) — gắn D4
+  - `src/preload/plugin-frame-guest.ts` (96) — gắn D4.4c
+  - `src/preload/doc-preview-link.ts` (48) — gắn D1
+- [ ] Thay thế từng preload bằng `initialization_script` / `MessageChannel` (chờ D1–D4 đạt v1 parity).
 - [ ] Xóa export `src/preload/api/*` và IPC handler Electron tương ứng ngay khi một domain hoàn tất cutover (chỉ xóa ở pha F1 hoặc sau khi đạt parity được xác nhận, không phá bản Electron đang phát hành).
 
 ## Hợp đồng thêm namespace (song song an toàn)
