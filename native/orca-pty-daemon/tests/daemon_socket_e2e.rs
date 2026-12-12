@@ -124,11 +124,35 @@ impl Client {
         self.writer.write_all(line.as_bytes()).unwrap();
     }
 
-    fn read(&mut self) -> Value {
+    /// `None` on a read timeout; panics when the daemon closes the stream.
+    fn try_read(&mut self) -> Option<Value> {
         let mut line = String::new();
-        let read = self.reader.read_line(&mut line).expect("read daemon reply");
-        assert!(read > 0, "daemon closed the connection");
-        serde_json::from_str(line.trim()).unwrap()
+        match self.reader.read_line(&mut line) {
+            Ok(0) => panic!("daemon closed the stream"),
+            Ok(_) => Some(serde_json::from_str(line.trim()).unwrap()),
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => None,
+            Err(error) => panic!("read stream: {error}"),
+        }
+    }
+
+    fn read(&mut self) -> Value {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            let mut line = String::new();
+            match self.reader.read_line(&mut line) {
+                Ok(0) => panic!("daemon closed the connection"),
+                Ok(_) => return serde_json::from_str(line.trim()).unwrap(),
+                // A read timeout is not a closed stream; keep waiting until the deadline.
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                    assert!(
+                        Instant::now() < deadline,
+                        "timed out waiting for daemon reply"
+                    );
+                    continue;
+                }
+                Err(error) => panic!("read daemon reply: {error}"),
+            }
+        }
     }
 
     fn request(&mut self, id: &str, kind: &str, payload: Option<Value>) -> Value {
@@ -137,7 +161,26 @@ impl Client {
             "type": kind,
             "payload": payload.unwrap_or(Value::Null),
         }));
-        self.read()
+        self.read_for(id)
+    }
+
+    fn read_for(&mut self, id: &str) -> Value {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            let mut line = String::new();
+            match self.reader.read_line(&mut line) {
+                Ok(0) => panic!("daemon closed the connection waiting for {id}"),
+                Ok(_) => return serde_json::from_str(line.trim()).unwrap(),
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                    assert!(
+                        Instant::now() < deadline,
+                        "timed out waiting for reply to {id}"
+                    );
+                    continue;
+                }
+                Err(error) => panic!("read daemon reply for {id}: {error}"),
+            }
+        }
     }
 }
 
@@ -205,7 +248,11 @@ fn daemon_serves_the_electron_wire_protocol_and_shuts_down_cleanly() {
     let mut output = String::new();
     let deadline = Instant::now() + Duration::from_secs(10);
     while !output.contains("orca-pty-ok") && Instant::now() < deadline {
-        let event = stream_client.read();
+        // Read timeout when the shell is idle: that is not a closed stream.
+        let event = match stream_client.try_read() {
+            Some(event) => event,
+            None => continue,
+        };
         if event["event"] == "data" {
             output.push_str(event["payload"]["data"].as_str().unwrap_or_default());
         }

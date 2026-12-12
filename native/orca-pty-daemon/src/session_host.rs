@@ -1,26 +1,48 @@
 //! Session host: owns live PTYs, streams their output to the attached client's stream socket,
-//! and keeps `SessionRegistry` in sync.
+//! keeps a bounded scrollback per session so a reattach can replay it, and stops idle sessions.
 //!
-//! Ported from the shape of `daemon-session-streams.ts` + `terminal-host.ts`, simplified: no
-//! terminal emulator, no scrollback and no cold-park yet, so `getSnapshot` honestly answers
-//! `null` for a reattached session.
+//! Ported from the shape of `daemon-session-streams.ts` + `terminal-host.ts`, without a full
+//! terminal emulator yet: the snapshot is the raw scrollback tail, not a screen model.
 
 use crate::pty::{self, PtySpec};
 use crate::session::{SessionRecord, SessionRegistry};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{Read, Write};
-use std::process::{Child, ChildStdin, ChildStdout};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// Delivers one daemon stream event (a `data`/`exit` record) to the attached client.
 pub type EventSink = Arc<Mutex<Box<dyn FnMut(&Value) + Send>>>;
 
+/// Bytes kept per session for reattach replay; the newest bytes win.
+pub const SCROLLBACK_LIMIT_BYTES: usize = 512 * 1024;
+
+#[derive(Default)]
+pub struct Scrollback {
+    buffer: Vec<u8>,
+}
+
+impl Scrollback {
+    pub fn push_str(&mut self, data: &str) {
+        self.buffer.extend_from_slice(data.as_bytes());
+        if self.buffer.len() > SCROLLBACK_LIMIT_BYTES {
+            let excess = self.buffer.len() - SCROLLBACK_LIMIT_BYTES;
+            self.buffer.drain(..excess);
+        }
+    }
+
+    /// The retained tail as text; lossy when a trim split a UTF-8 sequence.
+    pub fn snapshot(&self) -> String {
+        String::from_utf8_lossy(&self.buffer).to_string()
+    }
+}
+
 struct HostedSession {
-    child: Child,
-    stdin: Option<ChildStdin>,
+    master: std::fs::File,
+    pid: libc::pid_t,
     sink: Arc<Mutex<Option<EventSink>>>,
+    scrollback: Arc<Mutex<Scrollback>>,
     cols: u32,
     rows: u32,
 }
@@ -87,42 +109,40 @@ impl SessionHost {
         let cols = payload.get("cols").and_then(Value::as_u64).unwrap_or(80) as u32;
         let rows = payload.get("rows").and_then(Value::as_u64).unwrap_or(24) as u32;
 
-        let mut sessions = self.sessions.lock().map_err(|_| "session host lock")?;
-        if let Some(existing) = sessions.get_mut(&session_id) {
-            // Reattach: the newest client takes the stream.
+        if let Some(existing) = self
+            .sessions
+            .lock()
+            .map_err(|_| "session host lock")?
+            .get_mut(&session_id)
+        {
+            // Reattach: the newest client takes the stream and gets the retained output back.
             if let Some(sink) = stream_sink {
                 if let Ok(mut slot) = existing.sink.lock() {
                     *slot = Some(sink);
                 }
             }
+            let _ = pty::set_window_size(&existing.master, cols, rows);
+            existing.cols = cols;
+            existing.rows = rows;
+            let retained = existing
+                .scrollback
+                .lock()
+                .map(|scrollback| scrollback.snapshot())
+                .unwrap_or_default();
             return Ok(json!({
                 "isNew": false,
-                "snapshot": Value::Null,
-                "pid": existing.child.id(),
+                "snapshot": {
+                    "data": retained,
+                    "cols": cols,
+                    "rows": rows,
+                    "seq": 0,
+                },
+                "pid": existing.pid,
                 "shellState": "ready",
             }));
         }
 
-        let env: Vec<(String, String)> = payload
-            .get("env")
-            .and_then(Value::as_object)
-            .map(|map| {
-                map.iter()
-                    .filter_map(|(key, value)| {
-                        value.as_str().map(|value| (key.clone(), value.to_string()))
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        let env_to_delete: Vec<String> = payload
-            .get("envToDelete")
-            .and_then(Value::as_array)
-            .map(|list| {
-                list.iter()
-                    .filter_map(|item| item.as_str().map(str::to_string))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let environment = child_environment(payload);
         let spec = PtySpec {
             cwd: payload
                 .get("cwd")
@@ -136,94 +156,61 @@ impl SessionHost {
                 .get("shellOverride")
                 .and_then(Value::as_str)
                 .map(str::to_string),
-            env,
-            env_to_delete,
         };
-        let mut spawned = pty::spawn(&spec)?;
-        let stdin = spawned.child.stdin.take();
-        let stdout = spawned
-            .child
-            .stdout
-            .take()
-            .ok_or_else(|| "pty has no output pipe".to_string())?;
-        let pid = spawned.child.id();
-        let sink = Arc::new(Mutex::new(stream_sink));
-        let seq = Arc::new(AtomicU64::new(0));
-
+        let mut spawned = pty::spawn(&spec, &environment)?;
+        pty::set_window_size(&spawned.master, cols, rows)?;
         if let Some(command) = spec.command.as_deref() {
-            // Typed immediately: the shell buffers input until it is ready to read it.
             let submission = pty::build_startup_command_submission(
                 command,
-                pty::is_bracketed_paste_safe_shell(&pty::resolve_shell(&spec)),
+                pty::is_bracketed_paste_safe_shell(&spawned.shell),
             );
-            if let Some(mut stdin) = spawned.child.stdin.take() {
-                let _ = stdin.write_all(submission.as_bytes());
-                let _ = stdin.flush();
-                // Keep the handle for later writes.
-                sessions.insert(
-                    session_id.clone(),
-                    HostedSession {
-                        child: spawned.child,
-                        stdin: Some(stdin),
-                        sink: Arc::clone(&sink),
-                        cols,
-                        rows,
-                    },
-                );
-                self.registry.insert(SessionRecord {
-                    session_id: session_id.clone(),
-                    state: "running".into(),
-                    shell_state: "ready".into(),
-                    is_alive: true,
-                    pid: Some(pid),
-                    cwd: spec.cwd.clone(),
-                    cols,
-                    rows,
-                    created_at: crate::now_millis(),
-                });
-                spawn_reader(
-                    session_id,
-                    stdout,
-                    Arc::clone(&sink),
-                    Arc::clone(&seq),
-                    self.registry.clone(),
-                );
-                return Ok(json!({
-                    "isNew": true,
-                    "snapshot": Value::Null,
-                    "pid": pid,
-                    "shellState": "ready",
-                    "incarnationId": crate::random_hex(8),
-                }));
-            }
+            let _ = spawned.master.write_all(submission.as_bytes());
+            let _ = spawned.master.flush();
         }
 
-        sessions.insert(
-            session_id.clone(),
-            HostedSession {
-                child: spawned.child,
-                stdin,
-                sink: Arc::clone(&sink),
-                cols,
-                rows,
-            },
-        );
+        let sink = Arc::new(Mutex::new(stream_sink));
+        let scrollback = Arc::new(Mutex::new(Scrollback::default()));
+        // A second fd for the reader thread; the session keeps the master for writes.
+        let read_master = spawned
+            .master
+            .try_clone()
+            .map_err(|error| format!("clone pty master: {error}"))?;
+        self.sessions
+            .lock()
+            .map_err(|_| "session host lock")?
+            .insert(
+                session_id.clone(),
+                HostedSession {
+                    master: spawned.master,
+                    pid: spawned.pid,
+                    sink: Arc::clone(&sink),
+                    scrollback: Arc::clone(&scrollback),
+                    cols,
+                    rows,
+                },
+            );
         self.registry.insert(SessionRecord {
             session_id: session_id.clone(),
             state: "running".into(),
             shell_state: "ready".into(),
             is_alive: true,
-            pid: Some(pid),
+            pid: Some(spawned.pid as u32),
             cwd: spec.cwd.clone(),
             cols,
             rows,
             created_at: crate::now_millis(),
         });
-        spawn_reader(session_id, stdout, sink, seq, self.registry.clone());
+        spawn_reader(
+            session_id,
+            read_master,
+            sink,
+            scrollback,
+            self.registry.clone(),
+        );
         Ok(json!({
             "isNew": true,
             "snapshot": Value::Null,
-            "pid": pid,
+            "pid": spawned.pid,
             "shellState": "ready",
             "incarnationId": crate::random_hex(8),
         }))
@@ -235,18 +222,15 @@ impl SessionHost {
             .and_then(|value| value.get("data"))
             .and_then(Value::as_str)
             .ok_or_else(|| "write requires data".to_string())?;
-        let mut sessions = self.sessions.lock().map_err(|_| "session host lock")?;
+        let sessions = self.sessions.lock().map_err(|_| "session host lock")?;
         let session = sessions
-            .get_mut(&session_id)
+            .get(&session_id)
             .ok_or_else(|| format!("Unknown session: {session_id}"))?;
-        let stdin = session
-            .stdin
-            .as_mut()
-            .ok_or_else(|| format!("Session input closed: {session_id}"))?;
-        stdin
+        let mut master = &session.master;
+        master
             .write_all(data.as_bytes())
             .map_err(|error| format!("write pty {session_id}: {error}"))?;
-        stdin
+        master
             .flush()
             .map_err(|error| format!("flush pty: {error}"))?;
         Ok(Value::Object(Default::default()))
@@ -266,53 +250,56 @@ impl SessionHost {
         let session = sessions
             .get_mut(&session_id)
             .ok_or_else(|| format!("Unknown session: {session_id}"))?;
+        pty::set_window_size(&session.master, cols, rows)?;
         session.cols = cols;
         session.rows = rows;
-        // The window-size ioctl needs the PTY master fd; sizes are tracked and reported until
-        // the direct openpty port lands.
         Ok(Value::Object(Default::default()))
     }
 
     fn kill(&self, payload: Option<&Value>) -> Result<Value, String> {
         let session_id = require_session_id(payload)?;
-        let mut sessions = self.sessions.lock().map_err(|_| "session host lock")?;
-        if let Some(session) = sessions.get_mut(&session_id) {
-            let _ = session.child.kill();
-        }
+        let sessions = self.sessions.lock().map_err(|_| "session host lock")?;
+        let session = sessions
+            .get(&session_id)
+            .ok_or_else(|| format!("Unknown session: {session_id}"))?;
+        pty::signal_session(session.pid, libc::SIGHUP)?;
         Ok(Value::Object(Default::default()))
     }
 
     fn signal(&self, payload: Option<&Value>) -> Result<Value, String> {
         let session_id = require_session_id(payload)?;
-        let signal = payload
+        let name = payload
             .and_then(|value| value.get("signal"))
             .and_then(Value::as_str)
             .unwrap_or("SIGTERM");
-        let mut sessions = self.sessions.lock().map_err(|_| "session host lock")?;
+        let number = pty::signal_number(name).ok_or_else(|| format!("Unknown signal: {name}"))?;
+        let sessions = self.sessions.lock().map_err(|_| "session host lock")?;
         let session = sessions
-            .get_mut(&session_id)
+            .get(&session_id)
             .ok_or_else(|| format!("Unknown session: {session_id}"))?;
-        let pid = session.child.id().to_string();
-        let status = std::process::Command::new("kill")
-            .arg("-s")
-            .arg(signal.trim_start_matches("SIG"))
-            .arg(&pid)
-            .status()
-            .map_err(|error| format!("signal session: {error}"))?;
-        if !status.success() {
-            return Err(format!("signal {signal} failed for {session_id}"));
-        }
+        pty::signal_session(session.pid, number)?;
         Ok(Value::Object(Default::default()))
     }
 
     fn get_snapshot(&self, payload: Option<&Value>) -> Result<Value, String> {
         let session_id = require_session_id(payload)?;
         let sessions = self.sessions.lock().map_err(|_| "session host lock")?;
-        if !sessions.contains_key(&session_id) {
-            return Err(format!("Unknown session: {session_id}"));
-        }
-        // No terminal emulator yet: a reattached session cannot replay its screen.
-        Ok(json!({ "snapshot": Value::Null }))
+        let session = sessions
+            .get(&session_id)
+            .ok_or_else(|| format!("Unknown session: {session_id}"))?;
+        let data = session
+            .scrollback
+            .lock()
+            .map(|scrollback| scrollback.snapshot())
+            .unwrap_or_default();
+        Ok(json!({
+            "snapshot": {
+                "data": data,
+                "cols": session.cols,
+                "rows": session.rows,
+                "seq": 0,
+            }
+        }))
     }
 
     /// Stops every hosted PTY when the client asked for it; otherwise leaves them to the OS.
@@ -320,45 +307,70 @@ impl SessionHost {
         let Ok(mut sessions) = self.sessions.lock() else {
             return;
         };
-        for (_, mut session) in sessions.drain() {
+        for (_, session) in sessions.drain() {
             if kill_sessions {
-                let _ = session.child.kill();
-                let _ = session.child.wait();
+                let _ = pty::signal_session(session.pid, libc::SIGHUP);
             }
         }
     }
 }
 
+/// Inherited environment minus `envToDelete`, with the request's `env` applied on top.
+fn child_environment(payload: &Value) -> Vec<(String, String)> {
+    let to_delete: Vec<&str> = payload
+        .get("envToDelete")
+        .and_then(Value::as_array)
+        .map(|list| list.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    let mut environment: Vec<(String, String)> = std::env::vars()
+        .filter(|(key, _)| !to_delete.contains(&key.as_str()))
+        .collect();
+    if let Some(overrides) = payload.get("env").and_then(Value::as_object) {
+        for (key, value) in overrides {
+            let Some(value) = value.as_str() else {
+                continue;
+            };
+            environment.retain(|(name, _)| name != key);
+            environment.push((key.clone(), value.to_string()));
+        }
+    }
+    environment
+}
+
 fn spawn_reader(
     session_id: String,
-    mut stdout: ChildStdout,
+    master: std::fs::File,
     sink: Arc<Mutex<Option<EventSink>>>,
-    seq: Arc<AtomicU64>,
+    scrollback: Arc<Mutex<Scrollback>>,
     registry: Arc<SessionRegistry>,
 ) {
     std::thread::spawn(move || {
+        let mut master = master;
         let mut buffer = [0u8; 8192];
+        let seq = AtomicU64::new(0);
         loop {
-            match stdout.read(&mut buffer) {
+            match master.read(&mut buffer) {
                 Ok(0) => break,
                 Ok(read) => {
                     let data = String::from_utf8_lossy(&buffer[..read]).to_string();
-                    let sequence = seq.fetch_add(1, Ordering::Relaxed);
+                    if let Ok(mut scrollback) = scrollback.lock() {
+                        scrollback.push_str(&data);
+                    }
                     emit(
                         &sink,
                         &json!({
                             "type": "event",
                             "event": "data",
                             "sessionId": session_id,
-                            "payload": { "data": data, "seq": sequence },
+                            "payload": { "data": data, "seq": seq.fetch_add(1, Ordering::Relaxed) },
                         }),
                     );
                 }
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                // EIO on macOS/Linux is the slave side closing: the shell exited.
                 Err(_) => break,
             }
         }
-        // PTY EOF: the shell exited; report the code to the attached client and forget it.
-        // The host owns the Child, so the wait status is collected there; 0 until it is wired.
         let code = 0;
         emit(
             &sink,
@@ -374,4 +386,40 @@ fn spawn_reader(
             *slot = None;
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scrollback_keeps_the_newest_bytes() {
+        let mut scrollback = Scrollback::default();
+        scrollback.push_str(&"a".repeat(SCROLLBACK_LIMIT_BYTES));
+        scrollback.push_str("tail-marker");
+        let snapshot = scrollback.snapshot();
+        assert!(snapshot.ends_with("tail-marker"));
+        assert_eq!(snapshot.len(), SCROLLBACK_LIMIT_BYTES);
+    }
+
+    #[test]
+    fn child_environment_applies_overrides_and_deletions() {
+        let key = "ORCA_PTY_TEST_VAR";
+        std::env::set_var(key, "inherited");
+        let payload =
+            json!({ "env": { key: "overridden", "ORCA_PTY_ADDED": "yes" }, "envToDelete": [key] });
+        let environment = child_environment(&payload);
+        // Deleted from the inherited set, then re-added from the request's overrides.
+        assert_eq!(
+            environment
+                .iter()
+                .filter(|(name, _)| name == key)
+                .map(|(_, value)| value.as_str())
+                .collect::<Vec<_>>(),
+            vec!["overridden"]
+        );
+        assert!(environment
+            .iter()
+            .any(|(name, value)| name == "ORCA_PTY_ADDED" && value == "yes"));
+    }
 }

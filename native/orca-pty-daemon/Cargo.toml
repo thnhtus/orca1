@@ -13,3 +13,6 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
 getrandom = "0.4"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
