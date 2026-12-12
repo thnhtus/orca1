@@ -12,8 +12,11 @@ mod endpoint;
 mod ndjson;
 mod paths;
 mod protocol;
+// PTY hosting is the Unix port; Windows (ConPTY) is a separate module in progress.
+#[cfg(unix)]
 mod pty;
 mod session;
+#[cfg(unix)]
 mod session_host;
 
 use connections::{serve_connection, ConnectionContext, Connections};
@@ -21,6 +24,7 @@ use protocol::DaemonEndpointIdentity;
 use session::SessionRegistry;
 use std::io::Write;
 use std::net::TcpListener;
+#[cfg(unix)]
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -117,6 +121,7 @@ pub struct Daemon {
     shutdown: Arc<AtomicBool>,
     kill_sessions: Arc<AtomicBool>,
     connections: Arc<Connections>,
+    #[cfg(unix)]
     host: Arc<session_host::SessionHost>,
     token: String,
     token_path: PathBuf,
@@ -149,8 +154,10 @@ impl Daemon {
         let shutdown = Arc::new(AtomicBool::new(false));
         let kill_sessions = Arc::new(AtomicBool::new(false));
         let connections = Arc::new(Connections::default());
+        #[cfg(unix)]
         let endpoint_identity: Arc<std::sync::Mutex<Option<(u64, u64)>>> = Arc::default();
         let registry = Arc::new(SessionRegistry::default());
+        #[cfg(unix)]
         let host = Arc::new(session_host::SessionHost::new(Arc::clone(&registry)));
         let ctx = ConnectionContext {
             token: token.clone(),
@@ -158,11 +165,13 @@ impl Daemon {
             identity: identity.clone(),
             connections: Arc::clone(&connections),
             registry,
+            #[cfg(unix)]
             host: Arc::clone(&host),
             shutdown_requested: Arc::clone(&shutdown),
             shutdown_kill_sessions: Arc::clone(&kill_sessions),
         };
 
+        #[cfg(unix)]
         let mut bound_listeners: Vec<UnixListener> = Vec::new();
 
         if let Some(listener) = options.tcp_listener {
@@ -189,129 +198,133 @@ impl Daemon {
                 }
             });
         } else {
-            if let Some(parent) = options.socket_path.parent() {
-                if let Some(uid) = current_uid() {
-                    paths::ensure_socket_dir(&options.socket_path, Some(uid))
-                        .or_else(|_| paths::ensure_private_dir(parent, uid))
-                        .map_err(|error| format!("socket dir: {error}"))?;
-                }
-            }
-            let outcome = endpoint::publish_endpoint(&options.socket_path, |bind_path| {
-                let listener = UnixListener::bind(bind_path)
-                    .map_err(|error| format!("bind {}: {error}", bind_path.display()))?;
-                bound_listeners.push(listener);
-                Ok(())
-            })?;
-            match outcome {
-                endpoint::PublishOutcome::Published {
-                    identity: published,
-                } => {
-                    *endpoint_identity.lock().expect("endpoint identity") = published;
-                    log.log(
-                        "endpoint-published",
-                        serde_json::json!({ "socketPath": options.socket_path, "identity": published.map(|(dev, ino)| serde_json::json!({ "dev": dev, "ino": ino })) }),
-                    );
-                }
-                endpoint::PublishOutcome::Occupied => {
-                    log.log(
-                        "endpoint-publish-declined",
-                        serde_json::json!({ "reason": "occupied" }),
-                    );
-                    return Err("Daemon endpoint unavailable: occupied".to_string());
-                }
-                endpoint::PublishOutcome::Lost => {
-                    log.log(
-                        "endpoint-publish-declined",
-                        serde_json::json!({ "reason": "lost" }),
-                    );
-                    return Err("Daemon endpoint unavailable: lost".to_string());
-                }
-                endpoint::PublishOutcome::Inconclusive => {
-                    log.log(
-                        "endpoint-publish-declined",
-                        serde_json::json!({ "reason": "inconclusive" }),
-                    );
-                    return Err("Daemon endpoint unavailable: inconclusive".to_string());
-                }
-            }
-            let listener = bound_listeners
-                .pop()
-                .expect("publish_endpoint binds exactly one listener");
-            listener
-                .set_nonblocking(true)
-                .map_err(|error| format!("set_nonblocking: {error}"))?;
-            let ctx = Arc::new(ctx);
-            let shutdown_probe = Arc::clone(&shutdown);
-            // Poll ownership like DaemonEndpointLifecycle: two consecutive losses retire us.
+            #[cfg(unix)]
             {
-                let socket_path = options.socket_path.clone();
-                let owned = *endpoint_identity.lock().expect("endpoint identity");
-                let shutdown_owner = Arc::clone(&shutdown);
-                std::thread::spawn(move || {
-                    let mut loss_streak = 0;
-                    while !shutdown_owner.load(Ordering::SeqCst) {
-                        std::thread::sleep(Duration::from_secs(30));
-                        if endpoint::ownership_state(&socket_path, owned)
-                            == endpoint::OwnershipState::Lost
-                        {
-                            loss_streak += 1;
-                            if loss_streak >= 2 {
-                                shutdown_owner.store(true, Ordering::SeqCst);
-                                break;
+                if let Some(parent) = options.socket_path.parent() {
+                    if let Some(uid) = current_uid() {
+                        paths::ensure_socket_dir(&options.socket_path, Some(uid))
+                            .or_else(|_| paths::ensure_private_dir(parent, uid))
+                            .map_err(|error| format!("socket dir: {error}"))?;
+                    }
+                }
+                let outcome = endpoint::publish_endpoint(&options.socket_path, |bind_path| {
+                    let listener = UnixListener::bind(bind_path)
+                        .map_err(|error| format!("bind {}: {error}", bind_path.display()))?;
+                    bound_listeners.push(listener);
+                    Ok(())
+                })?;
+                match outcome {
+                    endpoint::PublishOutcome::Published {
+                        identity: published,
+                    } => {
+                        *endpoint_identity.lock().expect("endpoint identity") = published;
+                        log.log(
+                            "endpoint-published",
+                            serde_json::json!({ "socketPath": options.socket_path, "identity": published.map(|(dev, ino)| serde_json::json!({ "dev": dev, "ino": ino })) }),
+                        );
+                    }
+                    endpoint::PublishOutcome::Occupied => {
+                        log.log(
+                            "endpoint-publish-declined",
+                            serde_json::json!({ "reason": "occupied" }),
+                        );
+                        return Err("Daemon endpoint unavailable: occupied".to_string());
+                    }
+                    endpoint::PublishOutcome::Lost => {
+                        log.log(
+                            "endpoint-publish-declined",
+                            serde_json::json!({ "reason": "lost" }),
+                        );
+                        return Err("Daemon endpoint unavailable: lost".to_string());
+                    }
+                    endpoint::PublishOutcome::Inconclusive => {
+                        log.log(
+                            "endpoint-publish-declined",
+                            serde_json::json!({ "reason": "inconclusive" }),
+                        );
+                        return Err("Daemon endpoint unavailable: inconclusive".to_string());
+                    }
+                }
+                let listener = bound_listeners
+                    .pop()
+                    .expect("publish_endpoint binds exactly one listener");
+                listener
+                    .set_nonblocking(true)
+                    .map_err(|error| format!("set_nonblocking: {error}"))?;
+                let ctx = Arc::new(ctx);
+                let shutdown_probe = Arc::clone(&shutdown);
+                // Poll ownership like DaemonEndpointLifecycle: two consecutive losses retire us.
+                {
+                    let socket_path = options.socket_path.clone();
+                    let owned = *endpoint_identity.lock().expect("endpoint identity");
+                    let shutdown_owner = Arc::clone(&shutdown);
+                    std::thread::spawn(move || {
+                        let mut loss_streak = 0;
+                        while !shutdown_owner.load(Ordering::SeqCst) {
+                            std::thread::sleep(Duration::from_secs(30));
+                            if endpoint::ownership_state(&socket_path, owned)
+                                == endpoint::OwnershipState::Lost
+                            {
+                                loss_streak += 1;
+                                if loss_streak >= 2 {
+                                    shutdown_owner.store(true, Ordering::SeqCst);
+                                    break;
+                                }
+                            } else {
+                                loss_streak = 0;
                             }
-                        } else {
-                            loss_streak = 0;
+                        }
+                    });
+                }
+                std::thread::spawn(move || {
+                    while !shutdown_probe.load(Ordering::SeqCst) {
+                        match listener.accept() {
+                            Ok((stream, _)) => {
+                                // Accepted sockets can inherit O_NONBLOCK from the listener (macOS).
+                                let _ = stream.set_nonblocking(false);
+                                let ctx = Arc::clone(&ctx);
+                                let _ = std::thread::Builder::new()
+                                    .spawn(move || serve_connection(ctx.as_ref(), stream));
+                            }
+                            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                                std::thread::sleep(Duration::from_millis(5));
+                            }
+                            Err(_) => break,
                         }
                     }
                 });
             }
-            std::thread::spawn(move || {
-                while !shutdown_probe.load(Ordering::SeqCst) {
-                    match listener.accept() {
-                        Ok((stream, _)) => {
-                            // Accepted sockets can inherit O_NONBLOCK from the listener (macOS).
-                            let _ = stream.set_nonblocking(false);
-                            let ctx = Arc::clone(&ctx);
-                            let _ = std::thread::Builder::new()
-                                .spawn(move || serve_connection(ctx.as_ref(), stream));
-                        }
-                        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                            std::thread::sleep(Duration::from_millis(5));
-                        }
-                        Err(_) => break,
-                    }
-                }
-            });
         }
 
         // Publish the token so clients can authenticate (owners only: mode 0600).
         {
-            use std::os::unix::fs::OpenOptionsExt;
-            let mut file = std::fs::OpenOptions::new()
-                .write(true)
-                .create(true)
-                .truncate(true)
-                .mode(0o600)
-                .open(&options.token_path)
-                .map_err(|error| {
-                    format!("write token {}: {error}", options.token_path.display())
-                })?;
+            let mut open = std::fs::OpenOptions::new();
+            open.write(true).create(true).truncate(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                open.mode(0o600);
+            }
+            let mut file = open.open(&options.token_path).map_err(|error| {
+                format!("write token {}: {error}", options.token_path.display())
+            })?;
             file.write_all(token.as_bytes())
                 .map_err(|error| format!("write token: {error}"))?;
         }
         if let Some(pid_path) = options.pid_path.as_ref() {
-            use std::os::unix::fs::OpenOptionsExt;
             let record = serde_json::json!({
                 "pid": identity.pid,
                 "startedAtMs": identity.started_at_ms,
                 "launchNonce": identity.launch_nonce,
             });
-            if let Ok(mut file) = std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .mode(0o600)
-                .open(pid_path)
+            let mut open = std::fs::OpenOptions::new();
+            open.write(true).create_new(true);
+            #[cfg(unix)]
             {
+                use std::os::unix::fs::OpenOptionsExt;
+                open.mode(0o600);
+            }
+            if let Ok(mut file) = open.open(pid_path) {
                 let _ = file.write_all(record.to_string().as_bytes());
             }
         }
@@ -322,6 +335,7 @@ impl Daemon {
             shutdown,
             kill_sessions,
             connections,
+            #[cfg(unix)]
             host,
             token,
             token_path: options.token_path,
@@ -355,6 +369,7 @@ impl Daemon {
     /// Ends the run: paired transports stop, then our own artifacts are removed if still ours.
     /// The canonical socket entry is deliberately left for the next publisher to replace.
     pub fn dispose(&self) {
+        #[cfg(unix)]
         self.host.dispose(self.kill_sessions.load(Ordering::SeqCst));
         self.connections.dispose();
         if let Some(pid_path) = self.pid_path.as_ref() {
@@ -366,6 +381,7 @@ impl Daemon {
     }
 }
 
+#[cfg(unix)]
 fn current_uid() -> Option<u32> {
     // getuid via the process status file avoids a libc dependency.
     let status = std::fs::read_to_string("/proc/self/status").ok();

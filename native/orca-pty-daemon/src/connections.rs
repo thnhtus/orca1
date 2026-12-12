@@ -10,11 +10,13 @@
 use crate::ndjson::encode;
 use crate::protocol::{hello_error, hello_ok, DaemonEndpointIdentity, HelloMessage, RpcRequest};
 use crate::session::{RouteOutcome, Router, SessionRegistry};
+#[cfg(unix)]
 use crate::session_host::{EventSink, SessionHost};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
+#[cfg(unix)]
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -28,6 +30,7 @@ pub trait Transport: Send {
     fn try_clone_handle(&self) -> std::io::Result<Box<dyn Transport>>;
 }
 
+#[cfg(unix)]
 impl Transport for UnixStream {
     fn write_all(&mut self, bytes: &[u8]) -> std::io::Result<()> {
         Write::write_all(self, bytes)
@@ -103,6 +106,7 @@ impl Connections {
         slot.replace(transport)
     }
 
+    #[cfg(unix)]
     fn stream_writer(&self, client_id: &str) -> Option<SharedTransport> {
         let clients = self.clients.lock().expect("connections");
         clients.get(client_id)?.stream.clone()
@@ -141,6 +145,7 @@ pub struct ConnectionContext {
     pub identity: DaemonEndpointIdentity,
     pub connections: Arc<Connections>,
     pub registry: Arc<SessionRegistry>,
+    #[cfg(unix)]
     pub host: Arc<SessionHost>,
     pub shutdown_requested: Arc<AtomicBool>,
     pub shutdown_kill_sessions: Arc<AtomicBool>,
@@ -237,6 +242,7 @@ pub fn serve_connection<T: Transport + Read + 'static>(ctx: &ConnectionContext, 
         let Ok(request) = serde_json::from_str::<RpcRequest>(request_line.trim()) else {
             continue;
         };
+        #[cfg(unix)]
         let stream_sink = ctx
             .connections
             .stream_writer(&hello.client_id)
@@ -246,9 +252,12 @@ pub fn serve_connection<T: Transport + Read + 'static>(ctx: &ConnectionContext, 
                 })));
                 sink
             });
+        #[cfg(unix)]
         let host_result =
             ctx.host
                 .handle_request(&request.kind, request.payload.as_ref(), stream_sink);
+        #[cfg(not(unix))]
+        let host_result: Option<Result<Value, String>> = None;
         let outcome = match host_result {
             Some(result) => match result {
                 Ok(payload) => {

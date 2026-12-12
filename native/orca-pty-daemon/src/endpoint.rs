@@ -8,13 +8,18 @@
 //! - `link` first (fails loudly on a live name), then `rename` (atomic) — never `unlink`+`link`.
 //! - Identity is `dev+ino`, never birth time.
 
+#[cfg(unix)]
 use std::fs;
+#[cfg(unix)]
 use std::io::ErrorKind;
+#[cfg(unix)]
 use std::path::{Path, PathBuf};
 
+#[cfg(unix)]
 const PUBLISH_ATTEMPTS: usize = 3;
 
 /// Connected proves a listener; missing/refused prove death; unknown proves nothing.
+#[cfg(unix)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SocketProbeOutcome {
     Connected,
@@ -23,6 +28,7 @@ pub enum SocketProbeOutcome {
     Unknown,
 }
 
+#[cfg(unix)]
 pub fn endpoint_is_proven_dead(outcome: SocketProbeOutcome) -> bool {
     matches!(
         outcome,
@@ -31,6 +37,7 @@ pub fn endpoint_is_proven_dead(outcome: SocketProbeOutcome) -> bool {
 }
 
 /// lstat keeps dangling symlinks visible: they occupy the name but cannot serve it.
+#[cfg(unix)]
 fn entry_identity(path: &Path) -> Option<(u64, u64)> {
     use std::os::unix::fs::MetadataExt;
     fs::symlink_metadata(path)
@@ -38,6 +45,7 @@ fn entry_identity(path: &Path) -> Option<(u64, u64)> {
         .map(|meta| (meta.dev(), meta.ino()))
 }
 
+#[cfg(unix)]
 fn is_socket(path: &Path) -> bool {
     use std::os::unix::fs::FileTypeExt;
     fs::symlink_metadata(path)
@@ -47,6 +55,7 @@ fn is_socket(path: &Path) -> bool {
 
 /// Port of `probeSocketConnect`, with the same outcome mapping. A connect to a Unix socket is
 /// immediate (the kernel answers), so no timeout can turn "can't tell" into "dead".
+#[cfg(unix)]
 pub fn probe_socket_connect(path: &Path) -> SocketProbeOutcome {
     use std::os::unix::net::UnixStream;
     if let Err(error) = fs::symlink_metadata(path) {
@@ -69,10 +78,12 @@ pub fn probe_socket_connect(path: &Path) -> SocketProbeOutcome {
     }
 }
 
+#[cfg(unix)]
 fn probe_safely(path: &Path) -> SocketProbeOutcome {
     std::panic::catch_unwind(|| probe_socket_connect(path)).unwrap_or(SocketProbeOutcome::Unknown)
 }
 
+#[cfg(unix)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PublishOutcome {
     /// `identity` is None on filesystems without stable inode identity.
@@ -85,6 +96,7 @@ pub enum PublishOutcome {
     Inconclusive,
 }
 
+#[cfg(unix)]
 fn random_bind_path(canonical: &Path) -> PathBuf {
     let mut suffix = [0u8; 5];
     getrandom::fill(&mut suffix).expect("OS randomness");
@@ -95,6 +107,7 @@ fn random_bind_path(canonical: &Path) -> PathBuf {
         .join(format!(".p{hex}"))
 }
 
+#[cfg(unix)]
 fn is_link_unsupported(error: &std::io::Error) -> bool {
     matches!(
         error.kind(),
@@ -102,6 +115,7 @@ fn is_link_unsupported(error: &std::io::Error) -> bool {
     ) || matches!(error.raw_os_error(), Some(38) | Some(45) | Some(95))
 }
 
+#[cfg(unix)]
 fn replace_proven_dead(
     bound: &Path,
     canonical: &Path,
@@ -143,6 +157,7 @@ fn replace_proven_dead(
     Some(confirm_published(canonical))
 }
 
+#[cfg(unix)]
 fn confirm_published(canonical: &Path) -> PublishOutcome {
     match entry_identity(canonical) {
         Some(identity) => PublishOutcome::Published {
@@ -155,6 +170,7 @@ fn confirm_published(canonical: &Path) -> PublishOutcome {
 /// Binds a private `.p<hex>` name, claims the canonical name, and replaces only a proven-dead
 /// incumbent. `bind` must create the listening socket at the private path and keep it alive
 /// (e.g. stash it in a Vec the caller owns); a dropped listener leaves a dead entry.
+#[cfg(unix)]
 pub fn publish_endpoint<F>(canonical: &Path, mut bind: F) -> Result<PublishOutcome, String>
 where
     F: FnMut(&Path) -> Result<(), String>,
@@ -191,6 +207,7 @@ where
 }
 
 /// Only positive loss evidence may retire a daemon.
+#[cfg(unix)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OwnershipState {
     Owned,
@@ -198,6 +215,7 @@ pub enum OwnershipState {
     Indeterminate,
 }
 
+#[cfg(unix)]
 pub fn ownership_state(canonical: &Path, owned: Option<(u64, u64)>) -> OwnershipState {
     let Some(owned) = owned else {
         return OwnershipState::Indeterminate;

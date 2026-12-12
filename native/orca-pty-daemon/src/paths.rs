@@ -67,6 +67,7 @@ pub fn resolve_socket_path(
 }
 
 /// Refuses untrusted directories instead of repairing their permissions.
+#[cfg(unix)]
 pub fn ensure_private_dir(dir: &Path, uid: u32) -> Result<(), String> {
     use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
     if !dir.exists() {
@@ -88,6 +89,7 @@ pub fn ensure_private_dir(dir: &Path, uid: u32) -> Result<(), String> {
 }
 
 /// Guards against a planted listener at the predictable short path receiving the hello token.
+#[cfg(unix)]
 pub fn ensure_socket_dir(socket_path: &Path, uid: Option<u32>) -> Result<(), String> {
     let Some(uid) = uid else {
         return Ok(());
