@@ -645,12 +645,48 @@ fn app_await_git_environment_startup_barrier(
     Ok(Value::Null)
 }
 
+/// A persisted structured agent-session store needs its journal loaded before the daemon's
+/// inventory is reconciled, like `prepareStructuredAgentSessionStartupRestorationOnce`.
+fn profile_has_persisted_agent_sessions(profile_dir: &Path) -> bool {
+    let current = profile_dir.join("agent-session-domain.db");
+    let legacy = profile_dir.join("agent-session-journal.db");
+    let database = if current.exists() { current } else { legacy };
+    if !database.exists() {
+        return false;
+    }
+    let Ok(conn) = rusqlite::Connection::open_with_flags(
+        &database,
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+    ) else {
+        // A database that cannot be read cannot say it is empty.
+        return true;
+    };
+    let _ = conn.busy_timeout(std::time::Duration::from_millis(2_000));
+    // A file that is not a database opens lazily; only a real schema read proves otherwise.
+    if conn.prepare("SELECT name FROM sqlite_master LIMIT 1").is_err() {
+        // A database that cannot be read cannot say it is empty.
+        return true;
+    }
+    for table in ["agent_session_records", "agent_session_tabs"] {
+        if let Ok(mut stmt) = conn.prepare(&format!("SELECT 1 FROM {table} LIMIT 1")) {
+            if stmt.exists([]).unwrap_or(false) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 fn app_prepare_terminal_startup_restoration(
-    _ctx: &Ctx<'_>,
+    ctx: &Ctx<'_>,
     _params: Option<Value>,
 ) -> Result<Value, String> {
     TERMINAL_STARTUP_PREPARED.store(true, Ordering::SeqCst);
-    Ok(Value::Null)
+    // The profile's journal is on disk before the app starts; the renderer's chat restore
+    // reads it after this returns.
+    let profile_dir = storage::profile_storage_dir(ctx.app)?;
+    let structured = profile_has_persisted_agent_sessions(&profile_dir);
+    Ok(json!({ "structuredAgentSessionsPersisted": structured }))
 }
 
 fn value_has_entries(value: &Value) -> bool {
@@ -1253,5 +1289,56 @@ mod tests {
         assert_eq!(doc["name"], "hello");
 
         let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+#[cfg(test)]
+mod terminal_startup_restoration_tests {
+    use super::*;
+
+    fn scratch_profile() -> PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0);
+        let dir = std::env::temp_dir().join(format!(
+            "orca-startup-restore-{}-{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn no_journal_means_nothing_to_restore() {
+        let dir = scratch_profile();
+        assert!(!profile_has_persisted_agent_sessions(&dir));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn journal_with_agent_rows_needs_restoration_but_an_empty_one_does_not() {
+        let dir = scratch_profile();
+        let db = dir.join("agent-session-journal.db");
+        let conn = rusqlite::Connection::open(&db).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE agent_session_records (id TEXT PRIMARY KEY);
+             CREATE TABLE agent_session_tabs (id TEXT PRIMARY KEY);",
+        )
+        .unwrap();
+        assert!(!profile_has_persisted_agent_sessions(&dir));
+        conn.execute("INSERT INTO agent_session_records (id) VALUES ('s1')", [])
+            .unwrap();
+        drop(conn);
+        assert!(profile_has_persisted_agent_sessions(&dir));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn unreadable_journal_counts_as_persisted() {
+        let dir = scratch_profile();
+        std::fs::write(dir.join("agent-session-journal.db"), b"not a database").unwrap();
+        assert!(profile_has_persisted_agent_sessions(&dir));
+        let _ = std::fs::remove_dir_all(dir);
     }
 }
