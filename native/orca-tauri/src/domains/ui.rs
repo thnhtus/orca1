@@ -40,7 +40,7 @@ struct PendingUiQueue {
     recent_shares: Vec<(ShareKind, String, std::time::Instant)>,
     bot_link: Option<Value>,
     plugin_install_link: Option<String>,
-    markdown_file_opens: Vec<Value>,
+    markdown_file_opens: Vec<String>,
 }
 
 #[derive(Default)]
@@ -101,6 +101,38 @@ pub fn enqueue_recent_share(
 #[cfg(test)]
 pub fn take_pending_skill_share() -> Option<String> {
     pending_queue().lock().ok()?.skill_share.take()
+}
+
+pub fn enqueue_markdown_file_opens(paths: Vec<String>) {
+    let Ok(mut queue) = pending_queue().lock() else {
+        return;
+    };
+    for path in paths {
+        if queue.markdown_file_opens.len() >= 32 {
+            break;
+        }
+        if !queue.markdown_file_opens.contains(&path) {
+            queue.markdown_file_opens.push(path);
+        }
+    }
+}
+
+pub fn take_markdown_file_opens() -> Vec<String> {
+    pending_queue()
+        .lock()
+        .map(|mut queue| std::mem::take(&mut queue.markdown_file_opens))
+        .unwrap_or_default()
+}
+
+/// Puts an undelivered batch back at the front, newest pull first, capped like Electron.
+pub fn restore_markdown_file_opens(paths: Vec<String>) {
+    let Ok(mut queue) = pending_queue().lock() else {
+        return;
+    };
+    let mut merged = paths;
+    merged.append(&mut queue.markdown_file_opens);
+    merged.truncate(32);
+    queue.markdown_file_opens = merged;
 }
 
 pub fn enqueue_bot_link(link: Value) {
@@ -773,13 +805,11 @@ fn ui_consume_pending_plugin_install_link(
 }
 
 fn ui_consume_pending_markdown_file_opens(
-    _ctx: &Ctx<'_>,
+    ctx: &Ctx<'_>,
     _params: Option<Value>,
 ) -> Result<Value, String> {
-    let mut queue = pending_queue()
-        .lock()
-        .map_err(|_| "pending queue lock poisoned".to_string())?;
-    Ok(Value::Array(std::mem::take(&mut queue.markdown_file_opens)))
+    let user_data = storage::user_data_dir(ctx.app)?;
+    Ok(crate::deep_links::take_opened_documents(&user_data))
 }
 
 fn ui_browser_tab_requests_ready(_ctx: &Ctx<'_>, _params: Option<Value>) -> Result<Value, String> {

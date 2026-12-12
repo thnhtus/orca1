@@ -2,9 +2,10 @@
 //! queues that `domains::ui` serves to the renderer, following `src/main/startup/deep-link-state.ts`.
 //!
 //! Only one process owns the instance lock, so a second launch forwards its argv to the running
-//! host over a loopback socket (`ORCA_TAURI_INSTANCE_ADDR`) and exits instead of opening a window.
+//! host over a loopback socket instead of opening a window.
 
 use crate::domains::ui;
+use crate::storage;
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -14,6 +15,8 @@ use std::time::Duration;
 const MAX_FORWARD_BYTES: u64 = 64 * 1024;
 const RESEND_WINDOW: Duration = Duration::from_secs(3);
 const BURST_LIMIT: usize = 5;
+const MAX_PENDING_OS_OPENED_DOCUMENTS: usize = 32;
+const FLOATING_WORKSPACE_DIRNAME: &str = "floating-workspace";
 
 fn instance_addr_path(user_data: &Path) -> PathBuf {
     user_data.join("orca-tauri.instance")
@@ -240,6 +243,140 @@ pub fn deliver(argv: &[String]) {
             ui::enqueue_bot_link(link);
         }
     }
+    enqueue_opened_documents(argv);
+}
+
+/// `isOsOpenedDocumentName`: markdown, csv and tsv are the documents Open With may carry.
+fn is_opened_document_name(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    [".md", ".mdx", ".markdown", ".csv", ".tsv"]
+        .iter()
+        .any(|extension| lower.ends_with(extension))
+}
+
+/// `localPathFromArgument`: absolute paths and `file://` URLs; Windows both keeps UNC paths and
+/// treats a single leading slash as rooted.
+fn local_path_from_argument(argument: &str, windows: bool) -> Option<String> {
+    if let Some(rest) = argument.strip_prefix("file://") {
+        return file_url_to_path(rest, windows);
+    }
+    let absolute = if windows {
+        argument.starts_with('/') || argument.starts_with("\\") || has_windows_drive(argument)
+    } else {
+        argument.starts_with('/')
+    };
+    absolute.then(|| argument.to_string())
+}
+
+fn has_windows_drive(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && (bytes[2] == b'\\' || bytes[2] == b'/')
+}
+
+/// `fileURLToPath` for the local forms Open With hands over; remote hosts are refused.
+fn file_url_to_path(rest: &str, windows: bool) -> Option<String> {
+    let (authority, path) = match rest.split_once('/') {
+        Some((authority, path)) => (authority, format!("/{path}")),
+        None => (rest, String::new()),
+    };
+    // A non-localhost authority is the UNC host on Windows and a remote host POSIX paths cannot name.
+    if !authority.is_empty() && !authority.eq_ignore_ascii_case("localhost") {
+        return windows.then(|| {
+            let decoded = percent_decode(path.trim_end_matches('/'));
+            format!("\\\\{authority}{decoded}").replace('/', "\\")
+        });
+    }
+    let decoded = percent_decode(path.trim_end_matches('/'));
+    if windows {
+        // `fileURLToPath({ windows: true })` only rewrites the leading `//` of a UNC path.
+        let unc = decoded.strip_prefix("//").map(|rest| format!("\\\\{rest}"));
+        let drive = decoded.strip_prefix('/').map(str::to_string);
+        return unc.or(drive);
+    }
+    decoded.starts_with('/').then_some(decoded)
+}
+
+/// Supported absolute documents, deduped (case-insensitively on Windows), capped like Electron.
+fn document_paths_from_arguments(argv: &[String], windows: bool) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    let mut paths = Vec::new();
+    for raw in argv {
+        if raw.is_empty() || raw.starts_with('-') {
+            continue;
+        }
+        let Some(argument) = local_path_from_argument(raw, windows) else {
+            continue;
+        };
+        if !is_opened_document_name(&argument) {
+            continue;
+        }
+        let key = if windows {
+            argument.to_ascii_lowercase()
+        } else {
+            argument.clone()
+        };
+        if seen.insert(key) {
+            paths.push(argument);
+        }
+    }
+    paths.truncate(MAX_PENDING_OS_OPENED_DOCUMENTS);
+    paths
+}
+
+fn enqueue_opened_documents(argv: &[String]) {
+    let paths = document_paths_from_arguments(argv, cfg!(windows));
+    if paths.is_empty() {
+        return;
+    }
+    ui::enqueue_markdown_file_opens(paths);
+}
+
+/// `resolveOsOpenedDocuments` after the renderer pulls: only real files, described against the
+/// floating workspace root so OS-opened files keep explicit user-file access.
+fn resolve_opened_documents(user_data: &Path, file_paths: Vec<String>) -> Vec<Value> {
+    let floating_root = user_data.join(FLOATING_WORKSPACE_DIRNAME);
+    let _ = std::fs::create_dir_all(&floating_root);
+    storage::authorize_runtime_fs_root(floating_root.clone());
+    let mut documents = Vec::new();
+    for file_path in file_paths {
+        let path = Path::new(&file_path);
+        if !path.is_file() {
+            continue;
+        }
+        let basename = path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let (name, _) = match basename.rsplit_once('.') {
+            Some((stem, _)) if !stem.is_empty() => (stem.to_string(), ()),
+            _ => (basename.clone(), ()),
+        };
+        let relative = path
+            .strip_prefix(&floating_root)
+            .map(|relative| relative.to_string_lossy().into_owned())
+            .unwrap_or_else(|_| basename.clone());
+        documents.push(json!({
+            "filePath": file_path,
+            "relativePath": relative,
+            "basename": basename,
+            "name": name,
+        }));
+    }
+    documents
+}
+
+/// Serves `ui.consumePendingMarkdownFileOpens`; resolution failures put the batch back so a
+/// later renderer mount can retry, like Electron's `restore`.
+pub fn take_opened_documents(user_data: &Path) -> Value {
+    let pending = ui::take_markdown_file_opens();
+    let resolved = resolve_opened_documents(user_data, pending.clone());
+    if resolved.is_empty() && !pending.is_empty() {
+        ui::restore_markdown_file_opens(pending);
+    }
+    Value::Array(resolved)
 }
 
 #[cfg(test)]
@@ -296,6 +433,32 @@ mod tests {
         );
         assert!(parse_bot_link("orca://bot/bad%2Fid").is_none());
         assert!(parse_bot_link("https://example.com/bot/x").is_none());
+    }
+
+    #[test]
+    fn accepts_only_supported_absolute_documents() {
+        let arguments = argv(&[
+            "/tmp/notes.md",
+            "relative.md",
+            "--flag.md",
+            "/tmp/table.csv",
+            "/tmp/notes.md",
+            "/tmp/image.png",
+            "file:///tmp/other%20doc.markdown",
+            "file://remote-host/tmp/x.md",
+        ]);
+        let paths = document_paths_from_arguments(&arguments, false);
+        assert_eq!(
+            paths,
+            vec!["/tmp/notes.md", "/tmp/table.csv", "/tmp/other doc.markdown"]
+        );
+        let windows =
+            document_paths_from_arguments(&argv(&["C:\\Docs\\A.MD", "c:\\docs\\a.md"]), true);
+        assert_eq!(windows, vec!["C:\\Docs\\A.MD"]);
+        assert_eq!(
+            file_url_to_path("server/share/a.md", true).as_deref(),
+            Some("\\\\server\\share\\a.md")
+        );
     }
 
     #[test]
