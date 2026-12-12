@@ -155,7 +155,7 @@ fn daemon_serves_the_electron_wire_protocol_and_shuts_down_cleanly() {
     );
 
     // The stream role pairs with the control client id.
-    let _stream = Client::connect(&scratch.socket(), &token, "stream", "e2e-client");
+    let mut stream_client = Client::connect(&scratch.socket(), &token, "stream", "e2e-client");
     let mut control = Client::connect(&scratch.socket(), &token, "control", "e2e-client");
 
     let pong = control.request("r1", "ping", None);
@@ -174,12 +174,45 @@ fn daemon_serves_the_electron_wire_protocol_and_shuts_down_cleanly() {
         .unwrap()
         .contains("Unknown session"));
 
-    let unknown = control.request("r4", "createOrAttach", None);
+    let unknown = control.request("r4", "relaySpawn", None);
     assert_eq!(unknown["ok"], false);
     assert!(unknown["error"]
         .as_str()
         .unwrap()
         .starts_with("Unknown request type"));
+
+    // A real PTY: spawn a shell, write a command, receive its output on the stream socket.
+    let created = control.request(
+        "r4b",
+        "createOrAttach",
+        Some(json!({ "sessionId": "pty-e2e", "cols": 80, "rows": 24, "cwd": scratch.dir })),
+    );
+    assert_eq!(created["ok"], true, "createOrAttach failed: {created}");
+    assert_eq!(created["payload"]["isNew"], true);
+    assert!(created["payload"]["pid"].as_u64().unwrap() > 0);
+    let listed = control.request("r4c", "listSessions", None);
+    assert_eq!(listed["payload"]["sessions"][0]["sessionId"], "pty-e2e");
+    let size = control.request("r4d", "getSize", Some(json!({ "sessionId": "pty-e2e" })));
+    assert_eq!(size["payload"]["cols"], 80);
+    let written = control.request(
+        "r4e",
+        "write",
+        Some(json!({ "sessionId": "pty-e2e", "data": "echo orca-pty-ok\r" })),
+    );
+    assert_eq!(written["ok"], true, "write failed: {written}");
+
+    // The stream socket carries the PTY output.
+    let mut output = String::new();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !output.contains("orca-pty-ok") && Instant::now() < deadline {
+        let event = stream_client.read();
+        if event["event"] == "data" {
+            output.push_str(event["payload"]["data"].as_str().unwrap_or_default());
+        }
+    }
+    assert!(output.contains("orca-pty-ok"), "pty output: {output:?}");
+    let killed = control.request("r4f", "kill", Some(json!({ "sessionId": "pty-e2e" })));
+    assert_eq!(killed["ok"], true);
 
     // A notify id gets no reply: the next reply belongs to the following request.
     control.write(&json!({ "id": "notify_1", "type": "ping", "payload": null }));

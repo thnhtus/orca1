@@ -12,7 +12,9 @@ mod endpoint;
 mod ndjson;
 mod paths;
 mod protocol;
+mod pty;
 mod session;
+mod session_host;
 
 use connections::{serve_connection, ConnectionContext, Connections};
 use protocol::DaemonEndpointIdentity;
@@ -115,6 +117,7 @@ pub struct Daemon {
     shutdown: Arc<AtomicBool>,
     kill_sessions: Arc<AtomicBool>,
     connections: Arc<Connections>,
+    host: Arc<session_host::SessionHost>,
     token: String,
     token_path: PathBuf,
     pid_path: Option<PathBuf>,
@@ -148,12 +151,14 @@ impl Daemon {
         let connections = Arc::new(Connections::default());
         let endpoint_identity: Arc<std::sync::Mutex<Option<(u64, u64)>>> = Arc::default();
         let registry = Arc::new(SessionRegistry::default());
+        let host = Arc::new(session_host::SessionHost::new(Arc::clone(&registry)));
         let ctx = ConnectionContext {
             token: token.clone(),
             protocol_version: options.protocol_version,
             identity: identity.clone(),
             connections: Arc::clone(&connections),
             registry,
+            host: Arc::clone(&host),
             shutdown_requested: Arc::clone(&shutdown),
             shutdown_kill_sessions: Arc::clone(&kill_sessions),
         };
@@ -317,6 +322,7 @@ impl Daemon {
             shutdown,
             kill_sessions,
             connections,
+            host,
             token,
             token_path: options.token_path,
             pid_path: options.pid_path,
@@ -349,6 +355,7 @@ impl Daemon {
     /// Ends the run: paired transports stop, then our own artifacts are removed if still ours.
     /// The canonical socket entry is deliberately left for the next publisher to replace.
     pub fn dispose(&self) {
+        self.host.dispose(self.kill_sessions.load(Ordering::SeqCst));
         self.connections.dispose();
         if let Some(pid_path) = self.pid_path.as_ref() {
             if let Some(nonce) = self.launch_nonce.as_ref() {

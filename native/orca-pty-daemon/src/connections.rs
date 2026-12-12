@@ -10,6 +10,7 @@
 use crate::ndjson::encode;
 use crate::protocol::{hello_error, hello_ok, DaemonEndpointIdentity, HelloMessage, RpcRequest};
 use crate::session::{RouteOutcome, Router, SessionRegistry};
+use crate::session_host::{EventSink, SessionHost};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -102,6 +103,11 @@ impl Connections {
         slot.replace(transport)
     }
 
+    fn stream_writer(&self, client_id: &str) -> Option<SharedTransport> {
+        let clients = self.clients.lock().expect("connections");
+        clients.get(client_id)?.stream.clone()
+    }
+
     fn remove_control(&self, client_id: &str) {
         let mut clients = self.clients.lock().expect("connections");
         if let Some(client) = clients.get_mut(client_id) {
@@ -135,6 +141,7 @@ pub struct ConnectionContext {
     pub identity: DaemonEndpointIdentity,
     pub connections: Arc<Connections>,
     pub registry: Arc<SessionRegistry>,
+    pub host: Arc<SessionHost>,
     pub shutdown_requested: Arc<AtomicBool>,
     pub shutdown_kill_sessions: Arc<AtomicBool>,
 }
@@ -230,10 +237,34 @@ pub fn serve_connection<T: Transport + Read + 'static>(ctx: &ConnectionContext, 
         let Ok(request) = serde_json::from_str::<RpcRequest>(request_line.trim()) else {
             continue;
         };
-        let router = Router {
-            registry: &ctx.registry,
+        let stream_sink = ctx
+            .connections
+            .stream_writer(&hello.client_id)
+            .map(|stream| {
+                let sink: EventSink = Arc::new(Mutex::new(Box::new(move |event: &Value| {
+                    write_to(&stream, event);
+                })));
+                sink
+            });
+        let host_result =
+            ctx.host
+                .handle_request(&request.kind, request.payload.as_ref(), stream_sink);
+        let outcome = match host_result {
+            Some(result) => match result {
+                Ok(payload) => {
+                    RouteOutcome::Reply(crate::protocol::ok_response(&request.id, payload))
+                }
+                Err(error) => {
+                    RouteOutcome::Reply(crate::protocol::error_response(&request.id, &error))
+                }
+            },
+            None => {
+                let router = Router {
+                    registry: &ctx.registry,
+                };
+                router.route(&request.id, &request.kind, request.payload.as_ref())
+            }
         };
-        let outcome = router.route(&request.id, &request.kind, request.payload.as_ref());
         match outcome {
             RouteOutcome::Silent => {}
             RouteOutcome::Reply(reply) => write_to(&writer, &reply),
