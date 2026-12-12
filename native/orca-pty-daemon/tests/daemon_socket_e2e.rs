@@ -258,8 +258,46 @@ fn daemon_serves_the_electron_wire_protocol_and_shuts_down_cleanly() {
         }
     }
     assert!(output.contains("orca-pty-ok"), "pty output: {output:?}");
+    // Pause stops the reader draining; resume delivers what the PTY buffered meanwhile.
+    let paused = control.request("r4g", "pausePty", Some(json!({ "sessionId": "pty-e2e" })));
+    assert_eq!(paused["ok"], true);
+    control.request(
+        "r4h",
+        "write",
+        Some(json!({ "sessionId": "pty-e2e", "data": "echo buffered-while-paused\r" })),
+    );
+    let resumed = control.request("r4i", "resumePty", Some(json!({ "sessionId": "pty-e2e" })));
+    assert_eq!(resumed["ok"], true);
+    let mut resumed_output = String::new();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !resumed_output.contains("buffered-while-paused") && Instant::now() < deadline {
+        if let Some(event) = stream_client.try_read() {
+            if event["event"] == "data" {
+                resumed_output
+                    .push_str(event["payload"]["data"].as_str().unwrap_or_default());
+            }
+        }
+    }
+    assert!(
+        resumed_output.contains("buffered-while-paused"),
+        "output after resume: {resumed_output:?}"
+    );
+
+    // Kill ends the shell; the exit event carries the observed signal cause, never a guess.
     let killed = control.request("r4f", "kill", Some(json!({ "sessionId": "pty-e2e" })));
     assert_eq!(killed["ok"], true);
+    let mut exit_event = None;
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while exit_event.is_none() && Instant::now() < deadline {
+        if let Some(event) = stream_client.try_read() {
+            if event["event"] == "exit" {
+                exit_event = Some(event);
+            }
+        }
+    }
+    let exit_event = exit_event.expect("exit event after kill");
+    assert_eq!(exit_event["sessionId"], "pty-e2e");
+    assert_eq!(exit_event["payload"]["cause"]["kind"], "signaled");
 
     // A notify id gets no reply: the next reply belongs to the following request.
     control.write(&json!({ "id": "notify_1", "type": "ping", "payload": null }));

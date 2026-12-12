@@ -43,6 +43,9 @@ struct HostedSession {
     pid: libc::pid_t,
     sink: Arc<Mutex<Option<EventSink>>>,
     scrollback: Arc<Mutex<Scrollback>>,
+    /// Set by `pausePty`: the reader stops draining the PTY so the kernel buffer applies
+    /// backpressure to the program until `resumePty`.
+    paused: Arc<std::sync::atomic::AtomicBool>,
     cols: u32,
     rows: u32,
 }
@@ -94,6 +97,8 @@ impl SessionHost {
             "kill" => self.kill(payload),
             "signal" => self.signal(payload),
             "getSnapshot" => self.get_snapshot(payload),
+            "pausePty" => self.set_paused(payload, true),
+            "resumePty" => self.set_paused(payload, false),
             _ => return None,
         };
         Some(result)
@@ -170,6 +175,7 @@ impl SessionHost {
 
         let sink = Arc::new(Mutex::new(stream_sink));
         let scrollback = Arc::new(Mutex::new(Scrollback::default()));
+        let paused = Arc::new(std::sync::atomic::AtomicBool::new(false));
         // A second fd for the reader thread; the session keeps the master for writes.
         let read_master = spawned
             .master
@@ -185,6 +191,7 @@ impl SessionHost {
                     pid: spawned.pid,
                     sink: Arc::clone(&sink),
                     scrollback: Arc::clone(&scrollback),
+                    paused: Arc::clone(&paused),
                     cols,
                     rows,
                 },
@@ -205,6 +212,8 @@ impl SessionHost {
             read_master,
             sink,
             scrollback,
+            paused,
+            spawned.pid,
             self.registry.clone(),
         );
         Ok(json!({
@@ -281,6 +290,18 @@ impl SessionHost {
         Ok(Value::Object(Default::default()))
     }
 
+    fn set_paused(&self, payload: Option<&Value>, paused: bool) -> Result<Value, String> {
+        let session_id = require_session_id(payload)?;
+        let sessions = self.sessions.lock().map_err(|_| "session host lock")?;
+        let session = sessions
+            .get(&session_id)
+            .ok_or_else(|| format!("Unknown session: {session_id}"))?;
+        session
+            .paused
+            .store(paused, std::sync::atomic::Ordering::SeqCst);
+        Ok(Value::Object(Default::default()))
+    }
+
     fn get_snapshot(&self, payload: Option<&Value>) -> Result<Value, String> {
         let session_id = require_session_id(payload)?;
         let sessions = self.sessions.lock().map_err(|_| "session host lock")?;
@@ -342,6 +363,8 @@ fn spawn_reader(
     master: std::fs::File,
     sink: Arc<Mutex<Option<EventSink>>>,
     scrollback: Arc<Mutex<Scrollback>>,
+    paused: Arc<std::sync::atomic::AtomicBool>,
+    pid: libc::pid_t,
     registry: Arc<SessionRegistry>,
 ) {
     std::thread::spawn(move || {
@@ -349,6 +372,10 @@ fn spawn_reader(
         let mut buffer = [0u8; 8192];
         let seq = AtomicU64::new(0);
         loop {
+            // Paused: stop draining so the PTY buffer pushes back on the program.
+            while paused.load(Ordering::SeqCst) {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
             match master.read(&mut buffer) {
                 Ok(0) => break,
                 Ok(read) => {
@@ -371,14 +398,33 @@ fn spawn_reader(
                 Err(_) => break,
             }
         }
-        let code = 0;
+        // Only observed evidence is reported: the wait status is the child's own.
+        let mut status = 0;
+        // SAFETY: waitpid on our own child; a signal death reports its number instead.
+        let _ = unsafe { libc::waitpid(pid, &mut status, 0) };
+        let (code, cause) = if libc::WIFEXITED(status) {
+            (
+                libc::WEXITSTATUS(status),
+                json!({ "kind": "exited", "exitCode": libc::WEXITSTATUS(status) }),
+            )
+        } else if libc::WIFSIGNALED(status) {
+            (
+                -1,
+                json!({ "kind": "signaled", "signal": libc::WTERMSIG(status) }),
+            )
+        } else {
+            (
+                -1,
+                json!({ "kind": "unknown", "reason": "cause_unreported" }),
+            )
+        };
         emit(
             &sink,
             &json!({
                 "type": "event",
                 "event": "exit",
                 "sessionId": session_id,
-                "payload": { "code": code },
+                "payload": { "code": code, "cause": cause },
             }),
         );
         registry.remove(&session_id);
