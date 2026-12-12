@@ -2412,6 +2412,7 @@ version = "0.1.0"
 dependencies = [
  "aes-gcm",
  "getrandom 0.4.3",
+ "regex",
  "rusqlite",
  "serde",
  "serde_json",
