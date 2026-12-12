@@ -1,5 +1,6 @@
 mod cancellation;
 mod daemon_client;
+mod deep_links;
 mod domains;
 mod floating_workspace;
 mod host_error;
@@ -477,14 +478,30 @@ fn install_app_menu(app: &tauri::AppHandle) {
 fn main() {
     install_panic_hook();
     let smoke = smoke_mode();
+    let user_data = storage::fallback_logs_dir()
+        .and_then(|logs| logs.parent().map(std::path::Path::to_path_buf));
+    let argv: Vec<String> = std::env::args().skip(1).collect();
     let _instance_guard = match host_log::SingleInstanceGuard::acquire_for_app() {
         Ok(guard) => guard,
         Err(err) => {
             host_log::log_event("warn", "single_instance_blocked", &err);
             eprintln!("ORCA_TAURI_SINGLE_INSTANCE {err}");
+            // A second launch hands its orca:// link, plugin link or Open With paths to the
+            // running host, which owns the windows, instead of dropping them.
+            if let Some(dir) = user_data.as_deref() {
+                if !argv.is_empty() {
+                    deep_links::forward_to_running_instance(dir, &argv);
+                }
+            }
             return;
         }
     };
+    if let Some(dir) = user_data.as_deref() {
+        if let Ok(addr) = deep_links::spawn_instance_listener(deep_links::deliver) {
+            let _ = deep_links::publish_instance_addr(dir, &addr);
+        }
+        deep_links::deliver(&argv);
+    }
     host_log::log_event("info", "startup", &format!("smoke={smoke:?}"));
     let app = tauri::Builder::default()
         .register_uri_scheme_protocol("orca-plugin", domains::plugins::handle_plugin_protocol)
@@ -551,6 +568,11 @@ fn main() {
             let kill_sessions =
                 std::env::var("ORCA_TAURI_DEV_PARENT_SHUTDOWN").is_ok_and(|v| v == "1");
             domains::pty::shutdown_host_connections(kill_sessions);
+            if let Some(dir) = storage::fallback_logs_dir()
+                .and_then(|logs| logs.parent().map(std::path::Path::to_path_buf))
+            {
+                deep_links::clear_instance_addr(&dir);
+            }
             host_log::log_event("info", "lifecycle", "exit_cleanup_done");
         }
         _ => {}

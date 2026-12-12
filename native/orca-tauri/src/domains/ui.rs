@@ -26,11 +26,18 @@ struct UiFocusState {
     traffic_light_zoom_factor: f64,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ShareKind {
+    Skill,
+}
+
 #[derive(Default)]
 struct PendingUiQueue {
     open_settings: bool,
     quit_and_stop_all_sessions: bool,
     skill_share: Option<String>,
+    // Same 3s repeat window / burst cap as `PendingDeepLinkState` in the Electron main process.
+    recent_shares: Vec<(ShareKind, String, std::time::Instant)>,
     bot_link: Option<Value>,
     plugin_install_link: Option<String>,
     markdown_file_opens: Vec<Value>,
@@ -61,6 +68,50 @@ fn reply_store() -> &'static Mutex<ReplyStore> {
 pub fn enqueue_pending_open_settings() {
     if let Ok(mut queue) = pending_queue().lock() {
         queue.open_settings = true;
+    }
+}
+
+pub fn enqueue_recent_share(
+    kind: ShareKind,
+    share_id: String,
+    repeat_window: std::time::Duration,
+    burst_limit: usize,
+) {
+    let Ok(mut queue) = pending_queue().lock() else {
+        return;
+    };
+    let now = std::time::Instant::now();
+    queue
+        .recent_shares
+        .retain(|(_, _, at)| now.duration_since(*at) < repeat_window);
+    if queue
+        .recent_shares
+        .iter()
+        .any(|(seen_kind, seen_id, _)| *seen_kind == kind && *seen_id == share_id)
+        || queue.recent_shares.len() >= burst_limit
+    {
+        return;
+    }
+    queue.recent_shares.push((kind, share_id.clone(), now));
+    if kind == ShareKind::Skill {
+        queue.skill_share = Some(share_id);
+    }
+}
+
+#[cfg(test)]
+pub fn take_pending_skill_share() -> Option<String> {
+    pending_queue().lock().ok()?.skill_share.take()
+}
+
+pub fn enqueue_bot_link(link: Value) {
+    if let Ok(mut queue) = pending_queue().lock() {
+        queue.bot_link = Some(link);
+    }
+}
+
+pub fn enqueue_plugin_install_link(link: String) {
+    if let Ok(mut queue) = pending_queue().lock() {
+        queue.plugin_install_link = Some(link);
     }
 }
 
