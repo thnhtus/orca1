@@ -1,4 +1,5 @@
 use super::api::{Ctx, Routes};
+use crate::updater_feed;
 use tauri::Manager;
 use super::profile_catalog as catalog;
 use crate::storage;
@@ -52,7 +53,23 @@ fn updater_check(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> 
     }
     emit_status(ctx, &checking);
 
-    let done = json!({ "state": "not-available", "userInitiated": user_initiated });
+    // No HTTP client is linked into the host: the opt-in feed override (tests, mirrors) is read
+    // as one manifest file, else a packaged build without a feed answers "cannot check" instead
+    // of claiming it is up to date.
+    let manifest = std::env::var_os("ORCA_TAURI_UPDATE_MANIFEST")
+        .and_then(|path| std::fs::read_to_string(path).ok());
+    let done = match manifest {
+        Some(manifest) => updater_feed::check_status(
+            env!("CARGO_PKG_VERSION"),
+            Some(&manifest),
+            user_initiated,
+        ),
+        None => json!({
+            "state": "error",
+            "message": "Updates are not configured in this Tauri build.",
+            "failurePhase": "check",
+        }),
+    };
     if let Ok(mut guard) = current_status().lock() {
         *guard = done.clone();
     }

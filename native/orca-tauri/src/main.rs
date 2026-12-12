@@ -15,6 +15,7 @@ mod power_monitor;
 mod rate_limit_providers;
 mod storage;
 mod system_tray;
+mod updater_feed;
 
 use serde::{Deserialize, Serialize};
 use std::io::Write;

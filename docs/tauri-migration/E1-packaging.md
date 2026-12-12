@@ -20,11 +20,12 @@ Mục tiêu: xây dựng pipeline đóng gói, ký số và tự động cập n
 - [ ] **Windows:** tích hợp quy trình ký Authenticode (tương đương `windows-signing-rehearsal.yml`) cho cả binary chính lẫn installer/updater.
 - [ ] **Linux:** tạo checksum SHA256 + chữ ký GPG/minisign cho artifact phát hành.
 
-### E1.3 — Auto-updater (`tauri-plugin-updater` + `updater` 13 members) (TODO)
+### E1.3 — Auto-updater (`tauri-plugin-updater` + `updater` 13 members) (ĐANG LÀM)
 
 - [ ] Cấu hình `tauri-plugin-updater` với cặp khóa ký manifest (public key nhúng trong `tauri.conf.json`, private key lưu trên CI secrets).
 - [ ] Thiết kế kênh phát hành (stable / daily / hourly / dev) và định dạng `latest.json` trên R2 mirror (cập nhật `release-mirror-r2.yml` và `homebrew-bump.yml`).
 - [x] Nối toàn bộ 13 members của namespace `updater` (`domains/updater.rs` + `namespaces/updater.ts`: `getVersion`, `getStatus`, `check`, `download`, `quitAndInstall`, `dismiss*`/`snooze*`, Linux install recovery, `listBuilds`, `onStatus`, `onClearDismissal`).
+- [x] Policy check trên feed electron-updater (`native/orca-tauri/src/updater_feed.rs`): so version manifest `latest[-mac|-linux].yml`, chọn repo theo kênh (stable/rc/hourly/daily/adhoc), URL manifest theo tag; `check` báo `available`/`not-available`/`error` thật thay vì luôn `not-available` (manifest lấy từ `ORCA_TAURI_UPDATE_MANIFEST` khi chưa có HTTP client).
 - [ ] Nối engine tải/ký thực tế qua `tauri-plugin-updater` và xử lý rollback nếu bản mới crash lúc boot.
 
 ### E1.4 — Ma trận kiểm thử cài đặt & cập nhật (TODO)
