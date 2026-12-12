@@ -4,11 +4,11 @@
 //! Ported from the shape of `daemon-session-streams.ts` + `terminal-host.ts`, without a full
 //! terminal emulator yet: the snapshot is the raw scrollback tail, not a screen model.
 
-use crate::pty::{self, PtySpec};
+use crate::pty;
+use crate::pty_common::PtySpec;
 use crate::session::{SessionRecord, SessionRegistry};
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::io::{Read, Write};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
@@ -39,8 +39,8 @@ impl Scrollback {
 }
 
 struct HostedSession {
-    master: std::fs::File,
-    pid: libc::pid_t,
+    writer: Box<dyn crate::pty_common::PtyWriter>,
+    pid: u32,
     sink: Arc<Mutex<Option<EventSink>>>,
     scrollback: Arc<Mutex<Scrollback>>,
     /// Set by `pausePty`: the reader stops draining the PTY so the kernel buffer applies
@@ -126,7 +126,7 @@ impl SessionHost {
                     *slot = Some(sink);
                 }
             }
-            let _ = pty::set_window_size(&existing.master, cols, rows);
+            let _ = existing.writer.resize(cols, rows);
             existing.cols = cols;
             existing.rows = rows;
             let retained = existing
@@ -163,31 +163,26 @@ impl SessionHost {
                 .map(str::to_string),
         };
         let mut spawned = pty::spawn(&spec, &environment)?;
-        pty::set_window_size(&spawned.master, cols, rows)?;
+        spawned.writer.resize(cols, rows)?;
         if let Some(command) = spec.command.as_deref() {
-            let submission = pty::build_startup_command_submission(
+            let submission = crate::pty_common::build_startup_command_submission(
                 command,
-                pty::is_bracketed_paste_safe_shell(&spawned.shell),
+                crate::pty_common::is_bracketed_paste_safe_shell(&spawned.shell),
             );
-            let _ = spawned.master.write_all(submission.as_bytes());
-            let _ = spawned.master.flush();
+            let _ = spawned.writer.write_all(submission.as_bytes());
+            let _ = spawned.writer.flush();
         }
 
         let sink = Arc::new(Mutex::new(stream_sink));
         let scrollback = Arc::new(Mutex::new(Scrollback::default()));
         let paused = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        // A second fd for the reader thread; the session keeps the master for writes.
-        let read_master = spawned
-            .master
-            .try_clone()
-            .map_err(|error| format!("clone pty master: {error}"))?;
         self.sessions
             .lock()
             .map_err(|_| "session host lock")?
             .insert(
                 session_id.clone(),
                 HostedSession {
-                    master: spawned.master,
+                    writer: spawned.writer,
                     pid: spawned.pid,
                     sink: Arc::clone(&sink),
                     scrollback: Arc::clone(&scrollback),
@@ -201,14 +196,14 @@ impl SessionHost {
             state: "running".into(),
             shell_state: "ready".into(),
             is_alive: true,
-            pid: Some(spawned.pid as u32),
+            pid: Some(spawned.pid),
             cwd: spec.cwd.clone(),
             cols,
             rows,
             created_at: crate::now_millis(),
         });
         spawn_reader(
-            read_master,
+            spawned.reader,
             ReaderWiring {
                 session_id,
                 sink,
@@ -235,15 +230,15 @@ impl SessionHost {
             .and_then(|value| value.get("data"))
             .and_then(Value::as_str)
             .ok_or_else(|| "write requires data".to_string())?;
-        let sessions = self.sessions.lock().map_err(|_| "session host lock")?;
+        let mut sessions = self.sessions.lock().map_err(|_| "session host lock")?;
         let session = sessions
-            .get(&session_id)
+            .get_mut(&session_id)
             .ok_or_else(|| format!("Unknown session: {session_id}"))?;
-        let mut master = &session.master;
-        master
+        let writer = &mut session.writer;
+        writer
             .write_all(data.as_bytes())
             .map_err(|error| format!("write pty {session_id}: {error}"))?;
-        master
+        writer
             .flush()
             .map_err(|error| format!("flush pty: {error}"))?;
         Ok(Value::Object(Default::default()))
@@ -263,7 +258,7 @@ impl SessionHost {
         let session = sessions
             .get_mut(&session_id)
             .ok_or_else(|| format!("Unknown session: {session_id}"))?;
-        pty::set_window_size(&session.master, cols, rows)?;
+        session.writer.resize(cols, rows)?;
         session.cols = cols;
         session.rows = rows;
         Ok(Value::Object(Default::default()))
@@ -275,7 +270,10 @@ impl SessionHost {
         let session = sessions
             .get(&session_id)
             .ok_or_else(|| format!("Unknown session: {session_id}"))?;
-        pty::signal_session(session.pid, libc::SIGHUP)?;
+        pty::signal_session(
+            session.pid,
+            crate::pty::signal_number("SIGHUP").unwrap_or(1),
+        )?;
         Ok(Value::Object(Default::default()))
     }
 
@@ -334,7 +332,10 @@ impl SessionHost {
         };
         for (_, session) in sessions.drain() {
             if kill_sessions {
-                let _ = pty::signal_session(session.pid, libc::SIGHUP);
+                let _ = pty::signal_session(
+                    session.pid,
+                    crate::pty::signal_number("SIGHUP").unwrap_or(1),
+                );
             }
         }
     }
@@ -368,12 +369,12 @@ struct ReaderWiring {
     sink: Arc<Mutex<Option<EventSink>>>,
     scrollback: Arc<Mutex<Scrollback>>,
     paused: Arc<std::sync::atomic::AtomicBool>,
-    pid: libc::pid_t,
+    pid: u32,
     registry: Arc<SessionRegistry>,
     sessions: Weak<Mutex<HashMap<String, HostedSession>>>,
 }
 
-fn spawn_reader(master: std::fs::File, wiring: ReaderWiring) {
+fn spawn_reader(master: Box<dyn crate::pty_common::PtyReader>, wiring: ReaderWiring) {
     let ReaderWiring {
         session_id,
         sink,
@@ -415,24 +416,13 @@ fn spawn_reader(master: std::fs::File, wiring: ReaderWiring) {
             }
         }
         // Only observed evidence is reported: the wait status is the child's own.
-        let mut status = 0;
-        // SAFETY: waitpid on our own child; a signal death reports its number instead.
-        let _ = unsafe { libc::waitpid(pid, &mut status, 0) };
-        let (code, cause) = if libc::WIFEXITED(status) {
-            (
-                libc::WEXITSTATUS(status),
-                json!({ "kind": "exited", "exitCode": libc::WEXITSTATUS(status) }),
-            )
-        } else if libc::WIFSIGNALED(status) {
-            (
-                -1,
-                json!({ "kind": "signaled", "signal": libc::WTERMSIG(status) }),
-            )
-        } else {
-            (
-                -1,
-                json!({ "kind": "unknown", "reason": "cause_unreported" }),
-            )
+        let (code, exit) = pty::wait_status(pid);
+        let cause = match exit {
+            Some(kind) if kind.kind == "exited" => {
+                json!({ "kind": "exited", "exitCode": kind.value })
+            }
+            Some(kind) => json!({ "kind": "signaled", "signal": kind.value }),
+            None => json!({ "kind": "unknown", "reason": "cause_unreported" }),
         };
         emit(
             &sink,

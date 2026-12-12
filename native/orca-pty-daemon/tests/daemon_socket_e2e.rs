@@ -282,7 +282,11 @@ fn daemon_serves_the_electron_wire_protocol_and_shuts_down_cleanly() {
     assert!(size_output.contains("40 132"), "stty size: {size_output:?}");
 
     // A snapshot replays the retained scrollback so a reattach can rebuild the screen.
-    let snapshot = control.request("r4l", "getSnapshot", Some(json!({ "sessionId": "pty-e2e" })));
+    let snapshot = control.request(
+        "r4l",
+        "getSnapshot",
+        Some(json!({ "sessionId": "pty-e2e" })),
+    );
     assert_eq!(snapshot["ok"], true);
     assert!(snapshot["payload"]["snapshot"]["data"]
         .as_str()
@@ -342,7 +346,9 @@ fn daemon_serves_the_electron_wire_protocol_and_shuts_down_cleanly() {
     let created = control.request(
         "r5",
         "createOrAttach",
-        Some(json!({ "sessionId": "pty-kill", "cols": 80, "rows": 24, "shellOverride": "/bin/sh" })),
+        Some(
+            json!({ "sessionId": "pty-kill", "cols": 80, "rows": 24, "shellOverride": "/bin/sh" }),
+        ),
     );
     assert_eq!(created["ok"], true);
     let signaled = control.request(

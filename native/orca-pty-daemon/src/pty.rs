@@ -5,24 +5,10 @@
 //! Only async-signal-safe code runs between fork and exec, so the child closes inherited fds,
 //! `chdir`s, applies the environment and `execve`s directly. The parent waits for the exec
 //! handshake pipe so a failed exec is reported instead of looking like an instant shell exit.
-//!
-//! Windows ConPTY comes with the Windows port of this module.
 
+use crate::pty_common::{PtyReader, PtySpec, PtyWriter, SpawnedPty};
 use std::ffi::CString;
 use std::os::fd::{FromRawFd, RawFd};
-
-#[derive(Debug, Clone, Default)]
-pub struct PtySpec {
-    pub cwd: Option<String>,
-    pub command: Option<String>,
-    pub shell_override: Option<String>,
-}
-
-pub struct SpawnedPty {
-    pub master: std::fs::File,
-    pub pid: libc::pid_t,
-    pub shell: String,
-}
 
 /// The program the PTY runs: an explicit override, then `$SHELL`, then the login shell.
 pub fn resolve_shell(spec: &PtySpec, env_lookup: impl Fn(&str) -> Option<String>) -> String {
@@ -53,24 +39,35 @@ fn login_shell() -> Option<String> {
     }
 }
 
-/// Bracketed paste keeps embedded newlines from submitting an unfinished quote into PS2.
-pub fn build_startup_command_submission(command: &str, bracketed_paste_safe: bool) -> String {
-    let body = command.trim_end_matches(['\n', '\r']);
-    if bracketed_paste_safe && (body.contains('\n') || body.contains('\r')) {
-        return format!("\x1b[200~{body}\x1b[201~\r");
-    }
-    let mut submitted = body.replace("\r\n", "\r").replace('\n', "\r");
-    submitted.push('\r');
-    submitted
+/// The Unix master fd, cloned once: the reader reads its copy while the writer writes its own.
+pub struct UnixPtyReader {
+    master: std::fs::File,
 }
 
-pub fn is_bracketed_paste_safe_shell(shell: &str) -> bool {
-    let name = shell
-        .rsplit('/')
-        .next()
-        .unwrap_or(shell)
-        .to_ascii_lowercase();
-    name == "bash" || name == "zsh"
+/// Writes and resizes through the master fd.
+pub struct UnixPtyWriter {
+    master: std::fs::File,
+}
+
+impl PtyReader for UnixPtyReader {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        use std::io::Read;
+        self.master.read(buffer)
+    }
+}
+
+impl PtyWriter for UnixPtyWriter {
+    fn write_all(&mut self, bytes: &[u8]) -> std::io::Result<()> {
+        use std::io::Write;
+        self.master.write_all(bytes)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        use std::io::Write;
+        self.master.flush()
+    }
+    fn resize(&self, cols: u32, rows: u32) -> Result<(), String> {
+        set_window_size(&self.master, cols, rows)
+    }
 }
 
 fn errno() -> i32 {
@@ -199,12 +196,19 @@ pub fn spawn(spec: &PtySpec, environment: &[(String, String)]) -> Result<Spawned
     }
     // SAFETY: openpty returned a valid master fd owned by us.
     let master = unsafe { std::fs::File::from_raw_fd(master) };
-    Ok(SpawnedPty { master, pid, shell })
+    let reader = master
+        .try_clone()
+        .map_err(|error| format!("clone pty master: {error}"))?;
+    Ok(SpawnedPty {
+        reader: Box::new(UnixPtyReader { master: reader }),
+        writer: Box::new(UnixPtyWriter { master }),
+        pid: pid as u32,
+        shell,
+    })
 }
 
-/// Applies a terminal size to the PTY master; this is what makes `$COLUMNS`/`stty size` and
-/// full-screen TUIs lay out correctly.
-pub fn set_window_size(master: &std::fs::File, cols: u32, rows: u32) -> Result<(), String> {
+/// Applies a terminal size to the PTY master.
+fn set_window_size(master: &std::fs::File, cols: u32, rows: u32) -> Result<(), String> {
     use std::os::fd::AsRawFd;
     let winsize = libc::winsize {
         ws_row: rows.min(u16::MAX as u32) as u16,
@@ -221,10 +225,10 @@ pub fn set_window_size(master: &std::fs::File, cols: u32, rows: u32) -> Result<(
 }
 
 /// Sends a signal to the session's process group (the shell and everything it started).
-pub fn signal_session(pid: libc::pid_t, signal: i32) -> Result<(), String> {
-    // forkpty's child is a session leader, so its pid is also the process group id.
+pub fn signal_session(pid: u32, signal: i32) -> Result<(), String> {
+    // fork's child is a session leader, so its pid is also the process group id.
     // SAFETY: kill takes plain integers.
-    let result = unsafe { libc::kill(-pid, signal) };
+    let result = unsafe { libc::kill(-(pid as libc::pid_t), signal) };
     if result != 0 {
         return Err(format!("kill(-{pid}) failed: errno {}", errno()));
     }
@@ -251,46 +255,40 @@ pub fn signal_number(name: &str) -> Option<i32> {
     )
 }
 
+/// Collects the child's wait status; only observed evidence is reported.
+pub fn wait_status(pid: u32) -> (i32, Option<crate::pty_common::ExitKind>) {
+    use crate::pty_common::ExitKind;
+    let mut status = 0;
+    // SAFETY: waitpid on our own child; a signal death reports its number instead.
+    let _ = unsafe { libc::waitpid(pid as libc::pid_t, &mut status, 0) };
+    if libc::WIFEXITED(status) {
+        let code = libc::WEXITSTATUS(status);
+        (
+            code,
+            Some(ExitKind {
+                kind: "exited",
+                value: code,
+            }),
+        )
+    } else if libc::WIFSIGNALED(status) {
+        (
+            -1,
+            Some(ExitKind {
+                kind: "signaled",
+                value: libc::WTERMSIG(status),
+            }),
+        )
+    } else {
+        (-1, None)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::os::fd::AsRawFd;
 
     fn test_environment() -> Vec<(String, String)> {
         std::env::vars().collect()
-    }
-
-    #[test]
-    fn single_line_commands_submit_with_cr() {
-        assert_eq!(
-            build_startup_command_submission("echo hi", false),
-            "echo hi\r"
-        );
-        assert_eq!(
-            build_startup_command_submission("echo hi\n", false),
-            "echo hi\r"
-        );
-    }
-
-    #[test]
-    fn multiline_commands_paste_bracket_only_for_paste_safe_shells() {
-        let command = "if true; then\n  echo hi\nfi";
-        assert_eq!(
-            build_startup_command_submission(command, true),
-            "\x1b[200~if true; then\n  echo hi\nfi\x1b[201~\r"
-        );
-        assert_eq!(
-            build_startup_command_submission(command, false),
-            "if true; then\r  echo hi\rfi\r"
-        );
-    }
-
-    #[test]
-    fn only_bash_and_zsh_are_paste_safe() {
-        assert!(is_bracketed_paste_safe_shell("/bin/zsh"));
-        assert!(is_bracketed_paste_safe_shell("bash"));
-        assert!(!is_bracketed_paste_safe_shell("fish"));
-        assert!(!is_bracketed_paste_safe_shell("pwsh"));
     }
 
     #[test]
@@ -311,17 +309,16 @@ mod tests {
 
     #[test]
     fn spawns_a_shell_that_echoes_and_reports_the_pty_size() {
-        use std::io::{Read, Write};
         let spec = PtySpec {
             cwd: Some(std::env::temp_dir().to_string_lossy().to_string()),
             shell_override: Some("/bin/sh".into()),
             ..Default::default()
         };
         let mut spawned = spawn(&spec, &test_environment()).expect("spawn pty");
-        set_window_size(&spawned.master, 101, 33).expect("set size");
+        spawned.writer.resize(101, 33).expect("set size");
         // `stty size` reads the winsize straight from the tty: rows cols.
         spawned
-            .master
+            .writer
             .write_all(b"echo pty-marker; stty size\r")
             .expect("write to pty");
         let mut output = String::new();
@@ -330,7 +327,7 @@ mod tests {
         while (!output.contains("pty-marker") || !output.contains("33 101"))
             && std::time::Instant::now() < deadline
         {
-            match spawned.master.read(&mut buffer) {
+            match spawned.reader.read(&mut buffer) {
                 Ok(0) => break,
                 Ok(read) => output.push_str(&String::from_utf8_lossy(&buffer[..read])),
                 Err(_) => break,
@@ -339,7 +336,6 @@ mod tests {
         assert!(output.contains("pty-marker"), "output: {output:?}");
         assert!(output.contains("33 101"), "winsize not applied: {output:?}");
         signal_session(spawned.pid, libc::SIGHUP).expect("hang up shell");
-        assert!(spawned.master.as_raw_fd() >= 0);
     }
 
     #[test]

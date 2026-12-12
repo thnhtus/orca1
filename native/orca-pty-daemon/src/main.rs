@@ -12,11 +12,14 @@ mod endpoint;
 mod ndjson;
 mod paths;
 mod protocol;
-// PTY hosting is the Unix port; Windows (ConPTY) is a separate module in progress.
 #[cfg(unix)]
+#[path = "pty.rs"]
 mod pty;
+#[cfg(windows)]
+#[path = "pty_windows.rs"]
+mod pty;
+mod pty_common;
 mod session;
-#[cfg(unix)]
 mod session_host;
 
 use connections::{serve_connection, ConnectionContext, Connections};
@@ -121,7 +124,6 @@ pub struct Daemon {
     shutdown: Arc<AtomicBool>,
     kill_sessions: Arc<AtomicBool>,
     connections: Arc<Connections>,
-    #[cfg(unix)]
     host: Arc<session_host::SessionHost>,
     token: String,
     token_path: PathBuf,
@@ -157,7 +159,6 @@ impl Daemon {
         #[cfg(unix)]
         let endpoint_identity: Arc<std::sync::Mutex<Option<(u64, u64)>>> = Arc::default();
         let registry = Arc::new(SessionRegistry::default());
-        #[cfg(unix)]
         let host = Arc::new(session_host::SessionHost::new(Arc::clone(&registry)));
         let ctx = ConnectionContext {
             token: token.clone(),
@@ -165,7 +166,6 @@ impl Daemon {
             identity: identity.clone(),
             connections: Arc::clone(&connections),
             registry,
-            #[cfg(unix)]
             host: Arc::clone(&host),
             shutdown_requested: Arc::clone(&shutdown),
             shutdown_kill_sessions: Arc::clone(&kill_sessions),
@@ -335,7 +335,6 @@ impl Daemon {
             shutdown,
             kill_sessions,
             connections,
-            #[cfg(unix)]
             host,
             token,
             token_path: options.token_path,
@@ -369,7 +368,6 @@ impl Daemon {
     /// Ends the run: paired transports stop, then our own artifacts are removed if still ours.
     /// The canonical socket entry is deliberately left for the next publisher to replace.
     pub fn dispose(&self) {
-        #[cfg(unix)]
         self.host.dispose(self.kill_sessions.load(Ordering::SeqCst));
         self.connections.dispose();
         if let Some(pid_path) = self.pid_path.as_ref() {
