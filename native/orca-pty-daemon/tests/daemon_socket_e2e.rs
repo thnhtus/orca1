@@ -258,6 +258,37 @@ fn daemon_serves_the_electron_wire_protocol_and_shuts_down_cleanly() {
         }
     }
     assert!(output.contains("orca-pty-ok"), "pty output: {output:?}");
+    // Resize reaches the tty: `stty size` prints rows then cols.
+    let resized = control.request(
+        "r4j",
+        "resize",
+        Some(json!({ "sessionId": "pty-e2e", "cols": 132, "rows": 40 })),
+    );
+    assert_eq!(resized["ok"], true, "resize failed: {resized}");
+    control.request(
+        "r4k",
+        "write",
+        Some(json!({ "sessionId": "pty-e2e", "data": "stty size\r" })),
+    );
+    let mut size_output = String::new();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !size_output.contains("40 132") && Instant::now() < deadline {
+        if let Some(event) = stream_client.try_read() {
+            if event["event"] == "data" {
+                size_output.push_str(event["payload"]["data"].as_str().unwrap_or_default());
+            }
+        }
+    }
+    assert!(size_output.contains("40 132"), "stty size: {size_output:?}");
+
+    // A snapshot replays the retained scrollback so a reattach can rebuild the screen.
+    let snapshot = control.request("r4l", "getSnapshot", Some(json!({ "sessionId": "pty-e2e" })));
+    assert_eq!(snapshot["ok"], true);
+    assert!(snapshot["payload"]["snapshot"]["data"]
+        .as_str()
+        .unwrap()
+        .contains("orca-pty-ok"));
+
     // Pause stops the reader draining; resume delivers what the PTY buffered meanwhile.
     let paused = control.request("r4g", "pausePty", Some(json!({ "sessionId": "pty-e2e" })));
     assert_eq!(paused["ok"], true);
@@ -296,7 +327,43 @@ fn daemon_serves_the_electron_wire_protocol_and_shuts_down_cleanly() {
     }
     let exit_event = exit_event.expect("exit event after kill");
     assert_eq!(exit_event["sessionId"], "pty-e2e");
-    assert_eq!(exit_event["payload"]["cause"]["kind"], "signaled");
+    // The cause is observed evidence, never a guess: a shell may trap SIGHUP and exit with a
+    // code, so accept either shape but require the payload to agree with the cause.
+    let cause = &exit_event["payload"]["cause"];
+    if cause["kind"] == "signaled" {
+        assert_eq!(cause["signal"], 1, "kill sends SIGHUP");
+        assert_eq!(exit_event["payload"]["code"], -1);
+    } else {
+        assert_eq!(cause["kind"], "exited");
+        assert_eq!(exit_event["payload"]["code"], cause["exitCode"]);
+    }
+
+    // SIGKILL cannot be trapped: the signaled cause is deterministic.
+    let created = control.request(
+        "r5",
+        "createOrAttach",
+        Some(json!({ "sessionId": "pty-kill", "cols": 80, "rows": 24, "shellOverride": "/bin/sh" })),
+    );
+    assert_eq!(created["ok"], true);
+    let signaled = control.request(
+        "r5b",
+        "signal",
+        Some(json!({ "sessionId": "pty-kill", "signal": "SIGKILL" })),
+    );
+    assert_eq!(signaled["ok"], true);
+    let mut kill_exit = None;
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while kill_exit.is_none() && Instant::now() < deadline {
+        if let Some(event) = stream_client.try_read() {
+            if event["event"] == "exit" && event["sessionId"] == "pty-kill" {
+                kill_exit = Some(event);
+            }
+        }
+    }
+    let kill_exit = kill_exit.expect("exit event after SIGKILL");
+    assert_eq!(kill_exit["payload"]["cause"]["kind"], "signaled");
+    assert_eq!(kill_exit["payload"]["cause"]["signal"], 9);
+    assert_eq!(kill_exit["payload"]["code"], -1);
 
     // A notify id gets no reply: the next reply belongs to the following request.
     control.write(&json!({ "id": "notify_1", "type": "ping", "payload": null }));
