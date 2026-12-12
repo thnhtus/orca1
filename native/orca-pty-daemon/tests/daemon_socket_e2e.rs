@@ -273,8 +273,7 @@ fn daemon_serves_the_electron_wire_protocol_and_shuts_down_cleanly() {
     while !resumed_output.contains("buffered-while-paused") && Instant::now() < deadline {
         if let Some(event) = stream_client.try_read() {
             if event["event"] == "data" {
-                resumed_output
-                    .push_str(event["payload"]["data"].as_str().unwrap_or_default());
+                resumed_output.push_str(event["payload"]["data"].as_str().unwrap_or_default());
             }
         }
     }

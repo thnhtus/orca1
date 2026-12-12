@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 
 /// Delivers one daemon stream event (a `data`/`exit` record) to the attached client.
 pub type EventSink = Arc<Mutex<Box<dyn FnMut(&Value) + Send>>>;
@@ -52,7 +52,7 @@ struct HostedSession {
 
 pub struct SessionHost {
     registry: Arc<SessionRegistry>,
-    sessions: Mutex<HashMap<String, HostedSession>>,
+    sessions: Arc<Mutex<HashMap<String, HostedSession>>>,
 }
 
 fn emit(sink: &Arc<Mutex<Option<EventSink>>>, event: &Value) {
@@ -79,7 +79,7 @@ impl SessionHost {
     pub fn new(registry: Arc<SessionRegistry>) -> Self {
         SessionHost {
             registry,
-            sessions: Mutex::new(HashMap::new()),
+            sessions: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -208,13 +208,17 @@ impl SessionHost {
             created_at: crate::now_millis(),
         });
         spawn_reader(
-            session_id,
             read_master,
-            sink,
-            scrollback,
-            paused,
-            spawned.pid,
-            self.registry.clone(),
+            ReaderWiring {
+                session_id,
+                sink,
+                scrollback,
+                paused,
+                pid: spawned.pid,
+                registry: self.registry.clone(),
+                // Holding the master open here would leak one fd per exited session.
+                sessions: Arc::downgrade(&self.sessions),
+            },
         );
         Ok(json!({
             "isNew": true,
@@ -358,15 +362,27 @@ fn child_environment(payload: &Value) -> Vec<(String, String)> {
     environment
 }
 
-fn spawn_reader(
+/// What the reader thread shares with the session it serves.
+struct ReaderWiring {
     session_id: String,
-    master: std::fs::File,
     sink: Arc<Mutex<Option<EventSink>>>,
     scrollback: Arc<Mutex<Scrollback>>,
     paused: Arc<std::sync::atomic::AtomicBool>,
     pid: libc::pid_t,
     registry: Arc<SessionRegistry>,
-) {
+    sessions: Weak<Mutex<HashMap<String, HostedSession>>>,
+}
+
+fn spawn_reader(master: std::fs::File, wiring: ReaderWiring) {
+    let ReaderWiring {
+        session_id,
+        sink,
+        scrollback,
+        paused,
+        pid,
+        registry,
+        sessions,
+    } = wiring;
     std::thread::spawn(move || {
         let mut master = master;
         let mut buffer = [0u8; 8192];
@@ -428,6 +444,11 @@ fn spawn_reader(
             }),
         );
         registry.remove(&session_id);
+        if let Some(sessions) = sessions.upgrade() {
+            if let Ok(mut sessions) = sessions.lock() {
+                sessions.remove(&session_id);
+            }
+        }
         if let Ok(mut slot) = sink.lock() {
             *slot = None;
         }
