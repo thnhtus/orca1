@@ -1,5 +1,5 @@
 use super::api::{to_host_value, Ctx, Routes};
-use crate::{daemon_client, storage};
+use crate::{daemon_client, pty_daemon_fallback, storage};
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
@@ -50,7 +50,7 @@ fn daemon_rpc(ctx: &Ctx<'_>, request_type: &str, payload: Option<Value>) -> Resu
         daemon_client::daemon_socket_path(&runtime_dir, daemon_client::DAEMON_PROTOCOL_VERSION);
     let token =
         daemon_client::daemon_token_path(&runtime_dir, daemon_client::DAEMON_PROTOCOL_VERSION);
-    daemon_client::send_paired_rpc(
+    pty_daemon_fallback::send_rpc_with_fallback(
         ctx.app,
         &socket,
         &token,

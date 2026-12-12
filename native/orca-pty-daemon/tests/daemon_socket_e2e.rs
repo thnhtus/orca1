@@ -1,0 +1,248 @@
+//! End-to-end: spawn the real daemon binary, speak the Electron daemon's wire protocol over its
+//! Unix socket, and verify the ownership rules (dead entry left behind, own artifacts cleaned up).
+
+use serde_json::{json, Value};
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixStream;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command};
+use std::time::{Duration, Instant};
+
+const PROTOCOL_VERSION: u32 = 63;
+
+struct Scratch {
+    dir: PathBuf,
+}
+
+impl Scratch {
+    fn new() -> Self {
+        let mut suffix = [0u8; 6];
+        getrandom::fill(&mut suffix).unwrap();
+        let hex: String = suffix.iter().map(|byte| format!("{byte:02x}")).collect();
+        let dir = std::env::temp_dir().join(format!("orca-pty-daemon-e2e-{hex}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        Scratch { dir }
+    }
+    fn socket(&self) -> PathBuf {
+        self.dir.join(format!("daemon-v{PROTOCOL_VERSION}.sock"))
+    }
+    fn token(&self) -> PathBuf {
+        self.dir.join(format!("daemon-v{PROTOCOL_VERSION}.token"))
+    }
+    fn pid(&self) -> PathBuf {
+        self.dir.join(format!("daemon-v{PROTOCOL_VERSION}.pid"))
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+struct DaemonProcess(Child);
+
+impl Drop for DaemonProcess {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+fn spawn_daemon(scratch: &Scratch) -> DaemonProcess {
+    let binary = env!("CARGO_BIN_EXE_orca-pty-daemon");
+    let stderr = std::fs::File::create(scratch.dir.join("daemon.stderr")).unwrap();
+    let child = Command::new(binary)
+        .arg("--socket")
+        .arg(scratch.socket())
+        .arg("--token")
+        .arg(scratch.token())
+        .arg("--pid-record")
+        .arg(scratch.pid())
+        .arg("--launch-nonce")
+        .arg("e2e-nonce")
+        .stdout(std::process::Stdio::null())
+        .stderr(stderr)
+        .spawn()
+        .expect("spawn daemon");
+    DaemonProcess(child)
+}
+
+fn daemon_stderr(scratch: &Scratch) -> String {
+    std::fs::read_to_string(scratch.dir.join("daemon.stderr")).unwrap_or_default()
+}
+
+fn wait_for_file(path: &Path) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !path.exists() {
+        assert!(
+            Instant::now() < deadline,
+            "timed out waiting for {}",
+            path.display()
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+struct Client {
+    writer: UnixStream,
+    reader: BufReader<UnixStream>,
+}
+
+impl Client {
+    fn connect(socket: &Path, token: &str, role: &str, client_id: &str) -> Client {
+        let stream = match UnixStream::connect(socket) {
+            Ok(stream) => stream,
+            Err(error) => panic!("connect {}: {error}", socket.display()),
+        };
+        // Accepted sockets can inherit O_NONBLOCK from the listener (macOS); make this side block.
+        stream.set_nonblocking(false).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .unwrap();
+        let reader = BufReader::new(stream.try_clone().unwrap());
+        let mut client = Client {
+            writer: stream,
+            reader,
+        };
+        client.write(&json!({
+            "type": "hello",
+            "version": PROTOCOL_VERSION,
+            "token": token,
+            "clientId": client_id,
+            "role": role,
+        }));
+        let hello = client.read();
+        assert_eq!(hello["type"], "hello");
+        assert_eq!(hello["ok"], true, "hello rejected: {hello}");
+        client
+    }
+
+    fn write(&mut self, value: &Value) {
+        let mut line = serde_json::to_string(value).unwrap();
+        line.push('\n');
+        self.writer.write_all(line.as_bytes()).unwrap();
+    }
+
+    fn read(&mut self) -> Value {
+        let mut line = String::new();
+        let read = self.reader.read_line(&mut line).expect("read daemon reply");
+        assert!(read > 0, "daemon closed the connection");
+        serde_json::from_str(line.trim()).unwrap()
+    }
+
+    fn request(&mut self, id: &str, kind: &str, payload: Option<Value>) -> Value {
+        self.write(&json!({
+            "id": id,
+            "type": kind,
+            "payload": payload.unwrap_or(Value::Null),
+        }));
+        self.read()
+    }
+}
+
+#[test]
+fn daemon_serves_the_electron_wire_protocol_and_shuts_down_cleanly() {
+    let scratch = Scratch::new();
+    let mut daemon = spawn_daemon(&scratch);
+    wait_for_file(&scratch.token());
+    wait_for_file(&scratch.socket());
+    let token = std::fs::read_to_string(scratch.token()).unwrap();
+    assert!(
+        UnixStream::connect(scratch.socket()).is_ok(),
+        "daemon not serving: {}",
+        daemon_stderr(&scratch)
+    );
+
+    // The stream role pairs with the control client id.
+    let _stream = Client::connect(&scratch.socket(), &token, "stream", "e2e-client");
+    let mut control = Client::connect(&scratch.socket(), &token, "control", "e2e-client");
+
+    let pong = control.request("r1", "ping", None);
+    assert_eq!(pong["id"], "r1");
+    assert_eq!(pong["ok"], true);
+    assert_eq!(pong["payload"]["pong"], true);
+
+    let sessions = control.request("r2", "listSessions", None);
+    assert_eq!(sessions["payload"]["sessions"], json!([]));
+    assert_eq!(sessions["payload"]["liveRelays"], 0);
+
+    let missing = control.request("r3", "getSize", Some(json!({ "sessionId": "nope" })));
+    assert_eq!(missing["ok"], false);
+    assert!(missing["error"]
+        .as_str()
+        .unwrap()
+        .contains("Unknown session"));
+
+    let unknown = control.request("r4", "createOrAttach", None);
+    assert_eq!(unknown["ok"], false);
+    assert!(unknown["error"]
+        .as_str()
+        .unwrap()
+        .starts_with("Unknown request type"));
+
+    // A notify id gets no reply: the next reply belongs to the following request.
+    control.write(&json!({ "id": "notify_1", "type": "ping", "payload": null }));
+    let after_notify = control.request("r5", "ping", None);
+    assert_eq!(after_notify["id"], "r5");
+
+    // Wrong token is rejected and the socket closes.
+    let stream = UnixStream::connect(scratch.socket()).unwrap();
+    stream.set_nonblocking(false).unwrap();
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let mut writer = stream;
+    let hello = json!({ "type": "hello", "version": PROTOCOL_VERSION, "token": "wrong", "clientId": "x", "role": "control" });
+    writer.write_all(format!("{hello}\n").as_bytes()).unwrap();
+    let mut line = String::new();
+    reader.read_line(&mut line).unwrap();
+    let rejected: Value = serde_json::from_str(line.trim()).unwrap();
+    assert_eq!(rejected["ok"], false);
+    assert_eq!(rejected["error"], "Invalid token");
+
+    // Shutdown: the daemon replies, exits, then removes its own token/PID record but keeps the
+    // canonical socket entry for the next publisher to replace (AGENTS.md).
+    control.write(&json!({ "id": "r6", "type": "shutdown", "payload": { "killSessions": false } }));
+    let shutdown_reply = control.read();
+    assert_eq!(shutdown_reply["id"], "r6");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let status = loop {
+        if let Some(status) = daemon.0.try_wait().unwrap() {
+            break status;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "daemon did not exit after shutdown"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    assert!(status.success(), "daemon exit status: {status}");
+    assert!(!scratch.token().exists(), "owned token must be removed");
+    assert!(!scratch.pid().exists(), "owned PID record must be removed");
+    assert!(
+        scratch.socket().exists(),
+        "canonical endpoint must survive shutdown"
+    );
+}
+
+#[test]
+fn second_daemon_declines_to_replace_a_live_endpoint() {
+    let scratch = Scratch::new();
+    let mut first = spawn_daemon(&scratch);
+    wait_for_file(&scratch.socket());
+    let binary = env!("CARGO_BIN_EXE_orca-pty-daemon");
+    let second = Command::new(binary)
+        .arg("--socket")
+        .arg(scratch.socket())
+        .arg("--token")
+        .arg(scratch.dir.join("second.token"))
+        .output()
+        .expect("run second daemon");
+    assert!(!second.status.success(), "second daemon must decline");
+    let stderr = String::from_utf8_lossy(&second.stderr);
+    assert!(stderr.contains("occupied"), "stderr: {stderr}");
+    // The incumbent is untouched and still serving.
+    let token = std::fs::read_to_string(scratch.token()).unwrap();
+    let mut control = Client::connect(&scratch.socket(), &token, "control", "probe");
+    assert_eq!(control.request("p1", "ping", None)["payload"]["pong"], true);
+    let _ = first.0.kill();
+}

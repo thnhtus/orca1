@@ -12,6 +12,7 @@ mod os_keychain;
 mod os_shell;
 mod popout_windows;
 mod power_monitor;
+mod pty_daemon_fallback;
 mod rate_limit_providers;
 mod storage;
 mod system_tray;

@@ -1,4 +1,4 @@
-# D2 — Process, terminal, PTY, shell & WSL (ĐANG LÀM — ADR 0004 + paired daemon client + `pty` 66/66 DONE)
+# D2 — Process, terminal, PTY, shell & WSL (ĐANG LÀM — ADR 0004 + paired daemon client + `pty` 66/66 DONE; `orca-pty-daemon` Rust khởi công 2026-12-12)
 
 Mục tiêu: thay thế hoàn toàn `node-pty` và quản lý tiến trình từ Electron main bằng kiến trúc Rust native (kết nối Terminal Daemon ở Giai đoạn 1 → thay bằng `orca-pty-daemon` Rust ở Giai đoạn 2) bảo đảm hiệu năng terminal, cold-park/restore và không rò rỉ process trên macOS, Linux, Windows/WSL.
 
@@ -17,6 +17,7 @@ Mục tiêu: thay thế hoàn toàn `node-pty` và quản lý tiến trình từ
 - [x] Port lớp RPC & streaming cốt lõi trên macOS/Linux (`domains/pty.rs` + `daemon_client.rs`): `spawn` (`createOrAttach`), `write`, `resize`, `kill`, `signal`, `getCwd`, `getSize`, `hasPty`, `clearBuffer`, `resetInputModes`, `listSessions` và đẩy `pty:data` / `pty:exit` live qua `PersistentDaemonClient`.
 - [x] Hoàn thiện Windows Named Pipe RPC/stream (`windows_daemon_pipe_path` + duplex pipe client trong `daemon_client.rs`) và đủ **66/66 members** (`domains/pty.rs` — 61 routes + unit tests): delivery flow control/debug snapshot, `inspectProcess`/`killFenced`, `moveLeafToNewTab`, `getMainBufferSnapshot`, `getGoneSessionIds`, serializer generation coordination & toàn bộ `pty.management` (9 routes).
 - [ ] Port `orca-pty-daemon` Rust (Giai đoạn 2 ADR 0004) + scrollback/cold-park/restore lúc startup (`prepareTerminalStartupRestoration`); đã nối `terminalPreview` (**6/6 DONE**: `connect`/`input`/`fit`/`ack`/`unsubscribe`/`onData`).
+  - **Bắt đầu 2026-12-12** trong `native/orca-pty-daemon/`: khung daemon (parse argv `--socket/--token/--pid-record/--launch-nonce/--log-file`, hello + token auth đúng `HelloMessage`, router `ping`/`listSessions`/`shutdown`, control + stream connection, ownership watch 30s × 2 lần) và publication endpoint theo bất biến AGENTS.md (bind `.p<hex>` → `link` → chứng minh incumbent chết bằng probe → `rename` một syscall → verify `dev+ino`; `Indeterminate` không bao giờ bị coi là chết). Dọn artifact có ownership check (token/PID record) khi thoát, canonical socket giữ lại. Client `orca-tauri` tự khởi động `orca-pty-daemon` khi endpoint không có ai phục vụ (`pty_daemon_fallback.rs`). Kiểm chứng: 23 unit test + 2 e2e qua Unix socket thật (`cargo test --manifest-path native/orca-pty-daemon/Cargo.toml`), `orca-tauri` 207 test xanh. Còn: PTY spawn thật (openpty/forkpty + ConPTY), session host, stream PTY data, scrollback/cold-park.
 
 ### D2.3 — Shell discovery, login env & process cleanup (ĐANG LÀM)
 
