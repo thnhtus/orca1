@@ -22,6 +22,12 @@ pub fn redact_secrets(input: &str) -> String {
         "password",
         "accessToken",
         "refreshToken",
+        "secret",
+        "token",
+        "authorization",
+        "cookie",
+        "privateKey",
+        "clientSecret",
     ] {
         let needle = format!("\"{key}\":\"");
         let mut search_from = 0;
@@ -180,5 +186,21 @@ mod tests {
         assert!(!dir.join("orca-tauri.lock").exists());
 
         let _ = fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod redact_extra_tests {
+    use super::redact_secrets;
+
+    #[test]
+    fn redacts_bearer_and_extra_json_keys() {
+        let sample = r#"authorization: Bearer abc.def-123 token={"secret":"shh","cookie":"sid=1","clientSecret":"cs","normal":"keep"}"#;
+        let clean = redact_secrets(sample);
+        assert!(!clean.contains("abc.def-123"));
+        assert!(!clean.contains("shh"));
+        assert!(!clean.contains("sid=1"));
+        assert!(!clean.contains("\"cs\""));
+        assert!(clean.contains("keep"));
     }
 }
