@@ -794,9 +794,15 @@ fn ai_vault_prepare_session_handoff(
     if host_id.map(|h| h != "local").unwrap_or(false) {
         return Ok(json!({}));
     }
-    let pb = Path::new(file_path);
-    if !file_path.contains('#') && pb.is_file() {
-        return Ok(json!({ "transcriptPath": file_path }));
+    let Some(home) = home_dir() else {
+        return Ok(json!({}));
+    };
+    // Handoff only echoes a transcript path the renderer already owns; still ensure it stays under
+    // a known agent root so the field cannot be turned into an arbitrary-file existence oracle.
+    if !file_path.contains('#') {
+        if let Ok(canonical) = validate_read_target("claude", file_path, host_id, &home) {
+            return Ok(json!({ "transcriptPath": canonical.to_string_lossy() }));
+        }
     }
     Ok(json!({}))
 }
@@ -817,8 +823,16 @@ fn ai_vault_list_subagent_sessions(_ctx: &Ctx<'_>, params: Option<Value>) -> Res
         return Ok(json!({ "sessions": [], "issues": [] }));
     }
 
+    let Some(home) = home_dir() else {
+        return Ok(json!({ "sessions": [], "issues": [] }));
+    };
+    let Ok(canonical_parent) =
+        validate_read_target(agent, parent_file_path, host_id, &home)
+    else {
+        return Ok(json!({ "sessions": [], "issues": [] }));
+    };
     let mut sessions = Vec::new();
-    let parent = Path::new(parent_file_path);
+    let parent = canonical_parent.as_path();
     if let (Some(dir), Some(stem)) = (parent.parent(), parent.file_stem()) {
         let subagents_dir = dir.join(stem).join("subagents");
         if subagents_dir.is_dir() {
@@ -851,7 +865,13 @@ fn ai_vault_get_first_user_prompt(_ctx: &Ctx<'_>, params: Option<Value>) -> Resu
     if host_id.map(|h| h != "local").unwrap_or(false) || file_path.contains('#') {
         return Ok(json!({ "prompt": Value::Null }));
     }
-    let prompt = parse_jsonl_transcript(agent, Path::new(file_path)).and_then(|p| p.first_user_prompt);
+    let Some(home) = home_dir() else {
+        return Ok(json!({ "prompt": Value::Null }));
+    };
+    let Ok(canonical) = validate_read_target(agent, file_path, host_id, &home) else {
+        return Ok(json!({ "prompt": Value::Null }));
+    };
+    let prompt = parse_jsonl_transcript(agent, &canonical).and_then(|p| p.first_user_prompt);
     Ok(json!({ "prompt": prompt }))
 }
 
@@ -903,6 +923,35 @@ fn validate_delete_target(
     }
     if canonical.is_dir() {
         return Err("unexpected-target-kind");
+    }
+    if !canonical.is_file() {
+        return Err("unexpected-target-kind");
+    }
+    Ok(canonical)
+}
+
+/// Read-only counterpart of [`validate_delete_target`]: transcript reads are limited to the same
+/// known agent session roots so a renderer-supplied path cannot probe arbitrary files.
+fn validate_read_target(
+    agent: &str,
+    file_path: &str,
+    host_id: Option<&str>,
+    home: &Path,
+) -> Result<PathBuf, &'static str> {
+    if host_id.map(|h| h != "local").unwrap_or(false) {
+        return Err("non-local-host");
+    }
+    if file_path.trim().is_empty() || file_path.contains('#') {
+        return Err("invalid-path");
+    }
+    let pb = PathBuf::from(file_path);
+    let canonical = fs::canonicalize(&pb).map_err(|_| "invalid-path")?;
+    let roots: Vec<PathBuf> = known_session_roots_for_agent(agent, home)
+        .into_iter()
+        .filter_map(|r| fs::canonicalize(r).ok())
+        .collect();
+    if roots.is_empty() || !roots.iter().any(|r| canonical.starts_with(r)) {
+        return Err("path-outside-known-roots");
     }
     if !canonical.is_file() {
         return Err("unexpected-target-kind");
@@ -1010,7 +1059,10 @@ pub const ROUTES: Routes = &[
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_jsonl_transcript, validate_delete_target, validate_search_request};
+    use super::{
+        parse_jsonl_transcript, validate_delete_target, validate_read_target,
+        validate_search_request,
+    };
     use serde_json::json;
     use std::fs;
 
@@ -1058,6 +1110,23 @@ mod tests {
             &tmp_home
         )
         .is_ok());
+
+        // Read paths share the same root boundary.
+        assert!(validate_read_target(
+            "claude",
+            &sess_file.to_string_lossy(),
+            Some("local"),
+            &tmp_home
+        )
+        .is_ok());
+        assert_eq!(
+            validate_read_target("claude", &outside_file.to_string_lossy(), Some("local"), &tmp_home),
+            Err("path-outside-known-roots")
+        );
+        assert_eq!(
+            validate_read_target("claude", "/nonexistent/x.jsonl", Some("local"), &tmp_home),
+            Err("invalid-path")
+        );
 
         let parsed = parse_jsonl_transcript("claude", &sess_file).unwrap();
         assert_eq!(parsed.session_id, "s1");
