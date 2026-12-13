@@ -130,6 +130,18 @@ impl SessionHost {
         contents.lines().filter_map(|line| serde_json::from_str(line).ok()).collect()
     }
 
+    /// Journal records for sessions that were live before a daemon restart. The PTY processes
+    /// themselves do not survive a daemon crash (master close sends SIGHUP), so these are
+    /// metadata-only tombstones the client uses to offer reattach/relaunch, not live sessions.
+    pub fn cold_parked_records(&self) -> Vec<Value> {
+        self.load_persisted()
+    }
+
+    /// Remove a cold-park record after the client has acknowledged/relaunched it.
+    pub fn acknowledge_cold_restore(&self, session_id: &str) {
+        self.forget_session(session_id);
+    }
+
     /// Request types owned by the host; `None` means the plain router answers.
     pub fn handle_request(
         &self,
@@ -146,6 +158,14 @@ impl SessionHost {
             "getSnapshot" => self.get_snapshot(payload),
             "pausePty" => self.set_paused(payload, true),
             "resumePty" => self.set_paused(payload, false),
+            "listColdParked" => Ok(json!({ "sessions": self.cold_parked_records() })),
+            "acknowledgeColdRestore" => match require_session_id(payload) {
+                Ok(session_id) => {
+                    self.acknowledge_cold_restore(&session_id);
+                    Ok(json!({ "acknowledged": true }))
+                }
+                Err(error) => Err(error),
+            },
             _ => return None,
         };
         Some(result)
@@ -528,5 +548,64 @@ mod tests {
         assert!(environment
             .iter()
             .any(|(name, value)| name == "ORCA_PTY_ADDED" && value == "yes"));
+    }
+}
+
+#[cfg(test)]
+mod cold_park_tests {
+    use super::*;
+
+    fn host_with_journal() -> (SessionHost, PathBuf) {
+        let dir = std::env::temp_dir().join(format!(
+            "orca-cold-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let journal = dir.join("sessions.jsonl");
+        let registry = Arc::new(crate::session::SessionRegistry::default());
+        let host = SessionHost::new(registry, Some(journal.clone()));
+        (host, journal)
+    }
+
+    #[test]
+    fn persist_load_forget_round_trip() {
+        let (host, journal) = host_with_journal();
+        host.persist_session("s1", 4242, 80, 24, Some("/tmp"));
+        host.persist_session("s2", 4243, 100, 30, None);
+        let records = host.load_persisted();
+        assert_eq!(records.len(), 2);
+        assert_eq!(records[0]["sessionId"], "s1");
+        assert_eq!(records[0]["pid"], 4242);
+        host.forget_session("s1");
+        let remaining = host.load_persisted();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0]["sessionId"], "s2");
+        let _ = std::fs::remove_file(&journal);
+    }
+
+    #[test]
+    fn list_and_ack_routes() {
+        let (host, journal) = host_with_journal();
+        host.persist_session("s9", 1, 80, 24, None);
+        let listed = host
+            .handle_request("listColdParked", None, None)
+            .unwrap()
+            .unwrap();
+        assert_eq!(listed["sessions"][0]["sessionId"], "s9");
+        let ack = host
+            .handle_request(
+                "acknowledgeColdRestore",
+                Some(&json!({ "sessionId": "s9" })),
+                None,
+            )
+            .unwrap()
+            .unwrap();
+        assert_eq!(ack["acknowledged"], true);
+        assert!(host.load_persisted().is_empty());
+        let _ = std::fs::remove_file(&journal);
     }
 }
