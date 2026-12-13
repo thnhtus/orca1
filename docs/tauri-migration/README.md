@@ -78,3 +78,9 @@ Xem [performance-findings.md](performance-findings.md) để biết các hotspot
 - Mọi thay đổi namespace phải giữ pass:
   - `pnpm exec vitest run src/renderer/src/tauri-host/host-call-contract.test.ts --maxWorkers=2`
   - `cargo test --manifest-path native/orca-tauri/Cargo.toml`
+
+## Phạm vi xác nhận phase này (2026-12-13)
+
+- **Chỉ verify/chạy thực tế trên macOS (arm64/x64 dev machine).** Mọi thay đổi native đều guard theo `#[cfg(target_os = ...)]`; Windows/Linux compile-check khi có thể nhưng không chạy runtime.
+- Các hạng mục Windows-only (`windows-agent-hook`, `wslMove`, `wslDrive*`, `emulator`, `ephemeralVm`, ConPTY runtime), packaging/signing đa OS (E1), data-upgrade đa OS (E2), golden E2E/benchmark đa nền tảng (E3) và cutover xóa Electron (F1) **hoãn cho phase CI/đa nền tảng**.
+- Trên macOS: `orca-pty-daemon` (PTY thật, cold-park journal, screen model, process group), D1 popout/deep-link/tray/traffic-lights, D3 storage writer/keychain/redaction, C1.3 validation đều dùng được với test xanh. F1 chỉ được thực hiện khi đủ điều kiện phát hành đa nền tảng; nếu chỉ phát hành nội bộ macOS có thể dùng Tauri làm mặc định sớm hơn nhưng không xóa Electron khỏi nhánh sản phẩm chung.
