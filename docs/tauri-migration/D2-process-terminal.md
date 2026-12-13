@@ -46,3 +46,8 @@ Mục tiêu: thay thế hoàn toàn `node-pty` và quản lý tiến trình từ
 - [ ] Terminal, shell và agent hooks hoạt động end-to-end trên macOS, Linux, Windows (+ WSL).
 - [ ] Không còn `node-pty` trong đường chạy desktop chính.
 - [ ] 0 process/FD leak sau stress test & crash test.
+
+### Ghi chú (2026-12-13)
+
+- Các hạng mục Windows-only (hook server integration `native/windows-agent-hook`, `wslMove preview/start`, `emulator`, `ephemeralVm`, ConPTY resize/runtime test) **tạm hoãn** — cần môi trường Windows để validate; Job Object process-tree cleanup đã thêm.
+- Chaos/fault injection (sleep/wake, đầy đĩa) hoãn cho phase sau.
