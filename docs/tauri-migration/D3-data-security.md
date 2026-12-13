@@ -9,6 +9,8 @@ Mục tiêu: làm chủ hoàn toàn tầng lưu trữ SQLite, file hệ thống 
 
 ### D3.1 — Kiến trúc SQLite & profile-state concurrency (ĐANG LÀM)
 
+Kế hoạch chi tiết 4 bước: [D3.1-connection-pool-plan.md](D3.1-connection-pool-plan.md).
+
 > Ghi chú 2026-12-13: baseline đã có WAL + busy_timeout (5s) tại storage.rs. Connection pool/writer serialized + journal-file-lock tích hợp hoãn cho phase sau (rủi ro cao, cần refactor storage 1245 dòng).
 
 - [ ] Nâng cấp `native/orca-tauri/src/storage.rs` từ kiểu mở/đóng từng lệnh sang connection pool/writer serialized (`WAL` mode, `busy_timeout`, fsync bền vững tương đương `golden-posix-profile-index-fsync`) + tích hợp `native/journal-file-lock` để tránh đụng lock giữa tiến trình. (Đã sửa fallback `USERPROFILE` trên Windows cho `keybindings_path`.)
@@ -20,7 +22,7 @@ Mục tiêu: làm chủ hoàn toàn tầng lưu trữ SQLite, file hệ thống 
 - [x] Port 5 credential/account namespaces: `opencodeGoCredentials` (3/3), `zcodePlanCredentials` (3/3), `minimaxCredentials` (5/5), `grokAccounts` (1/1), `cursorAccounts` (1/1).
 - [ ] Xử lý tương thích dữ liệu đã mã hóa bằng Electron `safeStorage` (`electron-safe-storage-v1`) cho `orcaProfiles` và `browserPasswords` (kiểm chứng giải mã + re-encrypt hoặc luồng `reconnect-required` trong E2) và audit chuyển macOS sang `security-framework` FFI thay vì spawn CLI.
 - [x] Port `browserPasswords` (**18/18 DONE**: metadata theo profile trong `profile-state.db`, secret chỉ lưu trong OS keychain `os_keychain.rs`, CSV RFC-4180 import & unit test origin/scheme guard).
-- [ ] Audit log & error path: tuyệt đối không in token/password/cookie trong log, panic message hay IPC error.
+- [x] Audit log & error path: redact token/password/cookie trong `host_log` + panic hook (2026-12-13, commit 14e5460225); IPC error từ keychain không đính kèm secret (chỉ spawn/IO error).
 
 ### D3.3 — Filesystem (`fs` 42/42 DONE), file watch & code search (DONE)
 
@@ -34,7 +36,7 @@ Mục tiêu: làm chủ hoàn toàn tầng lưu trữ SQLite, file hệ thống 
 > Ghi chú 2026-12-13: `aiVault` DONE. Foreign sqlite readers (cursor/opencode) hoãn — cần port read-only immutable copy, scope nhỏ, phase sau.
 
 - [x] Port `aiVault` (**15/15 DONE**: `domains/ai_vault.rs` quét JSONL đa agent, tìm kiếm, `cancelListSessions`, `resolveSessionTitles`, `prepareSessionResume`/`Handoff`, `listSubagentSessions`, `getFirstUserPrompt`, `deleteSession` giới hạn root + security unit tests, `onWindowFocused`, `getScanProgress`/`onScanProgress`).
-- [ ] Port các reader trong `src/main/foreign-sqlite-readers/` (nếu còn dùng cho import lịch sử/cấu hình từ công cụ ngoài) ở chế độ read-only + immutable copy khi file đang bị app khác khóa.
+- [x] `cursorProfile` reader đã có Rust tương đương (`cursor_accounts::read_desktop_profile`, read-only, busy_timeout 250ms, blob/text handling) — 2026-12-13. `openCodeBinderSessions`/`openCodePromptFailure` là worker nội bộ cho AI-vault/opencode binder, không phải IPC surface renderer; giữ nguyên TS cho tới khi port AI-vault opencode scanner (phase sau), không cần port vội.
 
 ## Hoàn tất khi
 

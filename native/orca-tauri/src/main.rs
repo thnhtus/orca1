@@ -84,7 +84,8 @@ fn install_panic_hook() {
             .copied()
             .or_else(|| info.payload().downcast_ref::<String>().map(String::as_str))
             .unwrap_or("non-string panic payload");
-        let entry = format!("ORCA_TAURI_PANIC location={location} message={payload}\n");
+        let safe_payload = host_log::redact_secrets(payload);
+        let entry = format!("ORCA_TAURI_PANIC location={location} message={safe_payload}\n");
         eprint!("{entry}");
         if let Some(log_dir) = storage::fallback_logs_dir() {
             let _ = std::fs::create_dir_all(&log_dir);
@@ -570,6 +571,7 @@ fn main() {
             let kill_sessions =
                 std::env::var("ORCA_TAURI_DEV_PARENT_SHUTDOWN").is_ok_and(|v| v == "1");
             domains::pty::shutdown_host_connections(kill_sessions);
+            storage::clear_profile_writer_locks();
             if let Some(dir) = storage::fallback_logs_dir()
                 .and_then(|logs| logs.parent().map(std::path::Path::to_path_buf))
             {
