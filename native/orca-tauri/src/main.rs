@@ -539,6 +539,7 @@ fn main() {
                 }
             }
             install_app_menu(app.handle());
+            domains::app_icon::apply_saved_custom_icon(app.handle());
             create_main_window(app.handle())?;
             system_tray::install(app.handle());
             power_monitor::spawn(app.handle().clone());
