@@ -21,6 +21,7 @@ mod pty;
 mod pty_common;
 mod session;
 mod session_host;
+mod screen_model;
 
 use connections::{serve_connection, ConnectionContext, Connections};
 use protocol::DaemonEndpointIdentity;
