@@ -450,7 +450,7 @@ fn app_get_feature_wall_asset_base_url(
 }
 
 fn app_set_window_material_suppressed(
-    _ctx: &Ctx<'_>,
+    ctx: &Ctx<'_>,
     params: Option<Value>,
 ) -> Result<Value, String> {
     let suppressed = params
@@ -462,6 +462,25 @@ fn app_set_window_material_suppressed(
         })
         .ok_or_else(|| "app.setWindowMaterialSuppressed requires a boolean".to_string())?;
     WINDOW_MATERIAL_SUPPRESSED.store(suppressed, Ordering::SeqCst);
+    // macOS blur material is an NSVisualEffectView under the window. Electron toggles vibrancy to
+    // null while an opaque theme image covers it and restores `under-window` afterwards. The
+    // renderer drives the initial state on theme load, so this also creates the effect on first
+    // unsuppressed call. Other platforms keep their own acrylic/transparent handling.
+    #[cfg(target_os = "macos")]
+    if let Some(window) = ctx.app.get_webview_window("main") {
+        if suppressed {
+            let _ = window.set_effects(None);
+        } else {
+            let config = tauri::utils::config::WindowEffectsConfig {
+                effects: vec![tauri::utils::WindowEffect::UnderWindowBackground],
+                state: Some(tauri::utils::WindowEffectState::Active),
+                ..Default::default()
+            };
+            let _ = window.set_effects(config);
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (ctx, suppressed);
     Ok(Value::Null)
 }
 
