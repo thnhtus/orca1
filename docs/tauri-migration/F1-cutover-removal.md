@@ -43,3 +43,5 @@ Mục tiêu: chuyển phát hành mặc định sang Tauri, theo dõi ổn đị
 - [ ] Không còn package `electron*`, `src/preload/`, `electron.vite.config.ts` hay import `electron` trong source, config, scripts và CI.
 - [ ] Bản phát hành Tauri là bản duy nhất trên mọi kênh và mọi OS, không có fallback Electron.
 - [ ] Lưu đầy đủ commit SHA và log lệnh kiểm chứng của F1.5 vào [README.md](README.md).
+
+> Ghi chú 2026-12-13: F1 cutover chỉ bắt đầu sau khi E1 (packaging/signing), E2 (data upgrade 3 OS), E3 (QA/security/benchmark) đạt gate. Hiện chưa đủ điều kiện; không xóa Electron trong phase này.

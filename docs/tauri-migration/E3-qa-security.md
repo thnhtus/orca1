@@ -49,3 +49,5 @@ Mục tiêu: xác nhận toàn diện chất lượng, bảo mật và hiệu n�
 - [ ] 0 P0 Blocker; 0 lỗi bảo mật Critical/High chưa xử lý.
 - [ ] Golden E2E pass trên macOS, Windows, Linux với bằng chứng log/artifact.
 - [ ] Báo cáo benchmark trước/sau hoàn chỉnh và đạt ngưỡng mục tiêu.
+
+> Ghi chú 2026-12-13: E3.1 golden journeys + E3.2 chaos + E3.4 benchmark cần chạy trên 3 OS + harness E2E; E3.3 security audit một phần đã có (CSP + capabilities tối thiểu cho main/popout windows, path traversal tests, redact token trong log). Toàn bộ E3 để cho phase QA/CI đa nền tảng.
