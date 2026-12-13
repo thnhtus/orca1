@@ -28,6 +28,9 @@ release/
 native/**/.build/
 native/windows-cli-launcher/target/
 native/windows-agent-hook/target/
+# Cargo output for the Tauri host and the Rust PTY daemon.
+native/orca-tauri/target/
+native/orca-pty-daemon/target/
 # node-gyp output for the Windows native addons; generated per host and ABI.
 native/windows-notifications/build/
 native/windows-notifications/bin/
@@ -106,6 +109,8 @@ docs/**
 !docs/styleguide/**
 !docs/agents-md-refs/
 !docs/agents-md-refs/**
+!docs/tauri-migration/
+!docs/tauri-migration/**
 !docs/agent-skill-sharing-implementation-checklist.md
 !docs/mobile-terminal-shortcut-bar.md
 

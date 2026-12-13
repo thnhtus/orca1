@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "popout-windows",
+  "description": "The dashboard and workspace-space popouts relay state through host events only; no filesystem, shell or plugin capabilities.",
+  "windows": ["dashboardPopout", "workspaceSpacePopout"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

@@ -1,0 +1,937 @@
+[
+  {
+    "file": "src/preload/api/agent-accounts/agent-account-api.ts",
+    "valueApis": [],
+    "typeApis": [
+      "CodexAccountsApi",
+      "ClaudeAccountsApi",
+      "GrokAccountsApi",
+      "CursorAccountsApi",
+      "MinimaxCredentialsApi",
+      "ZcodePlanCredentialsApi",
+      "CodexConfigSyncApi"
+    ]
+  },
+  {
+    "file": "src/preload/api/agent-accounts/claude-accounts-bridge.ts",
+    "valueApis": ["claudeAccountsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/agent-accounts/codex-accounts-bridge.ts",
+    "valueApis": ["codexAccountsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/agent-accounts/codex-config-sync-bridge.ts",
+    "valueApis": ["codexConfigSyncApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/agent-accounts/cursor-accounts-bridge.ts",
+    "valueApis": ["cursorAccountsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/agent-accounts/grok-accounts-bridge.ts",
+    "valueApis": ["grokAccountsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/agent-accounts/minimax-credentials-bridge.ts",
+    "valueApis": ["minimaxCredentialsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/agent-accounts/opencode-go-credentials-bridge.ts",
+    "valueApis": ["opencodeGoCredentialsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/agent-accounts/zcode-plan-credentials-bridge.ts",
+    "valueApis": ["zcodePlanCredentialsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/agent-hooks/agent-hook-api.ts",
+    "valueApis": [],
+    "typeApis": ["HooksApi"]
+  },
+  {
+    "file": "src/preload/api/agent-hooks/hooks-bridge.ts",
+    "valueApis": ["hooksApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/agent-status/agent-awake-bridge.ts",
+    "valueApis": ["agentAwakeApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/agent-status/agent-status-api.ts",
+    "valueApis": [],
+    "typeApis": ["AgentStatusApi", "AgentAwakeApi"]
+  },
+  {
+    "file": "src/preload/api/agent-status/agent-status-bridge.ts",
+    "valueApis": ["agentStatusApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/agent-usage/agent-usage-api.ts",
+    "valueApis": [],
+    "typeApis": [
+      "UsageProviderApi",
+      "ClaudeUsageApi",
+      "CodexUsageApi",
+      "OpenCodeUsageApi",
+      "MuseUsageApi",
+      "RateLimitsApi"
+    ]
+  },
+  {
+    "file": "src/preload/api/agent-usage/claude-usage-bridge.ts",
+    "valueApis": ["claudeUsageApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/agent-usage/codex-usage-bridge.ts",
+    "valueApis": ["codexUsageApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/agent-usage/muse-usage-bridge.ts",
+    "valueApis": ["museUsageApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/agent-usage/open-code-usage-bridge.ts",
+    "valueApis": ["openCodeUsageApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/agent-usage/rate-limits-bridge.ts",
+    "valueApis": ["rateLimitsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/ai-vault/ai-vault-api.ts",
+    "valueApis": [],
+    "typeApis": ["AiVaultApi"]
+  },
+  {
+    "file": "src/preload/api/ai-vault/ai-vault-bridge.ts",
+    "valueApis": ["aiVaultApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/app-api.ts",
+    "valueApis": [],
+    "typeApis": ["AppApi", "PlatformApi", "E2EApi"]
+  },
+  {
+    "file": "src/preload/api/app-bridge.ts",
+    "valueApis": ["appApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/automations/automation-api.ts",
+    "valueApis": [],
+    "typeApis": ["AutomationsApi"]
+  },
+  {
+    "file": "src/preload/api/automations/automations-bridge.ts",
+    "valueApis": ["automationsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/avatar-generation-bridge.ts",
+    "valueApis": ["avatarGenerationApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/bot-changes-api.ts",
+    "valueApis": [],
+    "typeApis": ["BotChangesApi"]
+  },
+  {
+    "file": "src/preload/api/bot-changes-bridge.ts",
+    "valueApis": ["botChangesApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/bot-link-event-api.ts",
+    "valueApis": [],
+    "typeApis": ["BotLinkEventApi"]
+  },
+  {
+    "file": "src/preload/api/browser/browser-agent-presence-api.ts",
+    "valueApis": [],
+    "typeApis": ["BrowserAgentPresenceApi"]
+  },
+  {
+    "file": "src/preload/api/browser/browser-api.ts",
+    "valueApis": [],
+    "typeApis": ["BrowserApi"]
+  },
+  {
+    "file": "src/preload/api/browser/browser-bridge-extension-context-menu.ts",
+    "valueApis": ["browserExtensionContextMenuApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/browser/browser-bridge-extension-side-panels.ts",
+    "valueApis": ["browserExtensionSidePanelApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/browser/browser-bridge-extension-toolbar.ts",
+    "valueApis": ["browserExtensionToolbarApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/browser/browser-bridge-extension-webstore.ts",
+    "valueApis": ["browserExtensionWebStoreApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/browser/browser-bridge-extensions.ts",
+    "valueApis": ["browserExtensionsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/browser/browser-bridge-guest-discard.ts",
+    "valueApis": ["browserGuestDiscardApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/browser/browser-bridge-guest-registration-and-downloads.ts",
+    "valueApis": ["browserGuestRegistrationAndDownloadsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/browser/browser-bridge-page-interaction-and-sessions.ts",
+    "valueApis": ["browserPageInteractionAndSessionsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/browser/browser-bridge-remote-host-control.ts",
+    "valueApis": ["browserRemoteHostControlApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/browser/browser-bridge.ts",
+    "valueApis": ["browserApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/browser/browser-extension-context-menu-api.ts",
+    "valueApis": [],
+    "typeApis": ["BrowserExtensionContextMenuApi"]
+  },
+  {
+    "file": "src/preload/api/browser/browser-extension-side-panel-api.ts",
+    "valueApis": [],
+    "typeApis": ["BrowserExtensionSidePanelApi"]
+  },
+  {
+    "file": "src/preload/api/browser/browser-extension-toolbar-api.ts",
+    "valueApis": [],
+    "typeApis": ["BrowserExtensionToolbarApi"]
+  },
+  {
+    "file": "src/preload/api/browser/browser-extension-webstore-api.ts",
+    "valueApis": [],
+    "typeApis": ["BrowserExtensionWebStoreApi"]
+  },
+  {
+    "file": "src/preload/api/browser/browser-grab-api.ts",
+    "valueApis": [],
+    "typeApis": ["BrowserGrabApi"]
+  },
+  {
+    "file": "src/preload/api/browser/browser-passwords-api.ts",
+    "valueApis": [],
+    "typeApis": ["BrowserPasswordsApi"]
+  },
+  {
+    "file": "src/preload/api/browser/browser-passwords-bridge.ts",
+    "valueApis": ["browserPasswordsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/browser/browser-session-cookie-api.ts",
+    "valueApis": [],
+    "typeApis": ["BrowserSessionCookieApi"]
+  },
+  {
+    "file": "src/preload/api/browser/browser-tab-audio-api.ts",
+    "valueApis": [],
+    "typeApis": ["BrowserTabAudioApi"]
+  },
+  {
+    "file": "src/preload/api/cli-install/cli-bridge.ts",
+    "valueApis": ["cliApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/cli-install/cli-install-api.ts",
+    "valueApis": [],
+    "typeApis": ["CliApi"]
+  },
+  {
+    "file": "src/preload/api/cloud-workspaces/ephemeral-vm-api.ts",
+    "valueApis": [],
+    "typeApis": ["EphemeralVmApi"]
+  },
+  {
+    "file": "src/preload/api/cloud-workspaces/ephemeral-vm-bridge.ts",
+    "valueApis": ["ephemeralVmApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/desktop-permissions/computer-use-permissions-bridge.ts",
+    "valueApis": ["computerUsePermissionsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/desktop-permissions/developer-permissions-bridge.ts",
+    "valueApis": ["developerPermissionsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/desktop-permissions/macos-tcc-prompts-bridge.ts",
+    "valueApis": ["macosTccPromptsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/desktop-permissions/os-permission-api.ts",
+    "valueApis": [],
+    "typeApis": [
+      "NotificationsApi",
+      "MacosTccPromptsApi",
+      "DeveloperPermissionsApi",
+      "ComputerUsePermissionsApi"
+    ]
+  },
+  {
+    "file": "src/preload/api/diagnostics/background-worker-api.ts",
+    "valueApis": [],
+    "typeApis": ["BackgroundWorkerApi"]
+  },
+  {
+    "file": "src/preload/api/diagnostics/background-worker-bridge.ts",
+    "valueApis": ["backgroundWorkerApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/diagnostics/crash-report-api.ts",
+    "valueApis": [],
+    "typeApis": ["CrashReportsApi", "FeedbackApi"]
+  },
+  {
+    "file": "src/preload/api/diagnostics/crash-reports-bridge.ts",
+    "valueApis": ["crashReportsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/diagnostics/diagnostics-bridge.ts",
+    "valueApis": ["diagnosticsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/diagnostics/e2e-bridge.ts",
+    "valueApis": ["e2eApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/diagnostics/feedback-bridge.ts",
+    "valueApis": ["feedbackApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/diagnostics/memory-bridge.ts",
+    "valueApis": ["memoryApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/diagnostics/stats-bridge.ts",
+    "valueApis": ["statsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/diagnostics/telemetry-api.ts",
+    "valueApis": [],
+    "typeApis": ["StatsApi", "MemoryApi", "DiagnosticsApi", "TelemetryApi"]
+  },
+  {
+    "file": "src/preload/api/document-preview/doc-preview-api.ts",
+    "valueApis": [],
+    "typeApis": ["DocPreviewApi"]
+  },
+  {
+    "file": "src/preload/api/document-preview/doc-preview-bridge.ts",
+    "valueApis": ["docPreviewApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/document-preview/export-bridge.ts",
+    "valueApis": ["exportApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/document-preview/notebook-bridge.ts",
+    "valueApis": ["notebookApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/emulator/emulator-api.ts",
+    "valueApis": [],
+    "typeApis": ["EmulatorApi"]
+  },
+  {
+    "file": "src/preload/api/emulator/emulator-bridge.ts",
+    "valueApis": ["emulatorApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/filesystem/filesystem-api.ts",
+    "valueApis": [],
+    "typeApis": ["ExportApi", "FilesystemApi"]
+  },
+  {
+    "file": "src/preload/api/filesystem/fs-bridge.ts",
+    "valueApis": ["fsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/github/cache-bridge.ts",
+    "valueApis": ["cacheApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/github/gh-bridge-mutations-and-projects.ts",
+    "valueApis": ["ghMutationsAndProjectsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/github/gh-bridge-pull-requests-and-work-items.ts",
+    "valueApis": ["ghPullRequestsAndWorkItemsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/github/gh-bridge.ts",
+    "valueApis": ["ghApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/github/github-account-api.ts",
+    "valueApis": [],
+    "typeApis": ["GithubAccountApi"]
+  },
+  {
+    "file": "src/preload/api/github/github-pull-request-api.ts",
+    "valueApis": [],
+    "typeApis": ["GithubPullRequestApi"]
+  },
+  {
+    "file": "src/preload/api/github/github-work-item-api.ts",
+    "valueApis": [],
+    "typeApis": ["GithubWorkItemApi"]
+  },
+  {
+    "file": "src/preload/api/gitlab/gitlab-api.ts",
+    "valueApis": [],
+    "typeApis": ["GitLabApi"]
+  },
+  {
+    "file": "src/preload/api/gitlab/gitlab.ts",
+    "valueApis": ["glApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/google-setup-api.ts",
+    "valueApis": [],
+    "typeApis": ["GoogleSetupApi"]
+  },
+  {
+    "file": "src/preload/api/google-setup-bridge.ts",
+    "valueApis": ["googleSetupApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/hosted-review/bitbucket-bridge.ts",
+    "valueApis": ["bitbucketApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/hosted-review/hosted-review-api.ts",
+    "valueApis": [],
+    "typeApis": ["HostedReviewApi", "BitbucketApi"]
+  },
+  {
+    "file": "src/preload/api/hosted-review/hosted-review-bridge.ts",
+    "valueApis": ["hostedReviewApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/link-preview/link-preview-api.ts",
+    "valueApis": [],
+    "typeApis": ["LinkPreviewApi"]
+  },
+  {
+    "file": "src/preload/api/link-preview/link-preview-bridge.ts",
+    "valueApis": ["linkPreviewApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/mobile/legacy-relay-bridge-api.ts",
+    "valueApis": ["legacyRelayBridgeApi"],
+    "typeApis": ["LegacyRelayBridgeApi"]
+  },
+  {
+    "file": "src/preload/api/mobile/mobile-api.ts",
+    "valueApis": [],
+    "typeApis": ["MobileApi"]
+  },
+  {
+    "file": "src/preload/api/mobile/mobile-bridge.ts",
+    "valueApis": ["mobileApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/native-chat/native-chat-api.ts",
+    "valueApis": [],
+    "typeApis": ["NativeChatApi"]
+  },
+  {
+    "file": "src/preload/api/native-chat/native-chat-bridge.ts",
+    "valueApis": ["nativeChatApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/notifications/notifications-bridge.ts",
+    "valueApis": ["notificationsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/onboarding/onboarding-api.ts",
+    "valueApis": [],
+    "typeApis": ["OnboardingApi", "StarNagApi"]
+  },
+  {
+    "file": "src/preload/api/onboarding/onboarding-bridge.ts",
+    "valueApis": ["onboardingApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/onboarding/star-nag-bridge.ts",
+    "valueApis": ["starNagApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/orca-uninstall/orca-uninstall-api.ts",
+    "valueApis": [],
+    "typeApis": ["OrcaUninstallApi"]
+  },
+  {
+    "file": "src/preload/api/orca-uninstall/orca-uninstall-bridge.ts",
+    "valueApis": ["orcaUninstallApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/pets/pet-api.ts",
+    "valueApis": [],
+    "typeApis": ["PetApi"]
+  },
+  {
+    "file": "src/preload/api/pets/pet-bridge.ts",
+    "valueApis": ["petApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/platform-bridge.ts",
+    "valueApis": ["platformApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/plugins/plugin-host-api.ts",
+    "valueApis": [],
+    "typeApis": ["PluginsApi"]
+  },
+  {
+    "file": "src/preload/api/plugins/plugins-bridge.ts",
+    "valueApis": ["pluginsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/preferences/keybindings-bridge.ts",
+    "valueApis": ["keybindingsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/preferences/settings-api.ts",
+    "valueApis": [],
+    "typeApis": ["SettingsApi", "KeybindingsApi"]
+  },
+  {
+    "file": "src/preload/api/preferences/settings-bridge.ts",
+    "valueApis": ["settingsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/preflight/preflight-api.ts",
+    "valueApis": [],
+    "typeApis": ["PreflightApi"]
+  },
+  {
+    "file": "src/preload/api/preflight/preflight-bridge.ts",
+    "valueApis": ["preflightApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/profiles/orca-profile-api.ts",
+    "valueApis": [],
+    "typeApis": ["OrcaProfileApi"]
+  },
+  {
+    "file": "src/preload/api/profiles/orca-profiles-bridge.ts",
+    "valueApis": ["orcaProfilesApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/projects/project-groups-bridge.ts",
+    "valueApis": ["projectGroupsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/projects/projects-bridge.ts",
+    "valueApis": ["projectsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/projects/repos-bridge.ts",
+    "valueApis": ["reposApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/projects/repository-api.ts",
+    "valueApis": [],
+    "typeApis": ["RepositoryApi", "ProjectsApi", "ProjectGroupsApi"]
+  },
+  {
+    "file": "src/preload/api/runtime/managed-orcad-api.ts",
+    "valueApis": ["managedOrcadApi"],
+    "typeApis": ["ManagedOrcadPreloadApi"]
+  },
+  {
+    "file": "src/preload/api/runtime/runtime-api.ts",
+    "valueApis": [],
+    "typeApis": ["RuntimeApi"]
+  },
+  {
+    "file": "src/preload/api/runtime/runtime-bridge.ts",
+    "valueApis": ["runtimeApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/runtime/runtime-environments-bridge.ts",
+    "valueApis": ["runtimeEnvironmentsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/runtime/runtime-port-forwards-api.ts",
+    "valueApis": ["runtimePortForwardsApi"],
+    "typeApis": ["RuntimePortForwardsPreloadApi"]
+  },
+  {
+    "file": "src/preload/api/skills/agent-skill-api.ts",
+    "valueApis": [],
+    "typeApis": ["SkillsApi"]
+  },
+  {
+    "file": "src/preload/api/skills/skills-bridge.ts",
+    "valueApis": ["skillsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/slack-hand-off-api.ts",
+    "valueApis": [],
+    "typeApis": ["SlackHandOffApi"]
+  },
+  {
+    "file": "src/preload/api/slack-hand-off-bridge.ts",
+    "valueApis": ["slackHandOffApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/source-control/git-bridge.ts",
+    "valueApis": ["gitApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/source-control/git-inspection-api.ts",
+    "valueApis": [],
+    "typeApis": ["GitInspectionApi"]
+  },
+  {
+    "file": "src/preload/api/source-control/git-operation-api.ts",
+    "valueApis": [],
+    "typeApis": ["GitOperationApi"]
+  },
+  {
+    "file": "src/preload/api/source-control/sparse-presets-bridge.ts",
+    "valueApis": ["sparsePresetsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/speech/speech-api.ts",
+    "valueApis": [],
+    "typeApis": ["SpeechApi"]
+  },
+  {
+    "file": "src/preload/api/speech/speech-bridge.ts",
+    "valueApis": ["speechApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/ssh/ssh-api.ts",
+    "valueApis": [],
+    "typeApis": ["SshApi"]
+  },
+  {
+    "file": "src/preload/api/ssh/ssh-bridge.ts",
+    "valueApis": ["sshApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/terminal/git-bash-bridge.ts",
+    "valueApis": ["gitBashApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/terminal/plain-ssh-terminal-bridge.ts",
+    "valueApis": ["plainSshTerminalApi"],
+    "typeApis": ["PlainSshTerminalApi"]
+  },
+  {
+    "file": "src/preload/api/terminal/pty-api.ts",
+    "valueApis": [],
+    "typeApis": ["PtyApi"]
+  },
+  {
+    "file": "src/preload/api/terminal/pty-bridge-session-control.ts",
+    "valueApis": ["ptySessionControlApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/terminal/pty-bridge-stream-and-serialization.ts",
+    "valueApis": ["ptyStreamAndSerializationApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/terminal/pty-bridge.ts",
+    "valueApis": ["ptyApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/terminal/pty-management-api.ts",
+    "valueApis": [],
+    "typeApis": ["PtyManagementApi"]
+  },
+  {
+    "file": "src/preload/api/terminal/pwsh-bridge.ts",
+    "valueApis": ["pwshApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/terminal/shell-api.ts",
+    "valueApis": [],
+    "typeApis": ["ShellApi"]
+  },
+  {
+    "file": "src/preload/api/terminal/shell-bridge.ts",
+    "valueApis": ["shellApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/terminal/terminal-preview-bridge.ts",
+    "valueApis": ["terminalPreviewApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/updater/updater-api.ts",
+    "valueApis": [],
+    "typeApis": ["UpdaterApi"]
+  },
+  {
+    "file": "src/preload/api/updater/updater-bridge.ts",
+    "valueApis": ["updaterApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/window-ui/app-icon-api.ts",
+    "valueApis": [],
+    "typeApis": ["AppIconApi"]
+  },
+  {
+    "file": "src/preload/api/window-ui/app-icon-bridge.ts",
+    "valueApis": ["appIconApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/window-ui/dashboard-api.ts",
+    "valueApis": [],
+    "typeApis": ["DashboardApi", "TerminalPreviewApi"]
+  },
+  {
+    "file": "src/preload/api/window-ui/dashboard-bridge.ts",
+    "valueApis": ["dashboardApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/window-ui/ui-bridge-clipboard-and-window-controls.ts",
+    "valueApis": ["uiClipboardAndWindowControlsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/window-ui/ui-bridge-state-and-menu-commands.ts",
+    "valueApis": ["uiStateAndMenuCommandsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/window-ui/ui-bridge-tab-and-browser-commands.ts",
+    "valueApis": ["uiTabAndBrowserCommandsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/window-ui/ui-bridge-terminal-and-session-tabs.ts",
+    "valueApis": ["uiTerminalAndSessionTabsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/window-ui/ui-bridge.ts",
+    "valueApis": ["uiApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/window-ui/ui-command-event-api.ts",
+    "valueApis": [],
+    "typeApis": ["UiCommandEventApi"]
+  },
+  {
+    "file": "src/preload/api/window-ui/ui-sleeping-mail-api.ts",
+    "valueApis": ["sleepingMailUiApi"],
+    "typeApis": ["SleepingMailUiApi"]
+  },
+  {
+    "file": "src/preload/api/window-ui/ui-window-api.ts",
+    "valueApis": [],
+    "typeApis": ["UiWindowApi"]
+  },
+  {
+    "file": "src/preload/api/work-items/jira-api.ts",
+    "valueApis": [],
+    "typeApis": ["JiraApi"]
+  },
+  {
+    "file": "src/preload/api/work-items/jira-bridge.ts",
+    "valueApis": ["jiraApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/work-items/linear-api.ts",
+    "valueApis": [],
+    "typeApis": ["LinearApi"]
+  },
+  {
+    "file": "src/preload/api/work-items/linear-bridge.ts",
+    "valueApis": ["linearApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/workspaces/folder-workspaces-bridge.ts",
+    "valueApis": ["folderWorkspacesApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/workspaces/localhost-worktree-labels-bridge.ts",
+    "valueApis": ["localhostWorktreeLabelsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/workspaces/session-bridge.ts",
+    "valueApis": ["sessionApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/workspaces/workspace-cleanup-api.ts",
+    "valueApis": [],
+    "typeApis": ["WorkspaceCleanupApi", "WorkspaceSpaceApi"]
+  },
+  {
+    "file": "src/preload/api/workspaces/workspace-cleanup-bridge.ts",
+    "valueApis": ["workspaceCleanupApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/workspaces/workspace-port-api.ts",
+    "valueApis": [],
+    "typeApis": ["WorkspacePortsApi", "LocalhostWorktreeLabelsApi"]
+  },
+  {
+    "file": "src/preload/api/workspaces/workspace-ports-bridge.ts",
+    "valueApis": ["workspacePortsApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/workspaces/workspace-session-api.ts",
+    "valueApis": [],
+    "typeApis": ["WorkspaceSessionApi"]
+  },
+  {
+    "file": "src/preload/api/workspaces/workspace-space-bridge.ts",
+    "valueApis": ["workspaceSpaceApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/workspaces/worktree-api.ts",
+    "valueApis": [],
+    "typeApis": ["WorktreeApi", "FolderWorkspacesApi", "SparsePresetsApi"]
+  },
+  {
+    "file": "src/preload/api/workspaces/worktrees-bridge.ts",
+    "valueApis": ["worktreesApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/wsl/wsl-bridge.ts",
+    "valueApis": ["wslApi"],
+    "typeApis": []
+  },
+  {
+    "file": "src/preload/api/wsl/wsl-drive-project-bridge.ts",
+    "valueApis": ["wslDriveProjectApi"],
+    "typeApis": ["WslDriveProjectApi"]
+  },
+  {
+    "file": "src/preload/api/wsl/wsl-drive-unc-conversion-bridge.ts",
+    "valueApis": ["wslDriveUncConversionApi"],
+    "typeApis": ["WslDriveUncConversionApi"]
+  },
+  {
+    "file": "src/preload/api/wsl/wsl-hosts-api.ts",
+    "valueApis": [],
+    "typeApis": ["WslHostsPreloadApi"]
+  },
+  {
+    "file": "src/preload/api/wsl/wsl-move-bridge.ts",
+    "valueApis": ["wslMoveApi"],
+    "typeApis": ["WslMoveApi"]
+  },
+  {
+    "file": "src/preload/api-types.ts",
+    "valueApis": [],
+    "typeApis": ["PreloadApi"]
+  }
+]

@@ -28,6 +28,7 @@ export const STRUCTURED_CHAT_LANES = [
   { directory: ['src', 'main', 'claude'] },
   { directory: ['src', 'main', 'codex'] },
   { directory: ['src', 'shared'] },
+  { directory: ['src', 'renderer', 'src', 'tauri-host'] },
   { directory: ['src', 'packages', 'process-host', 'src'] },
   {
     directory: ['src', 'main', 'runtime'],

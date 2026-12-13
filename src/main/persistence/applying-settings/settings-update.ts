@@ -38,8 +38,8 @@ import {
 import { mergeLegacyCommitMessageAiIntoSourceControlAi } from '../../../shared/source-control/ai/settings/source-control-ai-legacy-reconciliation'
 import { normalizeSourceControlAiSettings } from '../../../shared/source-control/ai/settings/source-control-ai-settings'
 import { projectSourceControlAiToLegacyCommitMessageAi } from '../../../shared/source-control/ai/settings/source-control-ai-legacy-projection'
-import type { ProtectedSecretPersistence } from '../../credentials/protected-secret-persistence'
-import { normalizeNotificationSettings } from './onboarding-normalization'
+import type { ProtectedSecretPersistence } from '../../../shared/secrets/protected-secret-persistence'
+import { normalizeNotificationSettings } from '../../../shared/onboarding/onboarding-normalization'
 import { retireLegacyInstructionsForClearedTextActionRecipes } from './source-control-settings'
 import {
   buildWorkspaceDirHistoryForUpdate,

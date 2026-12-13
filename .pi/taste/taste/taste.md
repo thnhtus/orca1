@@ -1,0 +1,2 @@
+- When presented with a choice between finishing remaining scope piecemeal vs. doing everything, prefers doing it all at once rather than being asked to prioritize slices. Confidence: 0.8
+- Prefers using generator script to create stub files for both Rust + TS proxies. Confidence: 0.8

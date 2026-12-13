@@ -1,0 +1,49 @@
+name: Tauri host check
+on:
+  pull_request:
+    paths:
+      - 'native/orca-tauri/**'
+      - 'src/renderer/src/tauri-host/**'
+      - 'src/shared/**'
+      - 'config/vite.tauri.config.ts'
+      - '.github/workflows/tauri-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tauri-check:
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install Linux WebKitGTK dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          node-version: '24'
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native/orca-tauri
+      - name: Format, clippy, and Rust unit tests
+        run: |
+          cargo fmt --manifest-path native/orca-tauri/Cargo.toml --check
+          cargo clippy --manifest-path native/orca-tauri/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path native/orca-tauri/Cargo.toml
+      - name: Contract tests and web typecheck
+        run: |
+          pnpm exec vitest run --config config/vitest.config.ts src/renderer/src/tauri-host/host-call-contract.test.ts --maxWorkers=2
+          pnpm run tc:web
+      - name: Build Tauri host (packaged)
+        run: |
+          pnpm run build:tauri:web
+          node native/orca-tauri/scripts/build.mjs

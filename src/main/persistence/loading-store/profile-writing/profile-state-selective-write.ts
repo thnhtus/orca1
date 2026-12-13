@@ -1,4 +1,4 @@
-import type { ProtectedSecretRetentionUpdate } from '../../../credentials/protected-secret-persistence'
+import type { ProtectedSecretRetentionUpdate } from '../../../../shared/secrets/protected-secret-persistence'
 import type {
   ProfileStateAuthority,
   ProfileStateDomainReplacement,

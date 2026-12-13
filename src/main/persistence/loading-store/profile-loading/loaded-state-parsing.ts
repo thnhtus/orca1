@@ -13,7 +13,7 @@ import { logStartupMilestone } from '../../../startup/diagnostics/startup-diagno
 import {
   PROTECTED_SECRET_SLOT,
   sshPtyOwnerLeaseSecretSlot
-} from '../../../credentials/protected-secret-persistence'
+} from '../../../../shared/secrets/protected-secret-persistence'
 import {
   isLegacyOpenCodeSessionCookie,
   isLegacySshPtyOwnerLease

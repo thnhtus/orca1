@@ -18,12 +18,12 @@ import {
   normalizeRightSidebarTab,
   normalizeShowDotfilesByWorktree,
   normalizeSortBy
-} from '../../applying-settings/ui-selection-normalization'
-import { stripMainOwnedTelemetryMarkerFromUI } from '../../applying-settings/ui-interaction-merge'
+} from '../../../../shared/ui-state/ui-selection-normalization'
+import { stripMainOwnedTelemetryMarkerFromUI } from '../../../../shared/ui-state/ui-interaction-merge'
 import {
   readDeprecatedExperimentFlag,
   resolveSetupGuideSidebarDismissedOnLoad
-} from '../../applying-settings/onboarding-normalization'
+} from '../../../../shared/onboarding/onboarding-normalization'
 import type { PersistedState } from '../../../../shared/orca-profiles/persisted-state-types'
 import type { OnboardingState } from '../../../../shared/onboarding/onboarding-state-types'
 

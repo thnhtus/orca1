@@ -4,8 +4,8 @@ import type {
   RemovedSshTargetTombstone,
   SshTarget
 } from '../../../shared/remote-runtime/ssh/ssh-types'
-import type { ProtectedSecretPersistence } from '../../credentials/protected-secret-persistence'
-import { sshPtyOwnerLeaseSecretSlot } from '../../credentials/protected-secret-persistence'
+import type { ProtectedSecretPersistence } from '../../../shared/secrets/protected-secret-persistence'
+import { sshPtyOwnerLeaseSecretSlot } from '../../../shared/secrets/protected-secret-persistence'
 import {
   MAX_REMOVED_SSH_TARGET_TOMBSTONES,
   capRemovedSshTargetTombstones,

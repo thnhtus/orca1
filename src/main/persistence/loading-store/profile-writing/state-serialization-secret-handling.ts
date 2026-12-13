@@ -11,7 +11,7 @@ import {
   sshPtyOwnerLeaseSecretSlot,
   type ProtectedSecretPlaintext,
   type ProtectedSecretRetentionUpdate
-} from '../../../credentials/protected-secret-persistence'
+} from '../../../../shared/secrets/protected-secret-persistence'
 import { stripRetiredGlobalSettings } from '../../applying-settings/terminal-settings-migrations'
 import { LEGACY_OPENCODE_GO_API_KEY_SLOT } from '../profile-loading/legacy-opencode-go-api-key-migration'
 import { omitDefaultWorktreeMetaFieldsInMap } from '../../../../shared/worktree/metadata/meta-persisted-defaults'
