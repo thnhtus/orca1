@@ -9,6 +9,8 @@ Mục tiêu: làm chủ hoàn toàn tầng lưu trữ SQLite, file hệ thống 
 
 ### D3.1 — Kiến trúc SQLite & profile-state concurrency (ĐANG LÀM)
 
+Kế hoạch chi tiết 4 bước: [D3.1-connection-pool-plan.md](D3.1-connection-pool-plan.md).
+
 > Ghi chú 2026-12-13: baseline đã có WAL + busy_timeout (5s) tại storage.rs. Connection pool/writer serialized + journal-file-lock tích hợp hoãn cho phase sau (rủi ro cao, cần refactor storage 1245 dòng).
 
 - [ ] Nâng cấp `native/orca-tauri/src/storage.rs` từ kiểu mở/đóng từng lệnh sang connection pool/writer serialized (`WAL` mode, `busy_timeout`, fsync bền vững tương đương `golden-posix-profile-index-fsync`) + tích hợp `native/journal-file-lock` để tránh đụng lock giữa tiến trình. (Đã sửa fallback `USERPROFILE` trên Windows cho `keybindings_path`.)
