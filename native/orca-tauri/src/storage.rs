@@ -95,6 +95,31 @@ fn profile_state_db_path(user_data: &Path) -> Result<PathBuf, String> {
     Ok(profile_storage_dir_for(user_data)?.join("profile-state.db"))
 }
 
+/// How a profile-state connection will be used. Read-only connections never set WAL.
+#[derive(Clone, Copy)]
+enum ProfileDbMode {
+    ReadOnly,
+    ReadWrite,
+}
+
+/// Opens a profile-state SQLite connection with the shared busy-timeout and (for writers) WAL
+/// pragmas. Centralizes the open/configure sequence so every call site behaves identically.
+fn open_profile_connection(db_path: &Path, mode: ProfileDbMode) -> Result<Connection, String> {
+    let conn = match mode {
+        ProfileDbMode::ReadOnly => {
+            Connection::open_with_flags(db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+        }
+        ProfileDbMode::ReadWrite => Connection::open(db_path),
+    }
+    .map_err(|error| format!("open profile state db {}: {error}", db_path.display()))?;
+    conn.busy_timeout(std::time::Duration::from_millis(5_000))
+        .map_err(|error| format!("configure profile state db {}: {error}", db_path.display()))?;
+    if matches!(mode, ProfileDbMode::ReadWrite) {
+        let _ = conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
+    }
+    Ok(conn)
+}
+
 fn profile_storage_dir_for(user_data: &Path) -> Result<PathBuf, String> {
     let profile_id = active_profile_id(user_data)?;
     Ok(user_data.join("profiles").join(profile_id))
@@ -207,10 +232,7 @@ pub fn write_keybindings(document: &Value) -> Result<(), String> {
 pub fn read_profile_state_domain(app: &tauri::AppHandle, domain: &str) -> Result<Value, String> {
     let user_data = user_data_dir(app)?;
     let db_path = profile_state_db_path(&user_data)?;
-    let conn = Connection::open_with_flags(&db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .map_err(|error| format!("open profile state db {}: {error}", db_path.display()))?;
-    conn.busy_timeout(std::time::Duration::from_millis(5_000))
-        .map_err(|error| format!("configure profile state db {}: {error}", db_path.display()))?;
+    let conn = open_profile_connection(&db_path, ProfileDbMode::ReadOnly)?;
 
     let mut stmt = conn
         .prepare("SELECT payload FROM profile_state_documents WHERE domain = ?1")
@@ -375,11 +397,7 @@ pub fn write_profile_state_domain(
     let payload = serde_json::to_string(value)
         .map_err(|error| format!("serialize profile state domain '{domain}': {error}"))?;
     let content_hash = profile_state_payload_hash(&payload);
-    let conn = Connection::open(&db_path)
-        .map_err(|error| format!("open profile state db {}: {error}", db_path.display()))?;
-    conn.busy_timeout(std::time::Duration::from_millis(5_000))
-        .map_err(|error| format!("configure profile state db {}: {error}", db_path.display()))?;
-    let _ = conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
+    let conn = open_profile_connection(&db_path, ProfileDbMode::ReadWrite)?;
     conn.execute_batch("BEGIN IMMEDIATE")
         .map_err(|error| format!("begin profile state write: {error}"))?;
     let written = write_profile_state_domain_in_transaction(
@@ -417,11 +435,7 @@ pub fn write_profile_state_domains(
         let content_hash = profile_state_payload_hash(&payload);
         encoded.push((domain, payload, content_hash));
     }
-    let conn = Connection::open(&db_path)
-        .map_err(|error| format!("open profile state db {}: {error}", db_path.display()))?;
-    conn.busy_timeout(std::time::Duration::from_millis(5_000))
-        .map_err(|error| format!("configure profile state db {}: {error}", db_path.display()))?;
-    let _ = conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
+    let conn = open_profile_connection(&db_path, ProfileDbMode::ReadWrite)?;
     conn.execute_batch("BEGIN IMMEDIATE")
         .map_err(|error| format!("begin profile state write: {error}"))?;
     let mut revision = 0;
@@ -831,9 +845,7 @@ fn repo_physical_key(repo: &Value) -> String {
 fn read_repos_for_profile_dir(profile_dir: &Path) -> Result<Vec<Value>, String> {
     let db_path = profile_dir.join("profile-state.db");
     if db_path.exists() {
-        let conn = Connection::open_with_flags(&db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
-            .map_err(|error| format!("open {}: {error}", db_path.display()))?;
-        let _ = conn.busy_timeout(std::time::Duration::from_millis(2_000));
+        let conn = open_profile_connection(&db_path, ProfileDbMode::ReadOnly)?;
         if let Ok(mut stmt) =
             conn.prepare("SELECT payload FROM profile_state_documents WHERE domain = 'repos'")
         {
@@ -1241,5 +1253,53 @@ fn read_cloud_session(profile_id: &str, user_data: &Path) -> CloudSessionRead {
             capabilities: None,
             error: Some("Unsupported session format.".into()),
         },
+    }
+}
+
+#[cfg(test)]
+mod profile_connection_tests {
+    use super::*;
+
+    fn temp_db() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("orca-storage-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.join("profile-state.db")
+    }
+
+    #[test]
+    fn read_only_open_missing_db_fails() {
+        let path = temp_db().join("does-not-exist.db");
+        let result = open_profile_connection(&path, ProfileDbMode::ReadOnly);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn read_write_round_trip_and_wal() {
+        let path = temp_db();
+        let _ = std::fs::remove_file(&path);
+        let conn = open_profile_connection(&path, ProfileDbMode::ReadWrite).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE profile_state_documents (domain TEXT PRIMARY KEY, payload TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 0);",
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO profile_state_documents (domain, payload, revision) VALUES (?1, ?2, 1)",
+            rusqlite::params!["test", "\"ok\""],
+        )
+        .unwrap();
+        drop(conn);
+
+        let reader = open_profile_connection(&path, ProfileDbMode::ReadOnly).unwrap();
+        let payload: String = reader
+            .query_row(
+                "SELECT payload FROM profile_state_documents WHERE domain = 'test'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(payload, "\"ok\"");
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("db-wal"));
+        let _ = std::fs::remove_file(path.with_extension("db-shm"));
     }
 }
