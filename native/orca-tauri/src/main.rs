@@ -570,6 +570,7 @@ fn main() {
             let kill_sessions =
                 std::env::var("ORCA_TAURI_DEV_PARENT_SHUTDOWN").is_ok_and(|v| v == "1");
             domains::pty::shutdown_host_connections(kill_sessions);
+            storage::clear_profile_writer_locks();
             if let Some(dir) = storage::fallback_logs_dir()
                 .and_then(|logs| logs.parent().map(std::path::Path::to_path_buf))
             {

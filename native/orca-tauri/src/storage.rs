@@ -111,6 +111,18 @@ fn profile_writer_lock(db_path: &Path) -> Arc<Mutex<()>> {
         .clone()
 }
 
+/// Drops all cached writer locks. Connections themselves are short-lived and already closed at
+/// the end of each transaction; this clears the per-path lock map on profile switch/shutdown so a
+/// later profile does not accumulate stale entries. Callers must ensure no writer guard is held
+/// (profile switch relaunches the app; shutdown happens after host connections stop).
+pub fn clear_profile_writer_locks() {
+    if let Some(map) = PROFILE_WRITER_LOCKS.get() {
+        if let Ok(mut guard) = map.lock() {
+            guard.clear();
+        }
+    }
+}
+
 /// How a profile-state connection will be used. Read-only connections never set WAL.
 #[derive(Clone, Copy)]
 enum ProfileDbMode {
@@ -841,6 +853,7 @@ pub fn switch_active_orca_profile(
     target["updatedAt"] = Value::from(now);
     index.active_profile_id = trimmed.to_string();
     write_profile_index_atomic(&user_data, &index)?;
+    clear_profile_writer_locks();
     Ok(serde_json::json!({ "status": "relaunching" }))
 }
 
