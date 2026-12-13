@@ -1,8 +1,9 @@
 use rusqlite::{Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use tauri::Manager;
 
 static RUNTIME_ALLOWED_FS_ROOTS: OnceLock<Mutex<Vec<PathBuf>>> = OnceLock::new();
@@ -93,6 +94,21 @@ fn active_profile_id(user_data: &Path) -> Result<String, String> {
 
 fn profile_state_db_path(user_data: &Path) -> Result<PathBuf, String> {
     Ok(profile_storage_dir_for(user_data)?.join("profile-state.db"))
+}
+
+/// Serializes all profile-state writers within this process. SQLite WAL already allows one
+/// writer, but concurrent `BEGIN IMMEDIATE` from many `spawn_blocking` threads surfaces as
+/// `SQLITE_BUSY`; a process-local mutex orders writers before they reach the database. Keyed by
+/// db path so profile switches do not share a lock. Connections are short-lived per transaction.
+static PROFILE_WRITER_LOCKS: OnceLock<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>> = OnceLock::new();
+
+fn profile_writer_lock(db_path: &Path) -> Arc<Mutex<()>> {
+    let map = PROFILE_WRITER_LOCKS.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut guard = map.lock().expect("profile writer lock map poisoned");
+    guard
+        .entry(db_path.to_path_buf())
+        .or_insert_with(|| Arc::new(Mutex::new(())))
+        .clone()
 }
 
 /// How a profile-state connection will be used. Read-only connections never set WAL.
@@ -397,27 +413,35 @@ pub fn write_profile_state_domain(
     let payload = serde_json::to_string(value)
         .map_err(|error| format!("serialize profile state domain '{domain}': {error}"))?;
     let content_hash = profile_state_payload_hash(&payload);
-    let conn = open_profile_connection(&db_path, ProfileDbMode::ReadWrite)?;
-    conn.execute_batch("BEGIN IMMEDIATE")
-        .map_err(|error| format!("begin profile state write: {error}"))?;
-    let written = write_profile_state_domain_in_transaction(
-        &conn,
-        domain,
-        &payload,
-        &content_hash,
-        expected_revision,
-    );
-    match written {
-        Ok(revision) => {
-            conn.execute_batch("COMMIT")
-                .map_err(|error| format!("commit profile state write: {error}"))?;
-            Ok(revision)
+    let writer_lock = profile_writer_lock(&db_path);
+    let writer_guard = writer_lock
+        .lock()
+        .map_err(|_| "profile writer lock poisoned".to_string())?;
+    let result = {
+        let conn = open_profile_connection(&db_path, ProfileDbMode::ReadWrite)?;
+        conn.execute_batch("BEGIN IMMEDIATE")
+            .map_err(|error| format!("begin profile state write: {error}"))?;
+        let written = write_profile_state_domain_in_transaction(
+            &conn,
+            domain,
+            &payload,
+            &content_hash,
+            expected_revision,
+        );
+        match written {
+            Ok(revision) => {
+                conn.execute_batch("COMMIT")
+                    .map_err(|error| format!("commit profile state write: {error}"))?;
+                Ok(revision)
+            }
+            Err(error) => {
+                let _ = conn.execute_batch("ROLLBACK");
+                Err(error)
+            }
         }
-        Err(error) => {
-            let _ = conn.execute_batch("ROLLBACK");
-            Err(error)
-        }
-    }
+    };
+    drop(writer_guard);
+    result
 }
 
 /// Writes several domains inside one transaction. A catalog delete spans `projectGroups`,
@@ -435,23 +459,43 @@ pub fn write_profile_state_domains(
         let content_hash = profile_state_payload_hash(&payload);
         encoded.push((domain, payload, content_hash));
     }
-    let conn = open_profile_connection(&db_path, ProfileDbMode::ReadWrite)?;
-    conn.execute_batch("BEGIN IMMEDIATE")
-        .map_err(|error| format!("begin profile state write: {error}"))?;
-    let mut revision = 0;
-    for (domain, payload, content_hash) in &encoded {
-        match write_profile_state_domain_in_transaction(&conn, domain, payload, content_hash, None)
-        {
-            Ok(written) => revision = written,
-            Err(error) => {
-                let _ = conn.execute_batch("ROLLBACK");
-                return Err(error);
+    let writer_lock = profile_writer_lock(&db_path);
+    let writer_guard = writer_lock
+        .lock()
+        .map_err(|_| "profile writer lock poisoned".to_string())?;
+    let result = {
+        let conn = open_profile_connection(&db_path, ProfileDbMode::ReadWrite)?;
+        conn.execute_batch("BEGIN IMMEDIATE")
+            .map_err(|error| format!("begin profile state write: {error}"))?;
+        let mut revision = 0;
+        let mut failed: Option<String> = None;
+        for (domain, payload, content_hash) in &encoded {
+            match write_profile_state_domain_in_transaction(
+                &conn,
+                domain,
+                payload,
+                content_hash,
+                None,
+            ) {
+                Ok(written) => revision = written,
+                Err(error) => {
+                    let _ = conn.execute_batch("ROLLBACK");
+                    failed = Some(error);
+                    break;
+                }
             }
         }
-    }
-    conn.execute_batch("COMMIT")
-        .map_err(|error| format!("commit profile state write: {error}"))?;
-    Ok(revision)
+        match failed {
+            Some(error) => Err(error),
+            None => {
+                conn.execute_batch("COMMIT")
+                    .map_err(|error| format!("commit profile state write: {error}"))?;
+                Ok(revision)
+            }
+        }
+    };
+    drop(writer_guard);
+    result
 }
 
 fn write_profile_state_domain_in_transaction(
@@ -1301,5 +1345,64 @@ mod profile_connection_tests {
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("db-wal"));
         let _ = std::fs::remove_file(path.with_extension("db-shm"));
+    }
+}
+
+#[cfg(test)]
+mod writer_serialization_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    fn writer_db() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("orca-writer-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("profile-state.db");
+        let _ = std::fs::remove_file(&path);
+        {
+            let conn = open_profile_connection(&path, ProfileDbMode::ReadWrite).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE profile_state_documents (domain TEXT PRIMARY KEY, payload TEXT NOT NULL, content_hash TEXT NOT NULL DEFAULT '', revision INTEGER NOT NULL DEFAULT 0);
+                 CREATE TABLE profile_state_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
+            )
+            .unwrap();
+        }
+        path
+    }
+
+    #[test]
+    fn concurrent_writers_serialize_without_busy() {
+        let path = writer_db();
+        let next_revision = Arc::new(AtomicU64::new(1));
+        let mut handles = Vec::new();
+        for i in 0..12 {
+            let path = path.clone();
+            let rev = Arc::clone(&next_revision);
+            handles.push(std::thread::spawn(move || {
+                let lock = profile_writer_lock(&path);
+                let _guard = lock.lock().unwrap();
+                let conn = open_profile_connection(&path, ProfileDbMode::ReadWrite).unwrap();
+                conn.execute_batch("BEGIN IMMEDIATE").unwrap();
+                let revision = rev.fetch_add(1, Ordering::SeqCst) + 1;
+                conn.execute(
+                    "INSERT INTO profile_state_documents (domain, payload, content_hash, revision)
+                     VALUES (?1, ?2, 'h', ?3)
+                     ON CONFLICT(domain) DO UPDATE SET payload=excluded.payload, revision=excluded.revision",
+                    rusqlite::params![format!("d{i}"), format!("\"v{i}\""), revision as i64],
+                )
+                .unwrap();
+                conn.execute_batch("COMMIT").unwrap();
+            }));
+        }
+        for handle in handles {
+            handle.join().unwrap();
+        }
+        let conn = open_profile_connection(&path, ProfileDbMode::ReadOnly).unwrap();
+        let count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM profile_state_documents", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(count, 12);
+        let _ = std::fs::remove_file(&path);
     }
 }
