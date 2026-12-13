@@ -643,16 +643,66 @@ fn ui_perform_native_selection_action(
     Ok(Value::Null)
 }
 
-fn ui_sync_traffic_lights(_ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
-    if let Some(factor) = params
+#[cfg(target_os = "macos")]
+fn position_macos_traffic_lights(window: &tauri::Window, zoom: f64) {
+    use objc2::msg_send;
+    let Ok(ns_window) = window.ns_window() else {
+        return;
+    };
+    // NSWindowButton constants: close=0, miniaturize=1, zoom=2.
+    const BUTTONS: [u64; 3] = [0, 1, 2];
+    const TRAFFIC_LIGHT_X: f64 = 16.0;
+    const TITLEBAR_CSS_CENTER: f64 = 18.0;
+    const TRAFFIC_LIGHT_RADIUS: f64 = 6.0;
+    let y = (TITLEBAR_CSS_CENTER * zoom - TRAFFIC_LIGHT_RADIUS).round();
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let x = TRAFFIC_LIGHT_X * scale;
+    let y_px = y * scale;
+    unsafe {
+        use objc2_app_kit::{NSWindow, NSView};
+        use objc2_foundation::{NSPoint, NSRect};
+        let ns_window = ns_window as *mut NSWindow;
+        let content_view: *mut NSView = msg_send![ns_window, contentView];
+        if content_view.is_null() {
+            return;
+        }
+        let bounds: NSRect = msg_send![content_view, bounds];
+        let titlebar_height = bounds.size.height - y_px;
+        for kind in BUTTONS {
+            let button: *mut NSView = msg_send![ns_window, standardWindowButton: kind];
+            if button.is_null() {
+                continue;
+            }
+            let _: () = msg_send![button, setFrameOrigin: NSPoint::new(x, titlebar_height)];
+        }
+    }
+}
+
+fn ui_sync_traffic_lights(ctx: &Ctx<'_>, params: Option<Value>) -> Result<Value, String> {
+    let factor = params
         .as_ref()
         .and_then(|v| v.as_f64().or_else(|| v.get("zoomFactor").and_then(Value::as_f64)))
-        .filter(|v| v.is_finite() && *v > 0.0)
-    {
+        .filter(|v| v.is_finite() && *v > 0.0);
+    if let Some(factor) = factor {
         if let Ok(mut state) = focus_state().lock() {
             state.traffic_light_zoom_factor = factor;
         }
     }
+    // macOS only: position the native close/minimize/zoom buttons to match the custom titlebar.
+    // Tauri 2.12 only exposes traffic_light_position at window build time, not on the runtime
+    // dispatcher, so set the NSWindowButton positions through AppKit. Mirrors TRAFFIC_LIGHT_X /
+    // TITLEBAR_CSS_CENTER / TRAFFIC_LIGHT_RADIUS in main-window-visual-lifecycle.ts.
+    #[cfg(target_os = "macos")]
+    {
+        position_macos_traffic_lights(ctx.window, factor.unwrap_or_else(|| {
+            focus_state()
+                .lock()
+                .map(|state| state.traffic_light_zoom_factor)
+                .unwrap_or(1.0)
+        }));
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (ctx, factor);
     Ok(Value::Null)
 }
 
