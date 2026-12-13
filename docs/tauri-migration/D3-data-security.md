@@ -14,7 +14,7 @@ Mục tiêu: làm chủ hoàn toàn tầng lưu trữ SQLite, file hệ thống 
 - [ ] Nâng cấp `native/orca-tauri/src/storage.rs` từ kiểu mở/đóng từng lệnh sang connection pool/writer serialized (`WAL` mode, `busy_timeout`, fsync bền vững tương đương `golden-posix-profile-index-fsync`) + tích hợp `native/journal-file-lock` để tránh đụng lock giữa tiến trình. (Đã sửa fallback `USERPROFILE` trên Windows cho `keybindings_path`.)
 - [x] Đã migrate `session` (**10/10 DONE**: thêm `patchEntries` & `applyDesktopRelays`), `settings` (**10/10 DONE**), `folderWorkspaces` (5/5), `projectGroups` (**11/11 DONE**), và `orcaProfiles` (**21/21 DONE**: thêm `transferProject` SQLite giữa các profile, `signInProgress`/`cancelSignIn`, `signOutCurrent`, `openCloudConsole`, cloud/org contracts).
 
-### D3.2 — Secrets, keychain & migration từ Electron `safeStorage` (ĐANG LÀM — rủi ro cao)
+### D3.2 — Secrets, keychain & migration từ Electron `safeStorage` (ĐANG LÀM → baseline OK)
 
 - [x] Tạo tầng OS credential store đa nền tảng (`native/orca-tauri/src/os_keychain.rs`): macOS Keychain qua `/usr/bin/security -i` (hex qua stdin, không lộ secret trên `argv`), Linux `secret-tool`, Windows DPAPI, kèm `read_secret` và `secret_protection` (`sealed`/`plaintext`).
 - [x] Port 5 credential/account namespaces: `opencodeGoCredentials` (3/3), `zcodePlanCredentials` (3/3), `minimaxCredentials` (5/5), `grokAccounts` (1/1), `cursorAccounts` (1/1).
