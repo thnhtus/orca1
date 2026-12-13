@@ -22,7 +22,7 @@ Kế hoạch chi tiết 4 bước: [D3.1-connection-pool-plan.md](D3.1-connectio
 - [x] Port 5 credential/account namespaces: `opencodeGoCredentials` (3/3), `zcodePlanCredentials` (3/3), `minimaxCredentials` (5/5), `grokAccounts` (1/1), `cursorAccounts` (1/1).
 - [ ] Xử lý tương thích dữ liệu đã mã hóa bằng Electron `safeStorage` (`electron-safe-storage-v1`) cho `orcaProfiles` và `browserPasswords` (kiểm chứng giải mã + re-encrypt hoặc luồng `reconnect-required` trong E2) và audit chuyển macOS sang `security-framework` FFI thay vì spawn CLI.
 - [x] Port `browserPasswords` (**18/18 DONE**: metadata theo profile trong `profile-state.db`, secret chỉ lưu trong OS keychain `os_keychain.rs`, CSV RFC-4180 import & unit test origin/scheme guard).
-- [ ] Audit log & error path: tuyệt đối không in token/password/cookie trong log, panic message hay IPC error.
+- [x] Audit log & error path: redact token/password/cookie trong `host_log` + panic hook (2026-12-13, commit 14e5460225); IPC error từ keychain không đính kèm secret (chỉ spawn/IO error).
 
 ### D3.3 — Filesystem (`fs` 42/42 DONE), file watch & code search (DONE)
 
