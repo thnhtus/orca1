@@ -39,3 +39,5 @@ Mục tiêu: xây dựng pipeline đóng gói, ký số và tự động cập n
 - [ ] Artifact ký hợp lệ (Gatekeeper pass trên macOS, SmartScreen/Authenticode sạch trên Windows, checksum hợp lệ trên Linux).
 - [ ] Tự động cập nhật `Electron → Tauri` và `Tauri vN → vN+1` đã chạy thử và có bằng chứng trên từng OS.
 - [ ] Toàn bộ pipeline phát hành mới không gọi `electron-builder`, `electron-updater` hay `@electron/osx-sign`.
+
+> Ghi chú 2026-12-13: E1.1/E1.2/E1.4 cần CI đa nền tảng + signing secrets + máy test 3 OS — không thể hoàn thành trong môi trường dev hiện tại. E1.3 policy check đã xong; engine tải/ký `tauri-plugin-updater` + rollback hoãn cho phase release engineering.
