@@ -11,6 +11,7 @@ pub struct DaemonArgs {
     pub app_version: Option<String>,
     pub spawner_exec_path: Option<String>,
     pub log_file_path: Option<String>,
+    pub journal_path: Option<String>,
 }
 
 pub fn parse_args(argv: &[String]) -> Result<DaemonArgs, String> {
@@ -22,6 +23,7 @@ pub fn parse_args(argv: &[String]) -> Result<DaemonArgs, String> {
     let mut app_version = String::new();
     let mut spawner_exec_path = String::new();
     let mut log_file_path = String::new();
+    let mut journal_path = String::new();
 
     let mut index = 0;
     while index < argv.len() {
@@ -31,6 +33,7 @@ pub fn parse_args(argv: &[String]) -> Result<DaemonArgs, String> {
             ("--socket", Some(v)) => socket_path = v,
             ("--token", Some(v)) => token_path = v,
             ("--log-file", Some(v)) => log_file_path = v,
+            ("--journal", Some(v)) => journal_path = v,
             ("--pid-record", Some(v)) => pid_path = v,
             ("--launch-nonce", Some(v)) => launch_nonce = v,
             ("--entry-path", Some(v)) => entry_path = v,
@@ -64,6 +67,7 @@ pub fn parse_args(argv: &[String]) -> Result<DaemonArgs, String> {
         app_version: (!app_version.is_empty()).then_some(app_version),
         spawner_exec_path: (!spawner_exec_path.is_empty()).then_some(spawner_exec_path),
         log_file_path: (!log_file_path.is_empty()).then_some(log_file_path),
+        journal_path: (!journal_path.is_empty()).then_some(journal_path),
     })
 }
 

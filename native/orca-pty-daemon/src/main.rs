@@ -114,6 +114,7 @@ pub struct DaemonOptions {
     pub entry_path: Option<String>,
     pub app_version: Option<String>,
     pub log_path: Option<PathBuf>,
+    pub journal_path: Option<PathBuf>,
     pub protocol_version: u32,
     /// Test seam: accept TCP instead of binding a Unix socket.
     pub tcp_listener: Option<TcpListener>,
@@ -159,7 +160,11 @@ impl Daemon {
         #[cfg(unix)]
         let endpoint_identity: Arc<std::sync::Mutex<Option<(u64, u64)>>> = Arc::default();
         let registry = Arc::new(SessionRegistry::default());
-        let host = Arc::new(session_host::SessionHost::new(Arc::clone(&registry)));
+        let host = Arc::new(session_host::SessionHost::new(Arc::clone(&registry), options.journal_path.clone()));
+        let restored = host.load_persisted();
+        if !restored.is_empty() {
+            log.log("cold_restore", serde_json::json!({ "count": restored.len() }));
+        }
         let ctx = ConnectionContext {
             token: token.clone(),
             protocol_version: options.protocol_version,
@@ -416,6 +421,7 @@ fn main() {
         entry_path: args.entry_path.clone(),
         app_version: args.app_version.clone(),
         log_path: args.log_file_path.as_ref().map(PathBuf::from),
+        journal_path: args.journal_path.as_ref().map(PathBuf::from),
         protocol_version: protocol::PROTOCOL_VERSION,
         tcp_listener: None,
     };

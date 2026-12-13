@@ -11,6 +11,8 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
+use std::path::PathBuf;
+use std::io::Write;
 
 /// Delivers one daemon stream event (a `data`/`exit` record) to the attached client.
 pub type EventSink = Arc<Mutex<Box<dyn FnMut(&Value) + Send>>>;
@@ -53,6 +55,7 @@ struct HostedSession {
 pub struct SessionHost {
     registry: Arc<SessionRegistry>,
     sessions: Arc<Mutex<HashMap<String, HostedSession>>>,
+    journal_path: Option<PathBuf>,
 }
 
 fn emit(sink: &Arc<Mutex<Option<EventSink>>>, event: &Value) {
@@ -76,11 +79,55 @@ fn require_session_id(payload: Option<&Value>) -> Result<String, String> {
 }
 
 impl SessionHost {
-    pub fn new(registry: Arc<SessionRegistry>) -> Self {
+    pub fn new(registry: Arc<SessionRegistry>, journal_path: Option<PathBuf>) -> Self {
         SessionHost {
             registry,
             sessions: Arc::new(Mutex::new(HashMap::new())),
+            journal_path,
         }
+    }
+
+    /// Append a session record to the cold-park journal so a daemon restart can report
+    /// previously live sessions for client reattach. Best-effort; failures are ignored.
+    pub fn persist_session(&self, session_id: &str, pid: u32, cols: u32, rows: u32, cwd: Option<&str>) {
+        let Some(path) = self.journal_path.as_ref() else { return; };
+        if let Some(parent) = path.parent() { let _ = std::fs::create_dir_all(parent); }
+        let record = serde_json::json!({
+            "sessionId": session_id,
+            "pid": pid,
+            "cols": cols,
+            "rows": rows,
+            "cwd": cwd,
+            "parkedAt": crate::now_millis(),
+        });
+        if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+            let _ = writeln!(file, "{}", record);
+            let _ = file.flush();
+        }
+    }
+
+    /// Remove a session from the cold-park journal after it exits or is killed.
+    pub fn forget_session(&self, session_id: &str) {
+        let Some(path) = self.journal_path.as_ref() else { return; };
+        let Ok(contents) = std::fs::read_to_string(path) else { return; };
+        let mut kept = String::new();
+        for line in contents.lines() {
+            if let Ok(value) = serde_json::from_str::<serde_json::Value>(line) {
+                if value.get("sessionId").and_then(serde_json::Value::as_str) == Some(session_id) {
+                    continue;
+                }
+            }
+            kept.push_str(line);
+            kept.push('\n');
+        }
+        let _ = std::fs::write(path, kept);
+    }
+
+    /// Read persisted (cold-parked) session records from the journal.
+    pub fn load_persisted(&self) -> Vec<serde_json::Value> {
+        let Some(path) = self.journal_path.as_ref() else { return Vec::new(); };
+        let Ok(contents) = std::fs::read_to_string(path) else { return Vec::new(); };
+        contents.lines().filter_map(|line| serde_json::from_str(line).ok()).collect()
     }
 
     /// Request types owned by the host; `None` means the plain router answers.
@@ -202,6 +249,7 @@ impl SessionHost {
             rows,
             created_at: crate::now_millis(),
         });
+        self.persist_session(&session_id, spawned.pid, cols, rows, spec.cwd.as_deref());
         spawn_reader(
             spawned.reader,
             ReaderWiring {
@@ -274,6 +322,8 @@ impl SessionHost {
             session.pid,
             crate::pty::signal_number("SIGHUP").unwrap_or(1),
         )?;
+        drop(sessions);
+        self.forget_session(&session_id);
         Ok(Value::Object(Default::default()))
     }
 
