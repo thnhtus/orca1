@@ -12,6 +12,52 @@ fn custom_app_icon_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, St
         .join("custom.png"))
 }
 
+/// Live macOS Dock tile update. `None` restores the bundle/default icon. The mutation must run on
+/// the main thread; `run_on_main_thread` also covers host_call threads (spawn_blocking).
+#[cfg(target_os = "macos")]
+fn set_dock_tile(app: &tauri::AppHandle, bytes: Option<Vec<u8>>) {
+    let _ = app.run_on_main_thread(move || unsafe {
+        use objc2::runtime::AnyObject;
+        use objc2::{class, msg_send};
+        let ns_app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+        if ns_app.is_null() {
+            return;
+        }
+        match bytes {
+            Some(bytes) => {
+                let data: *mut AnyObject = msg_send![class!(NSData), alloc];
+                let data: *mut AnyObject =
+                    msg_send![data, initWithBytes: bytes.as_ptr(), length: bytes.len()];
+                if data.is_null() {
+                    return;
+                }
+                let image: *mut AnyObject = msg_send![class!(NSImage), alloc];
+                let image: *mut AnyObject = msg_send![image, initWithData: data];
+                if image.is_null() {
+                    return;
+                }
+                let _: () = msg_send![ns_app, setApplicationIconImage: image];
+            }
+            None => {
+                let _: () = msg_send![ns_app, setApplicationIconImage: std::ptr::null_mut::<AnyObject>()];
+            }
+        }
+    });
+}
+
+#[cfg(not(target_os = "macos"))]
+fn set_dock_tile(_app: &tauri::AppHandle, _bytes: Option<Vec<u8>>) {}
+
+/// Re-apply a previously imported custom icon to the live Dock tile at startup. No-op when absent.
+pub fn apply_saved_custom_icon(app: &tauri::AppHandle) {
+    let Ok(path) = custom_app_icon_path(app) else {
+        return;
+    };
+    if let Ok(bytes) = std::fs::read(&path) {
+        set_dock_tile(app, Some(bytes));
+    }
+}
+
 fn read_png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     const PNG_SIG: [u8; 8] = [137, 80, 78, 71, 13, 10, 26, 10];
     if bytes.len() < 24 || bytes[0..8] != PNG_SIG {
@@ -152,13 +198,17 @@ fn app_icon_import_custom(ctx: &Ctx<'_>, _params: Option<Value>) -> Result<Value
     }
 
     let preview_data_url = format!("data:{mime};base64,{}", os_dialogs::encode_base64(&bytes));
+    set_dock_tile(ctx.app, Some(bytes));
     Ok(json!({ "ok": true, "previewDataUrl": preview_data_url }))
 }
 
 fn app_icon_remove_custom(ctx: &Ctx<'_>, _params: Option<Value>) -> Result<Value, String> {
     let path = custom_app_icon_path(ctx.app)?;
     match std::fs::remove_file(&path) {
-        Ok(()) => Ok(Value::Null),
+        Ok(()) => {
+            set_dock_tile(ctx.app, None);
+            Ok(Value::Null)
+        }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Value::Null),
         Err(error) => Err(format!("remove custom app icon {}: {error}", path.display())),
     }
