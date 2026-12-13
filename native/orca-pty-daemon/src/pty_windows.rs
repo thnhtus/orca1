@@ -19,6 +19,7 @@ const PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE: usize = 0x0002_0016;
 const INFINITE: Dword = 0xFFFF_FFFF;
 const CREATE_UNICODE_ENVIRONMENT: Dword = 0x0000_0400;
 const CTRL_C_EVENT: Dword = 0;
+const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: Dword = 0x0000_2000;
 
 #[repr(C)]
 struct Coord {
@@ -59,6 +60,39 @@ struct StartupInfoW {
 struct StartupInfoExW {
     startup_info: StartupInfoW,
     lp_attribute_list: *mut c_void,
+}
+
+#[repr(C)]
+struct JobObjectBasicLimitInformation {
+    per_process_user_time_limit: i64,
+    per_job_user_time_limit: i64,
+    limit_flags: Dword,
+    minimum_working_set_size: usize,
+    maximum_working_set_size: usize,
+    active_process_limit: Dword,
+    affinity: usize,
+    priority_class: Dword,
+    scheduling_class: Dword,
+}
+
+#[repr(C)]
+struct IoCounters {
+    read_operation_count: u64,
+    write_operation_count: u64,
+    other_operation_count: u64,
+    read_transfer_count: u64,
+    write_transfer_count: u64,
+    other_transfer_count: u64,
+}
+
+#[repr(C)]
+struct JobObjectExtendedLimitInformation {
+    basic_limit_information: JobObjectBasicLimitInformation,
+    io_info: IoCounters,
+    process_memory_limit: usize,
+    job_memory_limit: usize,
+    peak_process_memory_used: usize,
+    peak_job_memory_used: usize,
 }
 
 #[repr(C)]
@@ -375,6 +409,14 @@ pub fn spawn(spec: &PtySpec, environment: &[(String, String)]) -> Result<Spawned
     drop(output_write);
     let pid = process_info.dw_process_id;
     // The process handle must outlive the session; the host keeps it through the pid map.
+    // Assign the child to a shared job object with KILL_ON_JOB_CLOSE so that a daemon
+    // crash/exit tears down the whole process tree (Windows analogue of process groups).
+    let job = global_job();
+    if !job.is_null() {
+        // SAFETY: job and process handles are valid.
+        unsafe { AssignProcessToJobObject(job, process.0) };
+    }
+
     keep_process_handle(pid, process);
 
     // The pipe pair is one object; the host only writes through it on Windows for now.
@@ -391,6 +433,33 @@ pub fn spawn(spec: &PtySpec, environment: &[(String, String)]) -> Result<Spawned
         pid,
         shell,
     })
+}
+
+fn global_job() -> Handle {
+    use std::sync::OnceLock;
+    static JOB: OnceLock<usize> = OnceLock::new();
+    let value = *JOB.get_or_init(|| {
+        unsafe {
+            let job = CreateJobObjectW(std::ptr::null_mut(), std::ptr::null());
+            if job.is_null() {
+                return 0usize;
+            }
+            let mut info: JobObjectExtendedLimitInformation = std::mem::zeroed();
+            info.basic_limit_information.limit_flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            let ok = SetInformationJobObject(
+                job,
+                9,
+                &info as *const _ as *const c_void,
+                std::mem::size_of::<JobObjectExtendedLimitInformation>() as Dword,
+            );
+            if ok == 0 {
+                CloseHandle(job);
+                return 0usize;
+            }
+            job as usize
+        }
+    });
+    value as Handle
 }
 
 fn process_handles() -> &'static std::sync::Mutex<std::collections::HashMap<u32, OwnedHandle>> {
@@ -432,6 +501,14 @@ pub fn signal_session(pid: u32, signal: i32) -> Result<(), String> {
 
 extern "system" {
     fn GenerateConsoleCtrlEvent(ctrl_event: Dword, process_group_id: Dword) -> Bool;
+    fn CreateJobObjectW(lp_job_attributes: *mut c_void, lp_name: *const u16) -> Handle;
+    fn SetInformationJobObject(
+        h_job: Handle,
+        job_object_info_class: i32,
+        lp_job_object_info: *const c_void,
+        cb_job_object_info_length: Dword,
+    ) -> Bool;
+    fn AssignProcessToJobObject(h_job: Handle, h_process: Handle) -> Bool;
 }
 
 pub fn signal_number(name: &str) -> Option<i32> {
