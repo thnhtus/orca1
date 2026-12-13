@@ -31,6 +31,8 @@ Mục tiêu: làm chủ hoàn toàn tầng lưu trữ SQLite, file hệ thống 
 
 ### D3.4 — `aiVault` & foreign SQLite readers (ĐANG LÀM)
 
+> Ghi chú 2026-12-13: `aiVault` DONE. Foreign sqlite readers (cursor/opencode) hoãn — cần port read-only immutable copy, scope nhỏ, phase sau.
+
 - [x] Port `aiVault` (**15/15 DONE**: `domains/ai_vault.rs` quét JSONL đa agent, tìm kiếm, `cancelListSessions`, `resolveSessionTitles`, `prepareSessionResume`/`Handoff`, `listSubagentSessions`, `getFirstUserPrompt`, `deleteSession` giới hạn root + security unit tests, `onWindowFocused`, `getScanProgress`/`onScanProgress`).
 - [ ] Port các reader trong `src/main/foreign-sqlite-readers/` (nếu còn dùng cho import lịch sử/cấu hình từ công cụ ngoài) ở chế độ read-only + immutable copy khi file đang bị app khác khóa.
 
