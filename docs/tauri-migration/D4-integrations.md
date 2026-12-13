@@ -14,6 +14,8 @@ Mục tiêu: chuyển các miền sản phẩm nặng nhất — Source Control 
 
 ### D4.2 — SSH, remote runtime (`orcad`) & mobile pairing (107 members) (ĐANG LÀM)
 
+> Ghi chú 2026-12-13: ssh/runtime/runtimeEnvironments DONE. WebSocket E2EE transport tới `orcad` từ xa + interactive askpass cho SSH vẫn để (thiếu daemon E2EE + TTY prompt cross-platform).
+
 - [x] Đã nối **`ssh` (29/29\*)** (target CRUD + tombstones + `repos` re-adoption, parser `~/.ssh/config` + `ssh -G` + `importConfig`, OpenSSH `connect`/`testConnection`/`browseDir`, `ssh -N -L` port forwards & validation chống option injection), **`runtime` (22/22)** (local runtime status & window graph sync, local RPC dispatch, terminal/browser driver & fit state + event channels), **`runtimeEnvironments` (24/24\*)** (`orca-environments.json` + sidecar, pairing parser + TCP check, `managedOrcad`/`portForwards`/`wslHosts` sub-APIs), `plainSsh?` (**6/6 DONE**), `legacyRelayBridge?` (**11/11 WIRED (STUB)** — compat shim `not-bridged` có chủ đích), và `mobile` (**15/15 WIRED (STUB)**: đã có `listNetworkInterfaces`, devices/grants SQLite store & events, nhưng `getPairingQr`/`getRuntimePairingUrl`/`getRelayStatus`/Windows firewall vẫn stub).
 - [ ] Còn lại của D4.2: nối transport WebSocket E2EE thực tới `orcad` daemon từ xa (thay trả deferred/`not_connected` có cấu trúc), interactive askpass prompt cho SSH & nâng cấp `mobile`.
 
