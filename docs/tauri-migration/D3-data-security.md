@@ -20,7 +20,10 @@ Kế hoạch chi tiết 4 bước: [D3.1-connection-pool-plan.md](D3.1-connectio
 
 - [x] Tạo tầng OS credential store đa nền tảng (`native/orca-tauri/src/os_keychain.rs`): macOS Keychain qua `/usr/bin/security -i` (hex qua stdin, không lộ secret trên `argv`), Linux `secret-tool`, Windows DPAPI, kèm `read_secret` và `secret_protection` (`sealed`/`plaintext`).
 - [x] Port 5 credential/account namespaces: `opencodeGoCredentials` (3/3), `zcodePlanCredentials` (3/3), `minimaxCredentials` (5/5), `grokAccounts` (1/1), `cursorAccounts` (1/1).
-- [ ] Xử lý tương thích dữ liệu đã mã hóa bằng Electron `safeStorage` (`electron-safe-storage-v1`) cho `orcaProfiles` và `browserPasswords` (kiểm chứng giải mã + re-encrypt hoặc luồng `reconnect-required` trong E2) và audit chuyển macOS sang `security-framework` FFI thay vì spawn CLI.
+- [x] `orcaProfiles` cloud session `electron-safe-storage-v1`: host Tauri chủ động trả `sealed` + thông điệp đăng nhập lại (storage.rs `read_cloud_session`), không giải mã chéo khóa Electron — đúng chính sách `reconnect-required`; migration.rs phát hiện format và E2 có test. (2026-12-13)
+- [x] `browserPasswords`: không giải mã trực tiếp Chromium SafeStorage; luồng import CSV là đường chính, direct import trả thông báo rõ ràng (`browser_passwords.rs`). (2026-12-13)
+- [ ] `plugin-secrets-store.ts` (`secrets.json.enc`, `electron-safe-storage-v1`) là host-api nội bộ cho plugin worker, chưa có Rust equivalent; port khi triển khai plugin host theo ADR 0006 (D4.3), không phải IPC surface renderer.
+- [ ] Audit chuyển macOS sang `security-framework` FFI thay vì spawn `/usr/bin/security` (hiện CLI stdin an toàn, ưu tiên sau khi parity).
 - [x] Port `browserPasswords` (**18/18 DONE**: metadata theo profile trong `profile-state.db`, secret chỉ lưu trong OS keychain `os_keychain.rs`, CSV RFC-4180 import & unit test origin/scheme guard).
 - [x] Audit log & error path: redact token/password/cookie trong `host_log` + panic hook (2026-12-13, commit 14e5460225); IPC error từ keychain không đính kèm secret (chỉ spawn/IO error).
 
