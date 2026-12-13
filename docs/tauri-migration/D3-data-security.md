@@ -36,7 +36,7 @@ Kế hoạch chi tiết 4 bước: [D3.1-connection-pool-plan.md](D3.1-connectio
 > Ghi chú 2026-12-13: `aiVault` DONE. Foreign sqlite readers (cursor/opencode) hoãn — cần port read-only immutable copy, scope nhỏ, phase sau.
 
 - [x] Port `aiVault` (**15/15 DONE**: `domains/ai_vault.rs` quét JSONL đa agent, tìm kiếm, `cancelListSessions`, `resolveSessionTitles`, `prepareSessionResume`/`Handoff`, `listSubagentSessions`, `getFirstUserPrompt`, `deleteSession` giới hạn root + security unit tests, `onWindowFocused`, `getScanProgress`/`onScanProgress`).
-- [ ] Port các reader trong `src/main/foreign-sqlite-readers/` (nếu còn dùng cho import lịch sử/cấu hình từ công cụ ngoài) ở chế độ read-only + immutable copy khi file đang bị app khác khóa.
+- [x] `cursorProfile` reader đã có Rust tương đương (`cursor_accounts::read_desktop_profile`, read-only, busy_timeout 250ms, blob/text handling) — 2026-12-13. `openCodeBinderSessions`/`openCodePromptFailure` là worker nội bộ cho AI-vault/opencode binder, không phải IPC surface renderer; giữ nguyên TS cho tới khi port AI-vault opencode scanner (phase sau), không cần port vội.
 
 ## Hoàn tất khi
 
