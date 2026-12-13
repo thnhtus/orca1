@@ -44,7 +44,7 @@ struct HostedSession {
     writer: Box<dyn crate::pty_common::PtyWriter>,
     pid: u32,
     sink: Arc<Mutex<Option<EventSink>>>,
-    scrollback: Arc<Mutex<Scrollback>>,
+    screen: Arc<Mutex<crate::screen_model::ScreenModel>>,
     /// Set by `pausePty`: the reader stops draining the PTY so the kernel buffer applies
     /// backpressure to the program until `resumePty`.
     paused: Arc<std::sync::atomic::AtomicBool>,
@@ -177,9 +177,9 @@ impl SessionHost {
             existing.cols = cols;
             existing.rows = rows;
             let retained = existing
-                .scrollback
+                .screen
                 .lock()
-                .map(|scrollback| scrollback.snapshot())
+                .map(|screen| screen.snapshot())
                 .unwrap_or_default();
             return Ok(json!({
                 "isNew": false,
@@ -221,7 +221,7 @@ impl SessionHost {
         }
 
         let sink = Arc::new(Mutex::new(stream_sink));
-        let scrollback = Arc::new(Mutex::new(Scrollback::default()));
+        let screen = Arc::new(Mutex::new(crate::screen_model::ScreenModel::new(cols as usize, rows as usize)));
         let paused = Arc::new(std::sync::atomic::AtomicBool::new(false));
         self.sessions
             .lock()
@@ -232,7 +232,7 @@ impl SessionHost {
                     writer: spawned.writer,
                     pid: spawned.pid,
                     sink: Arc::clone(&sink),
-                    scrollback: Arc::clone(&scrollback),
+                    screen: Arc::clone(&screen),
                     paused: Arc::clone(&paused),
                     cols,
                     rows,
@@ -255,7 +255,7 @@ impl SessionHost {
             ReaderWiring {
                 session_id,
                 sink,
-                scrollback,
+                screen: Arc::clone(&screen),
                 paused,
                 pid: spawned.pid,
                 registry: self.registry.clone(),
@@ -361,9 +361,9 @@ impl SessionHost {
             .get(&session_id)
             .ok_or_else(|| format!("Unknown session: {session_id}"))?;
         let data = session
-            .scrollback
+            .screen
             .lock()
-            .map(|scrollback| scrollback.snapshot())
+            .map(|screen| screen.snapshot())
             .unwrap_or_default();
         Ok(json!({
             "snapshot": {
@@ -417,7 +417,7 @@ fn child_environment(payload: &Value) -> Vec<(String, String)> {
 struct ReaderWiring {
     session_id: String,
     sink: Arc<Mutex<Option<EventSink>>>,
-    scrollback: Arc<Mutex<Scrollback>>,
+    screen: Arc<Mutex<crate::screen_model::ScreenModel>>,
     paused: Arc<std::sync::atomic::AtomicBool>,
     pid: u32,
     registry: Arc<SessionRegistry>,
@@ -428,7 +428,7 @@ fn spawn_reader(master: Box<dyn crate::pty_common::PtyReader>, wiring: ReaderWir
     let ReaderWiring {
         session_id,
         sink,
-        scrollback,
+        screen,
         paused,
         pid,
         registry,
@@ -447,8 +447,8 @@ fn spawn_reader(master: Box<dyn crate::pty_common::PtyReader>, wiring: ReaderWir
                 Ok(0) => break,
                 Ok(read) => {
                     let data = String::from_utf8_lossy(&buffer[..read]).to_string();
-                    if let Ok(mut scrollback) = scrollback.lock() {
-                        scrollback.push_str(&data);
+                    if let Ok(mut screen) = screen.lock() {
+                        screen.write(&data);
                     }
                     emit(
                         &sink,
