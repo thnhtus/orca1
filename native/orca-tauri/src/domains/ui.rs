@@ -351,6 +351,16 @@ fn ui_set_zoom_level(
     webview
         .set_zoom(factor)
         .map_err(|error| format!("set zoom level: {error}"))?;
+    // Popouts share the renderer zoom; keep them in sync so a dashboard/space window opened from
+    // a zoomed main does not render at a different scale. Missing windows are simply not open.
+    for label in [
+        crate::popout_windows::DASHBOARD_LABEL,
+        crate::popout_windows::SPACE_LABEL,
+    ] {
+        if let Some(popout) = ctx.app.get_webview_window(label) {
+            let _ = popout.set_zoom(factor);
+        }
+    }
     Ok(serde_json::Value::Null)
 }
 
