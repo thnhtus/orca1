@@ -5,8 +5,8 @@ name: Sweep idle branch caches
 # Main keeps only the newest entry per key family plus anything still in use, so superseded
 # lockfile stores and rebuilt artifacts stop evicting current ones at the 10 GB quota.
 on:
-  schedule:
-    - cron: '23 */3 * * *'
+  # schedule:
+  #   - cron: '23 */3 * * *'
   workflow_dispatch:
     inputs:
       dry_run:

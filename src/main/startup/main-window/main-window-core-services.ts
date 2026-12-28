@@ -135,7 +135,8 @@ async function installMainWindowCoreServices(
   if (window.isDestroyed() || state.mainWindow !== window || state.isQuitting) {
     throw new Error('Main window closed while preparing services')
   }
-  automations.start()
+  // Cron scheduler disabled; keep manual runs and IPC intact.
+  // automations.start()
   await attachMainWindowServices(
     window,
     store,

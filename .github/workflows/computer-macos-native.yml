@@ -21,8 +21,8 @@ on:
       - 'src/main/computer/**'
       - 'src/shared/computer/computer-use-*.ts'
   workflow_dispatch:
-  schedule:
-    - cron: '0 6 * * *'
+  # schedule:
+  #   - cron: '0 6 * * *'
 
 concurrency:
   group: computer-macos-native-${{ github.event.pull_request.number || github.ref }}
