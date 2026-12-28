@@ -53,7 +53,7 @@ export const BotLookAroundSchema = z.object({
 export type BotLookAround = z.infer<typeof BotLookAroundSchema>
 
 export const LOOK_AROUND_DEFAULTS: BotLookAround = {
-  on: true,
+  on: false, // Disabled by default alongside all cron schedulers (was true).
   every: 'every-4h',
   weekdaysOnly: true,
   focus: ''

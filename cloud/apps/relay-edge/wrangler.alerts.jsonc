@@ -8,7 +8,7 @@
   "main": "src/alerts.ts",
   "compatibility_date": "2026-11-01",
   "workers_dev": false,
-  "triggers": { "crons": ["*/5 * * * *"] },
+  // "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
     "ACCOUNT_ID": "local",
     "DATASET": "orca_relay_edge_local",

@@ -47,8 +47,8 @@ on:
         type: boolean
         default: true
   # Requalify fresh builds daily; publish missing immutable Windows cache keys.
-  schedule:
-    - cron: '30 11 * * *'
+  # schedule:
+  #   - cron: '30 11 * * *'
 
 permissions:
   contents: read

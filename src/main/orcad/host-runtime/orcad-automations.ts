@@ -23,7 +23,8 @@ export function startOrcadAutomations(
   stopScheduler = () => service.stop()
   // Stop before final profile flush so runs cannot persist afterward.
   registerCleanup(() => service.stop())
-  service.start()
+  // Cron scheduler disabled; keep manual runs and cleanup hooks intact.
+  // service.start()
 }
 
 export function stopOrcadAutomationScheduler(): void {

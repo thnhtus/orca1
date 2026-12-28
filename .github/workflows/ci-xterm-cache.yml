@@ -10,8 +10,8 @@ on:
       - 'config/scripts/terminal-dependencies/xterm-patches/xterm-patch-text.mjs'
       - 'package.json'
   # Refresh after Node patch releases or cache eviction without rebuilding on hits.
-  schedule:
-    - cron: '17 5 * * *'
+  # schedule:
+  #   - cron: '17 5 * * *'
   workflow_dispatch:
 permissions:
   contents: read
